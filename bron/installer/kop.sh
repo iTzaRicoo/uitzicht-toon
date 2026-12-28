@@ -259,7 +259,7 @@ kies_beelden() {                                 # kies_beelden <van> <naar>: ze
 }
 stuur() {                                        # stuur zet|stel
   local wat=$1 m="$WERK/zending" t uit wil n w weg=""; t="/mnt/data/uitzicht.tmp"; rm -rf "$m"; mkdir -p "$m"
-  if [ "$wat" = zet ]; then cp "$WERK/in/toon$MODEL/toonui" "$WERK/in/toonui_layout.cfg" "$WERK/in/toonui_dim_layout.cfg" "$m/"; kies_beelden "$WERK/in/toon$MODEL/wxart" "$m/wxart"; for n in $ZONDER; do for uit in "$m/wxart/ico_$n.jpg" "$m/wxart/ico_${n}_a.jpg" "$m/wxart/kam_$n.jpg" "$m/wxart/gr_$n.jpg" "$m/wxart/gr_${n}_a.jpg"; do [ ! -f "$uit" ] || unlink "$uit"; done; case $n in vertrek) [ ! -f "$m/wxart/haltes.txt" ] || unlink "$m/wxart/haltes.txt" ;; formule) [ ! -f "$m/wxart/kam_formule1.jpg" ] || unlink "$m/wxart/kam_formule1.jpg" ;; esac; done; echo "$MODEL" > "$m/model"; fi
+  if [ "$wat" = zet ]; then cp "$WERK/in/toon$MODEL/toonui" "$WERK/in/toonui_layout.cfg" "$WERK/in/toonui_dim_layout.cfg" "$m/"; kies_beelden "$WERK/in/toon$MODEL/wxart" "$m/wxart"; for n in $ZONDER; do for uit in "$m/wxart/ico_$n.jpg" "$m/wxart/ico_${n}_a.jpg" "$m/wxart/kam_$n.jpg" "$m/wxart/gr_$n.jpg" "$m/wxart/gr_${n}_a.jpg"; do [ ! -f "$uit" ] || unlink "$uit"; done; case $n in vertrek) [ ! -f "$m/wxart/haltes.txt" ] || unlink "$m/wxart/haltes.txt" ;; formule) [ ! -f "$m/wxart/kam_formule1.jpg" ] || unlink "$m/wxart/kam_formule1.jpg" ;; esac; done; echo "$MODEL" > "$m/model"; [ ! -f "$WERK/in/versie.txt" ] || cp "$WERK/in/versie.txt" "$m/"; fi
   if [ "$wat" = stel ]; then wil=$UITZICHT; [ "$wil" != vanzelf ] || wil=$(streek); if [ "$wil" != elkedag ] && ! in_lijst "$wil" $WERELDEN; then      # een uitzicht dat nog niet op de Toon staat gaat alsnog mee
     mkdir -p "$m/wxart"; beelden_van "$wil" "$WERK/in/toon$MODEL/wxart" | while IFS= read -r uit; do cp "$uit" "$m/wxart/"; done; n=$(ls -d "$m/wxart"/* 2>/dev/null | groot); if [ "$VRIJ" -lt $((n / 1024 + 5)) ]; then for w in $WERELDEN; do [ "$w" = dorp ] || [ "$w" = "$wil" ] || weg="$weg $(voorvoegsel "$w")"; done; [ -z "$weg" ] || { let_op "Om plaats te maken gaan andere uitzichten van de Toon af."; op_toon "sh -s ruim$weg" < "$WERK/in/toon.sh" >/dev/null; }; fi; goed "Het nieuwe uitzicht gaat mee"; fi; fi
   cp "$WERK/in/toon.sh" "$m/"; maak_zet "$m"
@@ -301,7 +301,7 @@ if stuur "$([ "$WAT" = installeer ] && echo zet || echo stel)"; then
   • Rechtsboven, de vier vierkantjes: alle apps. Mijn Toon is de plek om alles te veranderen.
   • Je agenda koppelen of er een bij zetten: de app Agenda, dan een code scannen en de plaatjes volgen.
   • Houd je vinger op het landschap: dan schuif je klok, thermostaat en regels waar je ze wilt.
-  • FreeToon werkt zichzelf niet meer bij, anders zou Uitzicht verdwijnen.
+  • Komt er een nieuwe versie van Uitzicht, dan zie je dat vanzelf op de Toon. Bijwerken is een tik.
   • Andere keuzes:  bash $(basename "$ZELF") $IP --instellen
   • Terug:          bash $(basename "$ZELF") $IP --terug
 

@@ -23,6 +23,12 @@ curl -fsSL https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download/i
 
 Nodig: een geroote Toon. Staat FreeToon er nog niet op, dan wordt die eerst opgehaald bij de makers. Start het nieuwe scherm niet goed, dan zet de Toon de oude versie terug. Gebruik op eigen risico.
 
+## Bijwerken
+
+Vanaf versie 2 kijkt de Toon eens per dag of hier een nieuwere versie staat. Je krijgt dan een melding, en in Mijn Toon staat "Nieuwe versie". Een tik op "Nu bijwerken" doet de rest: ongeveer drie minuten, je instellingen blijven. Er wordt nooit vanzelf iets geinstalleerd. De Toon neemt alleen versies aan die met de sleutel van de maker zijn ondertekend, en start een nieuwe versie niet goed, dan komt de vorige terug.
+
+Heb je nog versie 1? Draai de regel hierboven dan een keer opnieuw.
+
 ## De auto
 
 ![Auto](beelden/auto-laadt.png)

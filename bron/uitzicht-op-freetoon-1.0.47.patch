@@ -2130,10 +2130,10 @@ index 0000000..f91ce5f
 +}
 diff --git a/lvgl_ui_recovered/src/apps8.inc b/lvgl_ui_recovered/src/apps8.inc
 new file mode 100644
-index 0000000..8f02180
+index 0000000..336f699
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps8.inc
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,73 @@
 +/* apps8.inc (part of wxbg.c): the clock with hands, and Mijn Toon, where the Toon is made your own. */
 +
 +static void hand(pic_t * s, float cx, float cy, float a, float r0, float r1, float w, uint32_t c, float o) { float dx = sinf(a), dy = -cosf(a); line(s, cx + dx * r0, cy + dy * r0, cx + dx * r1, cy + dy * r1, w, c, o, o); disc(s, cx + dx * r0, cy + dy * r0, w / 2, 1, c, o); disc(s, cx + dx * r1, cy + dy * r1, w / 2, 1, c, o); }
@@ -2188,10 +2188,11 @@ index 0000000..8f02180
 +static lv_obj_t * g_mtna; static const short MT_S[9] = { 30, 60, 120, 180, 300, 600, 900, 1800, 3600 };
 +static void mt_na_show(void) { char b[32]; int s = settings.auto_dim_seconds; if (!settings.auto_dim_enabled) snprintf(b, sizeof b, "nooit"); else if (s < 60) snprintf(b, sizeof b, "na %d sec", s); else snprintf(b, sizeof b, "na %d min", s / 60); ui_label_set_text(g_mtna, b); }
 +static void mt_na(lv_event_t * e) { int up = (int)(intptr_t)lv_event_get_user_data(e), k = 0; while (k < 8 && MT_S[k] < settings.auto_dim_seconds) k++; if (!settings.auto_dim_enabled) { if (!up) { settings.auto_dim_enabled = 1; settings.auto_dim_seconds = 3600; } } else if (up && settings.auto_dim_seconds >= 3600) settings.auto_dim_enabled = 0; else { k += up ? 1 : -1; if (up && MT_S[k < 0 ? 0 : k > 8 ? 8 : k] <= settings.auto_dim_seconds) k++; settings.auto_dim_seconds = MT_S[k < 0 ? 0 : k > 8 ? 8 : k]; } settings_save(); ui_mark_activity(); mt_na_show(); }
++static int uz_ready(void); static void update_open(void); static void mt_upd(lv_event_t * e) { (void)e; update_open(); }
 +static void mt_auto(lv_event_t * e) { (void)e; auto_open(); }
 +static void mijn_open(void) {
 +    if (g_mt.r) return; lv_obj_t * r = g_mt.r = app_scr("Mijn Toon", mt_del); static const char * const N[MTN] = { "Uitzicht", "Lichtklok", "Dagring", "Wijzerklok", "Woordklok", "Sterren", "Foto's", "Tekening" }, * const F[MTN] = { "th_dorp", "th_licht", "th_ring", "th_wijzer", "th_woord", "th_sterren", "th_foto", "th_teken" }, * const R[3] = { "Noord", "Midden", "Zuid" };
-+    pn_lbl(r, &pn_text, PC_SOFT, 48, 82, "Als niemand kijkt, staat er op je scherm:"); pill(r, 760, 14, 180, 44, "Wat kan er?", wat_open, 0); lv_obj_center(pn_lbl(pill(r, 776, 68, 44, 44, NULL, mt_na, 0), &pn_ic24, PC_TXT, 0, 0, I_MINUS)); lv_obj_center(pn_lbl(pill(r, 934, 68, 44, 44, NULL, mt_na, 1), &pn_ic24, PC_TXT, 0, 0, I_PLUS)); g_mtna = app_txt(r, &pn_text, C_ACC, 820, 79, 114, 2); mt_na_show();
++    pn_lbl(r, &pn_text, PC_SOFT, 48, 82, "Als niemand kijkt, staat er op je scherm:"); pill(r, 760, 14, 180, 44, "Wat kan er?", wat_open, 0); if (uz_ready()) chip_on(pill(r, 530, 14, 214, 44, "Nieuwe versie", mt_upd, 0), 1); else pill(r, 590, 14, 154, 44, "Bijwerken", mt_upd, 0); lv_obj_center(pn_lbl(pill(r, 776, 68, 44, 44, NULL, mt_na, 0), &pn_ic24, PC_TXT, 0, 0, I_MINUS)); lv_obj_center(pn_lbl(pill(r, 934, 68, 44, 44, NULL, mt_na, 1), &pn_ic24, PC_TXT, 0, 0, I_PLUS)); g_mtna = app_txt(r, &pn_text, C_ACC, 820, 79, 114, 2); mt_na_show();
 +    for (int i = 0; i < MTN; i++) {
 +        lv_obj_t * z = g_mt.d[i] = pn_zone(r, 46 + i * 118, 118, 108, 84, mt_dim, i); lv_obj_set_style_radius(z, 20, 0); lv_obj_set_style_clip_corner(z, true, 0); lv_obj_set_style_border_color(z, lv_color_white(), 0); lv_obj_set_style_border_post(z, true, 0); uint8_t * c = jpg_load(F[i], 178, 104, 3); pic_t s;
 +        if (c && pn_pic(&g_mt.th[i], &s, 178, 104)) { for (int k = 0; k < 178 * 104; k++) s.p[k] = 0xff000000u | (uint32_t)c[k * 3] << 16 | (uint32_t)c[k * 3 + 1] << 8 | c[k * 3 + 2]; lv_obj_t * m = lv_img_create(z); lv_img_set_src(m, &g_mt.th[i]); lv_img_set_zoom(m, 208); lv_obj_center(m); lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE); } free(c);
@@ -45891,14 +45892,14 @@ index f9a06cd..1774854 100644
              /* the log goes through logstamp's pipe and reader thread: give
 diff --git a/lvgl_ui_recovered/src/meld.inc b/lvgl_ui_recovered/src/meld.inc
 new file mode 100644
-index 0000000..c9ba61a
+index 0000000..3c0b72f
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/meld.inc
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,120 @@
 +/* meld.inc (part of wxbg.c): what happened today and yesterday. Everything that lit up the screen for a moment is kept, so
 + * nobody has to have been looking. At most forty, in one small file; a line that is swiped away is gone. */
-+enum { ML_TIMER, ML_HERINNER, ML_CODE, ML_ALERT, ML_112, ML_KLUS, ML_RAAM, ML_DRUK, ML_AFVAL, ML_TIP, ML_BRIEF, ML_NET, ML_AUTO, ML_KN };
-+static const struct { const char * ic; uint32_t col; } ML_K[ML_KN] = { { "\xEE\x92\x92", 0x9df0a8 }, { "\xEE\x80\x86", 0xffe27a }, { I_WARN, 0xffc46a }, { I_WARN, 0xff8f80 }, { "\xEE\xA6\xB8", 0xff9f8a }, { "\xEE\x91\xAA", 0xffe27a }, { "\xEE\x9F\xA6", 0x9fd4ff }, { "\xEE\x88\x90", 0x9fd4ff }, { I_TRASH, 0xb9f0b0 }, { "\xEE\x8B\x9C", 0xffe27a }, { "\xEE\x8D\x8C", 0xffe27a }, { "\xEE\x93\xAA", 0x9fd4ff }, { I_CAR, 0x9df0a8 } };
++enum { ML_TIMER, ML_HERINNER, ML_CODE, ML_ALERT, ML_112, ML_KLUS, ML_RAAM, ML_DRUK, ML_AFVAL, ML_TIP, ML_BRIEF, ML_NET, ML_AUTO, ML_UZ, ML_KN };
++static const struct { const char * ic; uint32_t col; } ML_K[ML_KN] = { { "\xEE\x92\x92", 0x9df0a8 }, { "\xEE\x80\x86", 0xffe27a }, { I_WARN, 0xffc46a }, { I_WARN, 0xff8f80 }, { "\xEE\xA6\xB8", 0xff9f8a }, { "\xEE\x91\xAA", 0xffe27a }, { "\xEE\x9F\xA6", 0x9fd4ff }, { "\xEE\x88\x90", 0x9fd4ff }, { I_TRASH, 0xb9f0b0 }, { "\xEE\x8B\x9C", 0xffe27a }, { "\xEE\x8D\x8C", 0xffe27a }, { "\xEE\x93\xAA", 0x9fd4ff }, { I_CAR, 0x9df0a8 }, { "\xEE\x86\x82", 0x9dffc4 } };
 +typedef struct { long ts; unsigned char k, seen; char t[56], s[104]; } ml_t;
 +#define ML_N 40
 +static ml_t g_ml[ML_N]; static pthread_mutex_t g_mlm = PTHREAD_MUTEX_INITIALIZER; static int g_mln, g_mlv;   /* the newest first; g_mlv counts the changes */
@@ -45921,7 +45922,7 @@ index 0000000..c9ba61a
 +static void to_end(lv_anim_t * a) { lv_obj_del_async(a->var); }
 +static void to_slide(int from, int to, int ms, int out) { if (!g_to.o) return; if (lite() || !settings.anim_enabled || !g_fxm) { if (out) lv_obj_del_async(g_to.o); else lv_obj_set_y(g_to.o, (lv_coord_t)to); return; } lv_anim_t a; lv_anim_init(&a); lv_anim_set_var(&a, g_to.o); lv_anim_set_exec_cb(&a, to_y); lv_anim_set_values(&a, from, to); lv_anim_set_time(&a, (uint32_t)ms); lv_anim_set_path_cb(&a, out ? lv_anim_path_ease_in : lv_anim_path_overshoot); if (out) lv_anim_set_ready_cb(&a, to_end); lv_anim_start(&a); }
 +static void to_away(lv_timer_t * t) { (void)t; if (!g_to.o) return; if (g_to.t) { lv_timer_del(g_to.t); g_to.t = NULL; } lv_obj_clear_flag(g_to.o, LV_OBJ_FLAG_CLICKABLE); to_slide(lv_obj_get_y(g_to.o), -90, 220, 1); }
-+static void auto_open(void); static void au_meld(void); static void (* const ML_GO[ML_KN])(void);
++static void auto_open(void); static void au_meld(void); static void update_open(void); static void uz_meld(void); static void (* const ML_GO[ML_KN])(void);
 +static void to_ev(lv_event_t * e) { lv_event_code_t c = lv_event_get_code(e); lv_indev_t * i = lv_indev_get_act(); if (c == LV_EVENT_GESTURE) { if (i && lv_indev_get_gesture_dir(i) == LV_DIR_TOP) { lv_indev_wait_release(i); to_away(NULL); } return; } void (*go)(void) = ML_GO[g_to.k]; lv_obj_add_flag(g_to.o, LV_OBJ_FLAG_HIDDEN); to_away(NULL); if (go) go(); }
 +static void toast(int k, const char * t, const char * s) {
 +    if (ui_is_dimmed() || g_edit || !wxbg_on() || !pano_wanted(0) || k == ML_TIMER || k == ML_HERINNER) return;      /* those two bring a screen of their own; and nobody is woken for this */
@@ -45945,7 +45946,7 @@ index 0000000..c9ba61a
 +}
 +static void nlalert_go(void) { if (!open_integration_by_id("nlalert")) ui_push(screen_marketplace_create()); }
 +static void p2000_go(void) { if (!open_integration_by_id("p2000")) ui_push(screen_marketplace_create()); }
-+static void (* const ML_GO[ML_KN])(void) = { timer_open, herinner_open, code_open, nlalert_go, p2000_go, klus_open, heat_open, ketel_open, kalender_open, NULL, brief_open, netwerk_open, auto_open };
++static void (* const ML_GO[ML_KN])(void) = { timer_open, herinner_open, code_open, nlalert_go, p2000_go, klus_open, heat_open, ketel_open, kalender_open, NULL, brief_open, netwerk_open, auto_open, update_open };
 +
 +/* the last few, for the page on a phone (another thread) */
 +static size_t ml_web(char * o, size_t n) { size_t k = 0; pthread_mutex_lock(&g_mlm); for (int i = 0; i < g_mln && i < 8 && k + 190 < n; i++) { char w[32]; ml_when(g_ml[i].ts, w, sizeof w); k += (size_t)snprintf(o + k, n - k, "%s[\"%s\",", i ? "," : "", w); k += web_js(o + k, n - k, g_ml[i].t); o[k++] = ']'; o[k] = 0; } pthread_mutex_unlock(&g_mlm); return k; }
@@ -46004,6 +46005,11 @@ index 0000000..c9ba61a
 +        || getenv("SIM_LAAD")
 +#endif
 +        ) au_meld();
++    if (n % 15 == 0
++#ifdef SIM
++        || getenv("SIM_UZ")
++#endif
++        ) uz_meld();
 +    if (n % 60 == 0) cl_want();
 +    if (n % 60 == 0) { char v[64], t[96]; uint32_t c; if (wc_row(v, sizeof v, t, sizeof t, &c)) { snprintf(b, sizeof b, "%.20s: %.60s", v, t); ml_add(ML_CODE, b, "Tik om te zien wat je kunt doen", 20); }
 +        if (ket_low(ket_get())) ml_add(ML_DRUK, "De waterdruk van de ketel is laag", "Vul de ketel bij", 48);
@@ -109758,10 +109764,10 @@ index 0000000..4a82544
 +
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..babb4d4
+index 0000000..592397d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
-@@ -0,0 +1,1115 @@
+@@ -0,0 +1,1116 @@
 +/*
 + * pano.inc (part of wxbg.c): the home and the dim screen without tiles.
 + *
@@ -110849,6 +110855,7 @@ index 0000000..babb4d4
 +#include "regels.inc"
 +#include "meld.inc"
 +#include "auto.inc"
++#include "uzup.inc"
 +#include "netw.inc"
 +#include "tip.inc"
 +#include "dagb.inc"
@@ -228866,7 +228873,7 @@ index 27a880b..f4f4b7d 100644
          lv_obj_del(scr_root);
          scr_root = NULL;
 diff --git a/lvgl_ui_recovered/src/screen_settings.c b/lvgl_ui_recovered/src/screen_settings.c
-index 460aa96..ce12955 100644
+index 460aa96..41eb37b 100644
 --- a/lvgl_ui_recovered/src/screen_settings.c
 +++ b/lvgl_ui_recovered/src/screen_settings.c
 @@ -645,8 +645,8 @@ static lv_obj_t * tile_core(const char * title, const char * caption, lv_event_c
@@ -228885,7 +228892,7 @@ index 460aa96..ce12955 100644
          tile(tr("Stijl en systeem", "Style and system"),
               tr("scherm en software", "screen and software"),                         open_uimode_modal);
 -        tile("Update",                       tr("versie & bijwerken", "version & update"),              open_about_modal);
-+        tile(tr("Over deze versie", "About this version"), tr("eigen versie Uitzicht", "own version Uitzicht"),              open_about_modal);
++        tile(tr("Over deze versie", "About this version"), tr("Uitzicht bijwerken", "update Uitzicht"),              open_about_modal);
          tile(tr("UI herstarten", "Restart UI"), tr("UI of Toon herstarten", "restart UI or Toon"),      open_restart_confirm);
          break;
      }
@@ -229511,10 +229518,10 @@ index 0000000..b2a4da5
 +static void sluip_open(void) { if (g_su.r) return; g_su.r = app_scr("Sluipverbruik", sl_del); sl_build(0); g_su.tm = lv_timer_create(sl_tick, 1000, NULL); ui_push_owned(g_su.r); }
 diff --git a/lvgl_ui_recovered/src/snel.inc b/lvgl_ui_recovered/src/snel.inc
 new file mode 100644
-index 0000000..c3bbeab
+index 0000000..4ef049e
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/snel.inc
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,200 @@
 +/* snel.inc (part of wxbg.c): everything that is one pull away. A finger that comes down from the top edge brings a panel of
 + * frosted glass: the brightness, night, rest, a lamp, cleaning the glass, the lock for children, and the last messages. */
 +
@@ -229650,6 +229657,7 @@ index 0000000..c3bbeab
 +static int ap_count(int i) {
 +    void (*g)(void) = AP[i].go; if (g == boodschap_open) { int n = 0; for (int k = 0; k < BO_N; k++) n += (int)(g_bo >> k & 1); for (int k = 0; k < BO_OWN; k++) n += g_boo[k][0] != 0; return n; }
 +    if (g == onderhoud_open) { oh_load(); int n = 0; for (int k = 0; k < g_ohn; k++) n += !g_oh[k].off && g_oh[k].last && oh_left(&g_oh[k]) <= 0; return n; }
++    if (g == mijn_open) return uz_ready() != 0;
 +    if (g == clean_open) return cl_bath(0) >= 0 || cl_bath(1) >= 0;
 +    if (g == code_open) { pthread_mutex_lock(&g_nm); int w = wc_home(); pthread_mutex_unlock(&g_nm); return w >= 0; } if (g == timer_open) return g_tmr.total != 0; if (g == herinner_open) return g_due >= 0;
 +    if (g == agenda_open) { ag_t a[8]; int n = ag_list(a, 8), c = 0; for (int k = 0; k < n; k++) c += a[k].day == 0; return c; }
@@ -230137,10 +230145,10 @@ index b117085..f25076a 100644
  }
 diff --git a/lvgl_ui_recovered/src/tip.inc b/lvgl_ui_recovered/src/tip.inc
 new file mode 100644
-index 0000000..ffaed5e
+index 0000000..7bd8658
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tip.inc
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,168 @@
 +/* tip.inc (part of wxbg.c): "Nu handig". One line on the main screen with the one thing that is useful at this moment, out of
 + * what the Toon really knows; nothing useful, then a friendly word. A tap opens the app that belongs to it, and the tip keeps
 + * quiet after that. Also here: how fast this house warms up, and the suspicion of an open window. */
@@ -230178,7 +230186,7 @@ index 0000000..ffaed5e
 +
 +
 +/* ---------- what is useful now ---------- */
-+enum { TP_NONE, TP_ALERT, TP_TIMER, TP_DUE, TP_JAAR, TP_RAAM, TP_CODE, TP_NET, TP_DRUK, TP_AFVAL, TP_BAD, TP_REGEN, TP_AGENDA, TP_CO2, TP_VORST, TP_VERKEER, TP_ETEN, TP_DEUR, TP_STROOM, TP_LAAT, TP_WAS, TP_WASL, TP_DAG, TP_KLUS, TP_ONDER, TP_LUCHT, TP_LANG, TP_BOEK, TP_DAGK, TP_WELKOM, TP_TRUSTEN, TP_OCHTEND, TP_N };
++enum { TP_NONE, TP_ALERT, TP_TIMER, TP_DUE, TP_JAAR, TP_RAAM, TP_CODE, TP_NET, TP_DRUK, TP_AFVAL, TP_BAD, TP_REGEN, TP_AGENDA, TP_CO2, TP_VORST, TP_VERKEER, TP_ETEN, TP_DEUR, TP_STROOM, TP_LAAT, TP_WAS, TP_WASL, TP_DAG, TP_KLUS, TP_ONDER, TP_LUCHT, TP_LANG, TP_BOEK, TP_DAGK, TP_WELKOM, TP_TRUSTEN, TP_OCHTEND, TP_UZ, TP_N };
 +static long g_tcl; static long g_tipd[TP_N];                          /* quiet until then */
 +static const unsigned char TP_H[TP_N] = { [TP_RAAM] = 1, [TP_CODE] = 4, [TP_NET] = 1, [TP_DRUK] = 20, [TP_AFVAL] = 5, [TP_BAD] = 6, [TP_REGEN] = 1, [TP_AGENDA] = 1, [TP_CO2] = 1, [TP_VORST] = 12, [TP_VERKEER] = 1, [TP_ETEN] = 5, [TP_STROOM] = 5, [TP_LAAT] = 5, [TP_WAS] = 9, [TP_WASL] = 9, [TP_DAG] = 12, [TP_KLUS] = 6, [TP_ONDER] = 24, [TP_LUCHT] = 5, [TP_LANG] = 6, [TP_BOEK] = 12, [TP_DAGK] = 12, [TP_WELKOM] = 1, [TP_TRUSTEN] = 1, [TP_OCHTEND] = 1 };
 +typedef struct { int id; const char * ic; uint32_t col; char v[72], t[110]; void (*go)(void); } tip_t;
@@ -230220,6 +230228,7 @@ index 0000000..ffaed5e
 +    if (raam_open() && TIP(TP_RAAM, "\xEE\x9F\xA6", 0x9fd4ff, heat_open)) { snprintf(o->v, sizeof o->v, "Staat er een raam open?"); snprintf(o->t, sizeof o->t, "%d,%d° kouder terwijl de verwarming brandt", g_raamd / 10, g_raamd % 10); return 1; }
 +    if (wc_row(v, sizeof v, t, sizeof t, &c) && TIP(TP_CODE, I_WARN, c, code_open)) { snprintf(o->v, sizeof o->v, "%.30s: %.36s", v, t); snprintf(o->t, sizeof o->t, "Tik om te zien wat je kunt doen"); return 1; }
 +    { ns_t s = nw_sum(); if (s.down && s.since && now - s.since > 150 && TIP(TP_NET, "\xEE\x93\xB2", 0xffb27a, netwerk_open)) { snprintf(o->v, sizeof o->v, "%s", NK_T[s.kind & 3]); snprintf(o->t, sizeof o->t, "Tik om te zien wat je kunt doen"); return 1; } }
++    { const int uv = h >= 8 && h < 23 ? uz_ready() : 0; if (uv && TIP(TP_UZ, "\xEE\x86\x82", 0x9dffc4, update_open)) { snprintf(o->v, sizeof o->v, "Er is een nieuwe versie"); snprintf(o->t, sizeof o->t, "Tik om te zien wat er nieuw is"); return 1; } }
 +    if (ket_low(ket_get()) && TIP(TP_DRUK, "\xEE\x88\x90", 0x9fd4ff, ketel_open)) { snprintf(o->v, sizeof o->v, "Vul de ketel bij"); snprintf(o->t, sizeof o->t, "De waterdruk is te laag"); return 1; }
 +    { static weather_state_t w2; char z[80] = "", nm[32] = ""; if (g_roep[0]) snprintf(nm, sizeof nm, ", %s", g_roep); weather_get_snapshot(&w2);
 +      if (g_groet) { if (g_mo.thuis > now && TIP(TP_WELKOM, I_HOUSE, C_ACC, vandaag_open)) { long wa = warm_at(); int in = (int)(toon_state.indoor_temp * 10 + 0.5f); snprintf(o->v, sizeof o->v, "Welkom thuis%s", nm); if (wa) { time_t q = wa; struct tm k; localtime_r(&q, &k); snprintf(o->t, sizeof o->t, "Nu %d,%d°, warm om %d:%02d", in / 10, in % 10, k.tm_hour, k.tm_min); } else snprintf(o->t, sizeof o->t, "Het is %d,%d° in huis", in / 10, in % 10); return 1; }
@@ -230609,6 +230618,23 @@ index 0bd3251..c8a9991 100644
  static const uint8_t ui_thumb_tegel_data[] = {
      /* palette: 256 x (blue, green, red, alpha) */
      246,255,255,255,228,246,249,255,209,232,236,255,180,220,230,255,
+diff --git a/lvgl_ui_recovered/src/uitzicht.pub b/lvgl_ui_recovered/src/uitzicht.pub
+new file mode 100644
+index 0000000..bd722b7
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uitzicht.pub
+@@ -0,0 +1,11 @@
++-----BEGIN PUBLIC KEY-----
++MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqh9fizScq3i5fgNjZIL5
++4M5IpE1LRmKkY5CmwCexPmskbRCFz6lzTZGMpjme3zupXg4ROR2A2pUFZkuEspXv
++LP86pWqHnfoWl2hFs5xSZPyIQ5hyd198QYUW8f3iz7Kcikfx0rsxBF4DOFpEzLGU
++3M5Q0SgZ6cx9j40gCVScKqtjBwJk4CMP9S0wEjN5Vg8tgmkzjqYy0WHl8wZ+8pBA
++sIuRr6eyYhL/gUlu6rS+iRVDsvvdyP48SWp9FWrZTb25tUq9HPs5MDafKMom9/1E
++XiDHeR1MUeyqn2IkreLKFpD/CgepMBsQWXb/EQL7fEAIxmDDhwemkY6gf019M3pS
++koG9XA6Y82YriK8z1zYepJljwiulPzZhcwigxwR+1sQG/7l1RsniGxoZaskycM2e
++iYiA4veGqbAvMArolTXsYyFB76p1lrAffrHWSb1/PuiHQVuOwPu9JFx3WIB7l4nA
++M3OClNT2mt4NjRx91YdDklulrNmLqkA1k7q5Zd9o/mKtAgMBAAE=
++-----END PUBLIC KEY-----
 diff --git a/lvgl_ui_recovered/src/update_check.c b/lvgl_ui_recovered/src/update_check.c
 index 1df293a..a7ccf38 100644
 --- a/lvgl_ui_recovered/src/update_check.c
@@ -230666,10 +230692,18 @@ index 75566d0..c6c645b 100644
  #define BUILD_VERSION "dev"
  #endif
 diff --git a/lvgl_ui_recovered/src/update_modal.c b/lvgl_ui_recovered/src/update_modal.c
-index 416a009..6bca73e 100644
+index 416a009..9416ebb 100644
 --- a/lvgl_ui_recovered/src/update_modal.c
 +++ b/lvgl_ui_recovered/src/update_modal.c
-@@ -118,6 +118,7 @@ static const char * notes_fit(const char * src, const lv_font_t * f, lv_coord_t
+@@ -18,6 +18,7 @@
+ #include "platform.h"
+ #include "minijson.h"
+ #include "update_modal.h"
++#include "wxbg.h"
+ #include "update_check.h"
+ #include "update_view.h"
+ #include "app_updates.h"
+@@ -118,6 +119,7 @@ static const char * notes_fit(const char * src, const lv_font_t * f, lv_coord_t
  
  static bool s_update_minimized = false;       /* the home banner is folded into the envelope */
  
@@ -230677,7 +230711,7 @@ index 416a009..6bca73e 100644
  static ui_page_t   s_pg;                      /* s_pg.root == NULL: the screen is not open */
  static lv_timer_t *s_timer = NULL;
  static long        s_opened_epoch = 0;
-@@ -1072,14 +1073,41 @@ static void on_root_delete(lv_event_t * e) {
+@@ -1072,14 +1074,41 @@ static void on_root_delete(lv_event_t * e) {
  }
  
  void update_modal_close(void) {
@@ -230707,7 +230741,7 @@ index 416a009..6bca73e 100644
 +    eigen_txt(c, &pn_big, THEME_TEXT_HI, 24, 20, 900, "Eigen versie Uitzicht");
 +    snprintf(b, sizeof b, "Gemaakt op %d %s %d, op basis van FreeToon %.*s", d % 100, MN[(m + 11) % 12], d / 10000, (int)strcspn(BUILD_VERSION, "-"), BUILD_VERSION);
 +    eigen_txt(c, &pn_text, THEME_TEXT_DIM, 25, 80, 900, b);
-+    eigen_txt(c, &pn_text, THEME_TEXT_HI, 25, 128, 900, "Bijwerken gaat met het installatiepakket van Uitzicht. Nieuwe versies van FreeToon worden hier niet gezocht en niet geïnstalleerd, want die zouden Uitzicht overschrijven.");
++    eigen_txt(c, &pn_text, THEME_TEXT_HI, 25, 128, 900, "Zet het uitzicht aan om hier nieuwe versies van Uitzicht te zien. Nieuwe versies van FreeToon worden hier niet gezocht en niet geïnstalleerd, want die zouden Uitzicht overschrijven.");
 +    c = mk_card(r, SX(24), SY(378), DISP_HOR - 2 * SX(24), SY(92), c_card());
 +    eigen_txt(c, &pn_text, THEME_TEXT_HI, 25, 18, 760, "Apps uit de winkel 's nachts bijwerken"); eigen_txt(c, &pn_small, THEME_TEXT_DIM, 25, 50, 760, "Verandert niets aan Uitzicht zelf.");
 +    lv_obj_t * sw = lv_switch_create(c); lv_obj_set_size(sw, SX(64), SY(34)); lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -SX(24), 0); if (settings.auto_update_apps) lv_obj_add_state(sw, LV_STATE_CHECKED); lv_obj_add_event_cb(sw, on_auto_update_apps_toggle, LV_EVENT_VALUE_CHANGED, NULL);
@@ -230715,10 +230749,20 @@ index 416a009..6bca73e 100644
 +
  void update_modal_open(lv_obj_t * parent) {
      (void)parent;
-+    if (UITZICHT_EIGEN) { eigen_open(); return; }
++    if (UITZICHT_EIGEN) { if (wxbg_pano()) wxbg_update_open(); else eigen_open(); return; }
      if (s_pg.root) return;            /* already open */
      memset(&W, 0, sizeof W);
      s_opened_epoch = (long)time(NULL);
+diff --git a/lvgl_ui_recovered/src/uz_maak.sh b/lvgl_ui_recovered/src/uz_maak.sh
+new file mode 100644
+index 0000000..436d619
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uz_maak.sh
+@@ -0,0 +1,4 @@
++#!/bin/sh
++# uz_maak.sh: zet uzbij.sh en de openbare sleutel in uz_script.h
++cd "$(dirname "$0")"; c() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/.*/"&\\n"/' "$1"; }
++{ echo "/* gemaakt door uz_maak.sh, niet met de hand wijzigen */"; echo "static const char UZ_SCRIPT[] ="; c uzbij.sh; echo ";"; echo "static const char UZ_SLEUTEL[] ="; c "${1:-uitzicht.pub}"; echo ";"; } > uz_script.h
 diff --git a/lvgl_ui_recovered/src/uz_math.h b/lvgl_ui_recovered/src/uz_math.h
 new file mode 100644
 index 0000000..f503330
@@ -230776,6 +230820,194 @@ index 0000000..f503330
 +#define atan2f uz_atan2f
 +#endif
 +#endif
+diff --git a/lvgl_ui_recovered/src/uz_script.h b/lvgl_ui_recovered/src/uz_script.h
+new file mode 100644
+index 0000000..0f90cf4
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uz_script.h
+@@ -0,0 +1,49 @@
++/* gemaakt door uz_maak.sh, niet met de hand wijzigen */
++static const char UZ_SCRIPT[] =
++"#!/bin/sh\n"
++"# uzbij.sh kijk|zet <model 1|2> <versie nu>: kijkt of er een nieuwere Uitzicht is, en zet hem neer. Zit in het programma zelf (uz_script.h).\n"
++"# Wat niet met onze sleutel is ondertekend wordt niet gebruikt. Instellingen blijven zoals ze zijn; start de nieuwe versie niet goed, dan komt de oude terug.\n"
++"umask 077; A=$1; M=$2; NU=$3; W=${UZ_WERK:-/var/volatile/tmp/uz}; D=${UZ_DATA:-/mnt/data}; B=${UZ_BRON:-https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download}\n"
++"stap() { echo \"STAP $*\"; }\n"
++"mis() { echo \"MIS $*\"; rm -f \"$W\"/*.deel \"$W/prog.gz\" \"$W/beeld.tgz\" \"$D/toonui.nw\"; rm -rf \"$W/b\"; exit 1; }\n"
++"haal() { curl -fsSL -4 --connect-timeout 15 --max-time \"$3\" -o \"$W/$2.deel\" \"$B/$1\" 2>/dev/null || { sleep 3; curl -fsSL -4 --connect-timeout 15 --max-time \"$3\" -o \"$W/$2.deel\" \"$B/$1\" 2>/dev/null; } && mv -f \"$W/$2.deel\" \"$W/$2\"; }\n"
++"w() { sed -n \"s/^$1=//p\" \"$W/versie.txt\" | head -n 1; }\n"
++"som() { sha256sum \"$1\" 2>/dev/null | cut -d' ' -f1; }\n"
++"lijst() {\n"
++"  haal versie.txt versie.txt 60 && haal versie.sig versie.sig 60 || mis net\n"
++"  openssl dgst -sha256 -verify \"$W/sleutel.pub\" -signature \"$W/versie.sig\" \"$W/versie.txt\" > /dev/null 2>&1 || { rm -f \"$W/versie.txt\"; mis handtekening; }\n"
++"  V=$(w versie); case \"$V\" in ''|*[!0-9]*) mis lijst ;; esac\n"
++"}\n"
++"loopt() { t=0; vast=0; oud=\"\"; keer=0; sleep 5; while [ $t -lt 300 ]; do p=\"\"; for q in $(pidof toonui); do grep -q bootpick \"/proc/$q/cmdline\" 2>/dev/null || p=$q; done\n"
++"  if [ -n \"$p\" ] && [ \"$p\" = \"$oud\" ]; then vast=$((vast + 3)); [ $vast -ge 36 ] && return 0; else vast=0; [ -n \"$p\" ] && { oud=$p; keer=$((keer + 1)); [ $keer -gt 6 ] && return 1; }; fi; sleep 3; t=$((t + 3)); done; return 1; }\n"
++"herstart() { mkdir -p /var/volatile/tmp; touch /var/volatile/tmp/toonui_restart; killall toonui 2>/dev/null; }\n"
++"weg() { g=${1%.jpg}; g=${g%_a}; case \"$1\" in haltes.txt) g=vertrek ;; kam_formule1.jpg) g=formule ;; *) g=${g#*_} ;; esac; grep -q \"^appweg=$g\\$\" \"$D/pano.cfg\" 2>/dev/null; }\n"
++"case \"$A\" in\n"
++"kijk) lijst; echo \"OK $V\" ;;\n"
++"zet)\n"
++"  lijst; [ \"$V\" -gt \"$NU\" ] || mis geennieuwe\n"
++"  stap halen; P=$(w \"prog$M\"); case \"$P\" in ''|*[!A-Za-z0-9._-]*) mis lijst ;; esac; haal \"$P\" prog.gz 1200 || mis net; [ \"$(som \"$W/prog.gz\")\" = \"$(w \"som$M\")\" ] || mis beschadigd\n"
++"  P=$(w \"beeld$M\"); if [ -n \"$P\" ]; then case \"$P\" in *[!A-Za-z0-9._-]*) mis lijst ;; esac; haal \"$P\" beeld.tgz 900 || mis net; [ \"$(som \"$W/beeld.tgz\")\" = \"$(w \"beeldsom$M\")\" ] || mis beschadigd; fi\n"
++"  stap klaarzetten; rm -f \"$D/toonui.nw\" \"$D/toonui.prev\"; gzip -dc \"$W/prog.gz\" > \"$D/toonui.nw\" 2>/dev/null || mis ruimte; sync; [ \"$(som \"$D/toonui.nw\")\" = \"$(w \"echt$M\")\" ] || mis ruimte; rm -f \"$W/prog.gz\"; chmod 755 \"$D/toonui.nw\"\n"
++"  if [ -s \"$W/beeld.tgz\" ]; then rm -rf \"$W/b\"; mkdir -p \"$W/b\" \"$D/wxart\"; gzip -dc \"$W/beeld.tgz\" | tar xf - -C \"$W/b\" || mis beschadigd; rm -f \"$W/beeld.tgz\"\n"
++"    for f in \"$W\"/b/*; do [ -f \"$f\" ] || continue; n=${f##*/}; weg \"$n\" && continue; case \"$n\" in l_*|mask_*|*winter*|*summer*|*snow*|*autumn*|*spring*) [ \"$M\" = 2 ] || [ -e \"$D/wxart/$n\" ] || continue ;; esac; cp \"$f\" \"$D/wxart/$n.nw\" 2>/dev/null && mv -f \"$D/wxart/$n.nw\" \"$D/wxart/$n\" || { rm -f \"$D/wxart/$n.nw\"; mis ruimte; }; done; rm -rf \"$W/b\"; fi\n"
++"  stap wisselen; ln -f \"$D/toonui\" \"$D/toonui.prev\" 2>/dev/null || cp -p \"$D/toonui\" \"$D/toonui.prev\" || mis ruimte; mv -f \"$D/toonui.nw\" \"$D/toonui\" || mis ruimte; rm -f \"$D/toonui.good\"; echo \"uitzicht-$V\" > \"$D/toonui.tag\"; cp \"$W/versie.txt\" \"$D/uz_nieuw.txt\"; sync; herstart\n"
++"  # toonui.prev is weg als het opstartscript na drie snelle crashes zelf al terugging\n"
++"  if loopt && [ -f \"$D/toonui.prev\" ]; then echo \"ok $V\" > \"$D/uz_klaar.txt\"; stap klaar; else [ ! -f \"$D/toonui.prev\" ] || mv -f \"$D/toonui.prev\" \"$D/toonui\"; rm -f \"$D/uz_nieuw.txt\"; echo \"terug $V\" > \"$D/uz_klaar.txt\"; sync; herstart; echo \"MIS start\"; exit 1; fi; sync\n"
++"  # Toon 1 heeft weinig ruimte: draait hij tien minuten later nog steeds, dan mag de vorige versie weg\n"
++"  if [ \"$M\" = 1 ]; then p=$oud; sleep ${UZ_RUIM:-600}; [ -d \"/proc/$p\" ] && [ \"$(cat \"$D/toonui.tag\")\" = \"uitzicht-$V\" ] && rm -f \"$D/toonui.prev\"; sync; fi ;;\n"
++"esac\n"
++;
++static const char UZ_SLEUTEL[] =
++"-----BEGIN PUBLIC KEY-----\n"
++"MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAqh9fizScq3i5fgNjZIL5\n"
++"4M5IpE1LRmKkY5CmwCexPmskbRCFz6lzTZGMpjme3zupXg4ROR2A2pUFZkuEspXv\n"
++"LP86pWqHnfoWl2hFs5xSZPyIQ5hyd198QYUW8f3iz7Kcikfx0rsxBF4DOFpEzLGU\n"
++"3M5Q0SgZ6cx9j40gCVScKqtjBwJk4CMP9S0wEjN5Vg8tgmkzjqYy0WHl8wZ+8pBA\n"
++"sIuRr6eyYhL/gUlu6rS+iRVDsvvdyP48SWp9FWrZTb25tUq9HPs5MDafKMom9/1E\n"
++"XiDHeR1MUeyqn2IkreLKFpD/CgepMBsQWXb/EQL7fEAIxmDDhwemkY6gf019M3pS\n"
++"koG9XA6Y82YriK8z1zYepJljwiulPzZhcwigxwR+1sQG/7l1RsniGxoZaskycM2e\n"
++"iYiA4veGqbAvMArolTXsYyFB76p1lrAffrHWSb1/PuiHQVuOwPu9JFx3WIB7l4nA\n"
++"M3OClNT2mt4NjRx91YdDklulrNmLqkA1k7q5Zd9o/mKtAgMBAAE=\n"
++"-----END PUBLIC KEY-----\n"
++;
+diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
+new file mode 100644
+index 0000000..acffd65
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uz_versie.h
+@@ -0,0 +1,2 @@
++/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
++#define UZ_VERSIE 2
+diff --git a/lvgl_ui_recovered/src/uzbij.sh b/lvgl_ui_recovered/src/uzbij.sh
+new file mode 100644
+index 0000000..e0a71d3
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uzbij.sh
+@@ -0,0 +1,33 @@
++#!/bin/sh
++# uzbij.sh kijk|zet <model 1|2> <versie nu>: kijkt of er een nieuwere Uitzicht is, en zet hem neer. Zit in het programma zelf (uz_script.h).
++# Wat niet met onze sleutel is ondertekend wordt niet gebruikt. Instellingen blijven zoals ze zijn; start de nieuwe versie niet goed, dan komt de oude terug.
++umask 077; A=$1; M=$2; NU=$3; W=${UZ_WERK:-/var/volatile/tmp/uz}; D=${UZ_DATA:-/mnt/data}; B=${UZ_BRON:-https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download}
++stap() { echo "STAP $*"; }
++mis() { echo "MIS $*"; rm -f "$W"/*.deel "$W/prog.gz" "$W/beeld.tgz" "$D/toonui.nw"; rm -rf "$W/b"; exit 1; }
++haal() { curl -fsSL -4 --connect-timeout 15 --max-time "$3" -o "$W/$2.deel" "$B/$1" 2>/dev/null || { sleep 3; curl -fsSL -4 --connect-timeout 15 --max-time "$3" -o "$W/$2.deel" "$B/$1" 2>/dev/null; } && mv -f "$W/$2.deel" "$W/$2"; }
++w() { sed -n "s/^$1=//p" "$W/versie.txt" | head -n 1; }
++som() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
++lijst() {
++  haal versie.txt versie.txt 60 && haal versie.sig versie.sig 60 || mis net
++  openssl dgst -sha256 -verify "$W/sleutel.pub" -signature "$W/versie.sig" "$W/versie.txt" > /dev/null 2>&1 || { rm -f "$W/versie.txt"; mis handtekening; }
++  V=$(w versie); case "$V" in ''|*[!0-9]*) mis lijst ;; esac
++}
++loopt() { t=0; vast=0; oud=""; keer=0; sleep 5; while [ $t -lt 300 ]; do p=""; for q in $(pidof toonui); do grep -q bootpick "/proc/$q/cmdline" 2>/dev/null || p=$q; done
++  if [ -n "$p" ] && [ "$p" = "$oud" ]; then vast=$((vast + 3)); [ $vast -ge 36 ] && return 0; else vast=0; [ -n "$p" ] && { oud=$p; keer=$((keer + 1)); [ $keer -gt 6 ] && return 1; }; fi; sleep 3; t=$((t + 3)); done; return 1; }
++herstart() { mkdir -p /var/volatile/tmp; touch /var/volatile/tmp/toonui_restart; killall toonui 2>/dev/null; }
++weg() { g=${1%.jpg}; g=${g%_a}; case "$1" in haltes.txt) g=vertrek ;; kam_formule1.jpg) g=formule ;; *) g=${g#*_} ;; esac; grep -q "^appweg=$g\$" "$D/pano.cfg" 2>/dev/null; }
++case "$A" in
++kijk) lijst; echo "OK $V" ;;
++zet)
++  lijst; [ "$V" -gt "$NU" ] || mis geennieuwe
++  stap halen; P=$(w "prog$M"); case "$P" in ''|*[!A-Za-z0-9._-]*) mis lijst ;; esac; haal "$P" prog.gz 1200 || mis net; [ "$(som "$W/prog.gz")" = "$(w "som$M")" ] || mis beschadigd
++  P=$(w "beeld$M"); if [ -n "$P" ]; then case "$P" in *[!A-Za-z0-9._-]*) mis lijst ;; esac; haal "$P" beeld.tgz 900 || mis net; [ "$(som "$W/beeld.tgz")" = "$(w "beeldsom$M")" ] || mis beschadigd; fi
++  stap klaarzetten; rm -f "$D/toonui.nw" "$D/toonui.prev"; gzip -dc "$W/prog.gz" > "$D/toonui.nw" 2>/dev/null || mis ruimte; sync; [ "$(som "$D/toonui.nw")" = "$(w "echt$M")" ] || mis ruimte; rm -f "$W/prog.gz"; chmod 755 "$D/toonui.nw"
++  if [ -s "$W/beeld.tgz" ]; then rm -rf "$W/b"; mkdir -p "$W/b" "$D/wxart"; gzip -dc "$W/beeld.tgz" | tar xf - -C "$W/b" || mis beschadigd; rm -f "$W/beeld.tgz"
++    for f in "$W"/b/*; do [ -f "$f" ] || continue; n=${f##*/}; weg "$n" && continue; case "$n" in l_*|mask_*|*winter*|*summer*|*snow*|*autumn*|*spring*) [ "$M" = 2 ] || [ -e "$D/wxart/$n" ] || continue ;; esac; cp "$f" "$D/wxart/$n.nw" 2>/dev/null && mv -f "$D/wxart/$n.nw" "$D/wxart/$n" || { rm -f "$D/wxart/$n.nw"; mis ruimte; }; done; rm -rf "$W/b"; fi
++  stap wisselen; ln -f "$D/toonui" "$D/toonui.prev" 2>/dev/null || cp -p "$D/toonui" "$D/toonui.prev" || mis ruimte; mv -f "$D/toonui.nw" "$D/toonui" || mis ruimte; rm -f "$D/toonui.good"; echo "uitzicht-$V" > "$D/toonui.tag"; cp "$W/versie.txt" "$D/uz_nieuw.txt"; sync; herstart
++  # toonui.prev is weg als het opstartscript na drie snelle crashes zelf al terugging
++  if loopt && [ -f "$D/toonui.prev" ]; then echo "ok $V" > "$D/uz_klaar.txt"; stap klaar; else [ ! -f "$D/toonui.prev" ] || mv -f "$D/toonui.prev" "$D/toonui"; rm -f "$D/uz_nieuw.txt"; echo "terug $V" > "$D/uz_klaar.txt"; sync; herstart; echo "MIS start"; exit 1; fi; sync
++  # Toon 1 heeft weinig ruimte: draait hij tien minuten later nog steeds, dan mag de vorige versie weg
++  if [ "$M" = 1 ]; then p=$oud; sleep ${UZ_RUIM:-600}; [ -d "/proc/$p" ] && [ "$(cat "$D/toonui.tag")" = "uitzicht-$V" ] && rm -f "$D/toonui.prev"; sync; fi ;;
++esac
+diff --git a/lvgl_ui_recovered/src/uzup.inc b/lvgl_ui_recovered/src/uzup.inc
+new file mode 100644
+index 0000000..2fc98ce
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uzup.inc
+@@ -0,0 +1,80 @@
++/* uzup.inc (part of wxbg.c): is there a newer Uitzicht on GitHub? Once a day it looks, and tells it on the main screen, in the messages and in Mijn Toon.
++ * Nothing is installed by itself: that takes a tap. What is not signed with our own key is not used (uzbij.sh, which does the work and also puts the old one back). */
++#include "uz_versie.h"
++#include "uz_script.h"
++#define UZ_W "/var/volatile/tmp/uz"
++#ifdef TOON1
++#define UZ_M 1
++#else
++#define UZ_M 2
++#endif
++#define UZ_L 6
++enum { UZ_RUST, UZ_KIJKT, UZ_BEZIG, UZ_MIS };
++static struct { int st, nieuw, tried, nl, n0; long at, maat; char dag[32], l[UZ_L][110], l0[UZ_L][110], why[24], stap[16]; } g_upd; static pthread_mutex_t g_updm = PTHREAD_MUTEX_INITIALIZER;
++static int uz_ready(void) { pthread_mutex_lock(&g_updm); int r = g_upd.nieuw > UZ_VERSIE ? g_upd.nieuw : 0; pthread_mutex_unlock(&g_updm); return r; }
++static int uz_put(const char * p, const char * t) { FILE * f = fopen(p, "w"); if (!f) return 0; int ok = fputs(t, f) >= 0; return fclose(f) == 0 && ok; }
++static int uz_prep(void) { if (system("umask 077; mkdir -p " UZ_W) != 0) return 0; chmod(UZ_W, 0700); return uz_put(UZ_W "/uzbij.sh", UZ_SCRIPT) && uz_put(UZ_W "/sleutel.pub", UZ_SLEUTEL); }
++/* versie=3, datum=28 december 2026, nieuw=... (as often as there are lines), maat2=... */
++static int uz_read(const char * p, int * v, char * dag, size_t dn, char l[UZ_L][110], long * maat) {
++    FILE * f = fopen(p, "r"); char b[200], k[16]; int n = 0; *v = 0; if (!f) return 0; snprintf(k, sizeof k, "maat%d=", UZ_M);
++    while (fgets(b, sizeof b, f)) { b[strcspn(b, "\r\n")] = 0; if (!strncmp(b, "versie=", 7)) *v = atoi(b + 7); else if (!strncmp(b, "datum=", 6)) { if (dag) snprintf(dag, dn, "%.31s", b + 6); } else if (maat && !strncmp(b, k, strlen(k))) *maat = atol(b + strlen(k)); else if (!strncmp(b, "nieuw=", 6) && n < UZ_L) { snprintf(l[n], 110, "%.109s", b + 6); web_clean(l[n]); n++; } } fclose(f); return n;
++}
++static void * uz_kijk(void * u) {
++    (void)u; char b[160] = "", c[160]; int ok = 0, v = 0, n = 0; char l[UZ_L][110], d[32] = ""; long m = 0; if (uz_prep()) { snprintf(c, sizeof c, "sh " UZ_W "/uzbij.sh kijk %d %d 2>/dev/null", UZ_M, UZ_VERSIE); FILE * p = bg_popen(c, "r"); if (p) { while (fgets(b, sizeof b, p)) if (!strncmp(b, "OK ", 3)) ok = 1; else if (!strncmp(b, "MIS ", 4)) break; b[strcspn(b, "\r\n")] = 0; bg_pclose(p); } } if (ok) n = uz_read(UZ_W "/versie.txt", &v, d, sizeof d, l, &m);
++    pthread_mutex_lock(&g_updm); if (ok) { g_upd.nieuw = v; g_upd.nl = n; memcpy(g_upd.l, l, sizeof l); memcpy(g_upd.dag, d, sizeof d); g_upd.maat = m; g_upd.st = UZ_RUST; } else { g_upd.st = UZ_MIS; snprintf(g_upd.why, sizeof g_upd.why, "%.23s", !strncmp(b, "MIS ", 4) ? b + 4 : "net"); } g_upd.at = (long)time(NULL); g_upd.tried++; pthread_mutex_unlock(&g_updm); return NULL;
++}
++static void uz_look(void) {
++#ifdef SIM
++    static int up; const char * s = getenv("SIM_UZ"); if (!s) return; if (!up || s[0] == '5') { up = 1; g_upd.at = (long)time(NULL); g_upd.n0 = 2; snprintf(g_upd.l0[0], 110, "App Auto: hoe vol is de Mustang?"); snprintf(g_upd.l0[1], 110, "De Toon meldt nieuwe versies zelf"); if (s[0] != '3') { g_upd.nieuw = UZ_VERSIE + 1; g_upd.nl = 3; snprintf(g_upd.dag, sizeof g_upd.dag, "14 januari 2027"); snprintf(g_upd.l[0], 110, "Een nieuw uitzicht: de Waddeneilanden, met vuurtoren en zeehonden"); snprintf(g_upd.l[1], 110, "Auto laat zien wat een week laden heeft gekost"); snprintf(g_upd.l[2], 110, "De klok op het rustscherm is beter te lezen"); } if (s[0] == '2') { g_upd.st = UZ_BEZIG; g_upd.maat = 2500000; snprintf(g_upd.stap, sizeof g_upd.stap, "halen"); } if (s[0] == '4') { g_upd.st = UZ_MIS; snprintf(g_upd.why, sizeof g_upd.why, "ruimte"); } } return;
++#endif
++    pthread_mutex_lock(&g_updm); int go = g_upd.st != UZ_KIJKT && g_upd.st != UZ_BEZIG; if (go) g_upd.st = UZ_KIJKT; pthread_mutex_unlock(&g_updm); if (!go) return; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 128 * 1024); if (pthread_create(&t, &a, uz_kijk, NULL) == 0) pthread_detach(t); else { pthread_mutex_lock(&g_updm); g_upd.st = UZ_RUST; pthread_mutex_unlock(&g_updm); } pthread_attr_destroy(&a);
++}
++static void update_open(void);
++static void uz_go(lv_event_t * e) {
++    (void)e; pthread_mutex_lock(&g_updm); int go = g_upd.st != UZ_BEZIG && g_upd.st != UZ_KIJKT; if (go) { g_upd.st = UZ_BEZIG; snprintf(g_upd.stap, sizeof g_upd.stap, "halen"); } pthread_mutex_unlock(&g_updm); if (!go) return;
++#ifndef SIM
++    char c[220]; if (!uz_prep()) { pthread_mutex_lock(&g_updm); g_upd.st = UZ_MIS; snprintf(g_upd.why, sizeof g_upd.why, "ruimte"); pthread_mutex_unlock(&g_updm); return; } wxbg_save(); snprintf(c, sizeof c, "nohup sh " UZ_W "/uzbij.sh zet %d %d > " UZ_W "/log 2>&1 < /dev/null &", UZ_M, UZ_VERSIE); if (system(c) != 0) { pthread_mutex_lock(&g_updm); g_upd.st = UZ_MIS; snprintf(g_upd.why, sizeof g_upd.why, "start"); pthread_mutex_unlock(&g_updm); }      /* it goes on when this program is stopped */
++#endif
++}
++/* what the script says while it works */
++static int uz_pct(void) {
++#ifdef SIM
++    return 62;
++#endif
++    char b[80]; int p = 100; FILE * f = fopen(UZ_W "/log", "r"); pthread_mutex_lock(&g_updm); if (f) { while (fgets(b, sizeof b, f)) { b[strcspn(b, "\r\n")] = 0; if (!strncmp(b, "STAP ", 5)) snprintf(g_upd.stap, sizeof g_upd.stap, "%.15s", b + 5); else if (!strncmp(b, "MIS ", 4)) { g_upd.st = UZ_MIS; snprintf(g_upd.why, sizeof g_upd.why, "%.23s", b + 4); } } fclose(f); }
++    if (!strcmp(g_upd.stap, "halen")) { struct stat s; long n = stat(UZ_W "/prog.gz.deel", &s) == 0 ? (long)s.st_size : stat(UZ_W "/prog.gz", &s) == 0 ? g_upd.maat : 0; p = g_upd.maat > 0 ? (int)(n * 100 / g_upd.maat) : 0; if (p > 100) p = 100; } pthread_mutex_unlock(&g_updm); return p;
++}
++static void uz_meld(void) {                       /* about once a minute */
++    static int up, said; static long t0, last; long n = (long)time(NULL); if (n < 1700000000) return; if (!up) { up = 1; t0 = n; int v; pthread_mutex_lock(&g_updm); if (!g_upd.n0) g_upd.n0 = uz_read(DATA_DIR "/uz_nieuw.txt", &v, NULL, 0, g_upd.l0, NULL); pthread_mutex_unlock(&g_updm); }
++    { char b[24] = ""; FILE * f = fopen(DATA_DIR "/uz_klaar.txt", "r");      /* written half a minute after the start, so look every time */ if (f) { if (!fgets(b, sizeof b, f)) b[0] = 0; fclose(f); char w[80]; if (!strncmp(b, "ok ", 3)) { snprintf(w, sizeof w, "Versie %d staat erop. Tik om te zien wat er nieuw is", atoi(b + 3)); ml_add(ML_UZ, "Uitzicht is bijgewerkt", w, 1); } else if (!strncmp(b, "terug ", 6)) { snprintf(w, sizeof w, "Versie %d startte niet goed. De oude staat er weer op", atoi(b + 6)); ml_add(ML_UZ, "Bijwerken lukte niet", w, 1); } unlink(DATA_DIR "/uz_klaar.txt"); } }
++#ifdef SIM
++    uz_look();
++#endif
++    pthread_mutex_lock(&g_updm); int st = g_upd.st, tr = g_upd.tried; pthread_mutex_unlock(&g_updm); if (n < last) last = 0; if ((!tr && !last && n - t0 > 240) || (last && n - last > (st == UZ_MIS ? 4 * 3600L : 86400L))) { last = n; uz_look(); }
++    int v = uz_ready(); if (v && v != said && st == UZ_RUST) { said = v; char b[60]; snprintf(b, sizeof b, "Versie %d van Uitzicht staat klaar", v); ml_add(ML_UZ, b, "Tik om te zien wat er nieuw is", 24 * 14); }
++}
++
++/* ---------- the page ---------- */
++static struct { lv_obj_t * r, * box, * bar, * pc; lv_timer_t * tm; int st, v; char stap[16]; } g_updp; static void uz_fill(void);
++static void uz_del(lv_event_t * e) { (void)e; if (g_updp.tm) lv_timer_del(g_updp.tm); memset(&g_updp, 0, sizeof g_updp); }
++static void uz_again(lv_event_t * e) { (void)e; uz_look(); }
++static void uz_apps(lv_event_t * e) { (void)e; settings.auto_update_apps = !settings.auto_update_apps; settings_save(); A11_ASYNC(uz_fill); }
++static const char * uz_why(const char * w) { return !strcmp(w, "net") ? "GitHub geeft nu geen antwoord. Is er internet? De Toon probeert het later vanzelf weer." : !strcmp(w, "handtekening") ? "Deze versie is niet met onze sleutel ondertekend. Voor de zekerheid is er niets veranderd." : !strcmp(w, "beschadigd") ? "Het bestand kwam niet goed over. Probeer het nog eens." : !strcmp(w, "ruimte") ? "Er is te weinig ruimte op deze Toon. Er is niets veranderd." : !strcmp(w, "geennieuwe") ? "Er is toch geen nieuwere versie." : !strcmp(w, "start") ? "De nieuwe versie startte niet goed. De oude staat er weer op." : "Dat ging niet goed. Er is niets veranderd."; }
++static void uz_lines(lv_obj_t * o, int x, int y, int w, int n, char l[UZ_L][110]) { for (int i = 0; i < n; i++) { card(o, x, y + 11 + i * 38, 8, 8, 4, C_ACC, 255); lv_obj_t * t = app_txt(o, &pn_text, PC_TXT, x + 24, y + i * 38, w - 24, 0); lv_label_set_text(t, l[i]); } }
++static void uz_fill(void) {
++    if (!g_updp.r) return; lv_obj_t * o = a11_box(g_updp.r, &g_updp.box), * l; g_updp.bar = g_updp.pc = NULL; char b[120], L[UZ_L][110], L0[UZ_L][110], why[24], dag[32]; pthread_mutex_lock(&g_updm); int st = g_upd.st, n = g_upd.nl, n0 = g_upd.n0, v = g_upd.nieuw; long at = g_upd.at; memcpy(L, g_upd.l, sizeof L); memcpy(L0, g_upd.l0, sizeof L0); memcpy(why, g_upd.why, sizeof why); memcpy(dag, g_upd.dag, sizeof dag); snprintf(g_updp.stap, sizeof g_updp.stap, "%s", g_upd.stap); pthread_mutex_unlock(&g_updm); g_updp.st = st; g_updp.v = v; const int nw = v > UZ_VERSIE;
++    lv_obj_t * c = card(o, 34, 8, 956, 366, 30, 0xffffff, 26); lv_obj_set_style_border_width(c, 1, 0); lv_obj_set_style_border_color(c, lv_color_white(), 0); lv_obj_set_style_border_opa(c, 44, 0);
++    if (st == UZ_BEZIG) {
++        const char * s = g_updp.stap; const int k = !strcmp(s, "halen") ? 0 : !strcmp(s, "klaarzetten") ? 1 : 2; static const char * const T[3] = { "Downloaden", "Klaarzetten", "Overstappen" }; snprintf(b, sizeof b, "Bijwerken naar versie %d", v); pn_lbl(c, &pn_big, PC_TXT, 30, 22, b); for (int i = 0; i < 3; i++) { lv_obj_t * q = card(c, 32 + i * 220, 112, 34, 34, 17, i < k ? 0x9dffc4 : i == k ? C_ACC : 0xffffff, i <= k ? 255 : 50); if (i < k) lv_obj_center(pn_lbl(q, &pn_ic24, 0x0b2a22, 0, 0, "\xEE\x86\x82")); else { snprintf(b, sizeof b, "%d", i + 1); lv_obj_center(pn_lbl(q, &pn_text, 0x15233a, 0, 0, b)); } l = app_txt(c, &pn_text, i <= k ? PC_TXT : PC_SOFT, 78 + i * 220, 117, 160, 0); lv_label_set_text(l, T[i]); }
++        card(c, 32, 182, 890, 16, 8, 0xffffff, 40); g_updp.bar = card(c, 32, 182, 16, 16, 8, C_ACC, 255); g_updp.pc = app_txt(c, &pn_text, PC_SOFT, 33, 212, 890, 0); a11_wrap(c, &pn_text, PC_SOFT, 32, 264, 880, "Het scherm gaat straks even uit en start opnieuw. De verwarming werkt gewoon door, en je instellingen blijven zoals ze zijn. Haal de Toon niet van de stroom."); return; }
++    if (nw) { snprintf(b, sizeof b, "Versie %d staat klaar", v); pn_lbl(c, &pn_big, 0x9dffc4, 30, 18, b); if (dag[0]) { snprintf(b, sizeof b, "Van %s. Jij hebt versie %d.", dag, UZ_VERSIE); l = app_txt(c, &pn_text, PC_SOFT, 32, 80, 860, 0); lv_label_set_text(l, b); } if (st == UZ_MIS) a11_wrap(c, &pn_text, 0xffb27a, 32, 120, 880, uz_why(why)); else uz_lines(c, 32, 124, 890, n > 4 ? 4 : n, L); chip_on(pill(c, 32, 288, 260, 58, st == UZ_MIS ? "Nog eens proberen" : "Nu bijwerken", uz_go, 0), 1); l = app_txt(c, &pn_small, PC_SOFT, 314, 306, 610, 0); lv_label_set_text(l, "Duurt ongeveer drie minuten. Je instellingen blijven."); }
++    else { snprintf(b, sizeof b, st == UZ_KIJKT ? "Even kijken" : st == UZ_MIS ? "Dat lukte niet" : v ? "Je bent helemaal bij" : "Uitzicht, versie %d", UZ_VERSIE); pn_lbl(c, &pn_big, PC_TXT, 30, 18, b); if (st == UZ_MIS) snprintf(b, sizeof b, "%s", "Je hebt nu versie " ); if (at && st != UZ_MIS) { time_t q = at; struct tm m; localtime_r(&q, &m); snprintf(b, sizeof b, "Je hebt versie %d. Laatst gekeken om %02d:%02d, morgen weer.", UZ_VERSIE, m.tm_hour, m.tm_min); } else snprintf(b, sizeof b, "Je hebt versie %d.", UZ_VERSIE); l = app_txt(c, &pn_text, PC_SOFT, 32, 80, 880, 0); lv_label_set_text(l, b); if (st == UZ_MIS) a11_wrap(c, &pn_text, 0xffb27a, 32, 120, 880, uz_why(why)); else if (n0) { l = app_txt(c, &pn_text, C_ACC, 32, 122, 880, 0); lv_label_set_text(l, "Nieuw in deze versie"); uz_lines(c, 32, 156, 890, n0 > 3 ? 3 : n0, L0); } if (st != UZ_KIJKT) pill(c, 32, 288, 220, 58, "Kijk nu", uz_again, 0); }
++    snprintf(b, sizeof b, "Gebouwd op FreeToon %.*s. Updates van FreeToon zelf worden overgeslagen, die zouden Uitzicht weghalen.", (int)strcspn(BUILD_VERSION, "-"), BUILD_VERSION); l = app_txt(o, &pn_small, PC_SOFT, 47, 392, 930, 0); lv_label_set_text(l, b);
++    pn_lbl(o, &pn_text, PC_TXT, 47, 444, "Apps uit de winkel 's nachts bijwerken"); chip_on(pill(o, 860, 434, 130, 48, settings.auto_update_apps ? "Aan" : "Uit", uz_apps, 0), settings.auto_update_apps);
++}
++static void uz_step(lv_timer_t * t) {
++    (void)t; if (!g_updp.r) return; int p = 0; if (g_upd.st == UZ_BEZIG) { ui_mark_activity(); p = uz_pct(); } pthread_mutex_lock(&g_updm); int same = g_upd.st == g_updp.st && g_upd.nieuw == g_updp.v && !strcmp(g_upd.stap, g_updp.stap); pthread_mutex_unlock(&g_updm); if (!same) uz_fill();
++    if (g_updp.bar) { const int hal = !strcmp(g_updp.stap, "halen"), w = 16 + 874 * (hal ? p * 7 / 10 : !strcmp(g_updp.stap, "klaarzetten") ? 82 : 95) / 100; if (lv_obj_get_width(g_updp.bar) != w) lv_obj_set_width(g_updp.bar, w); char b[60]; if (hal) snprintf(b, sizeof b, "%d%% van %.1f MB", p, g_upd.maat / 1048576.0); else snprintf(b, sizeof b, "%s", !strcmp(g_updp.stap, "klaarzetten") ? "Controleren en neerzetten" : "Het scherm start zo opnieuw"); comma(b); ui_label_set_text(g_updp.pc, b); }
++}
++static void update_open(void) { if (g_updp.r) return; g_updp.r = app_scr("Uitzicht bijwerken", uz_del); if (!g_upd.tried) uz_look(); uz_fill(); g_updp.tm = lv_timer_create(uz_step, 500, NULL); uz_step(NULL); ui_push_owned(g_updp.r); }
++void wxbg_update_open(void) { update_open(); }
 diff --git a/lvgl_ui_recovered/src/video.c b/lvgl_ui_recovered/src/video.c
 index f5e7faf..b27d2de 100644
 --- a/lvgl_ui_recovered/src/video.c
@@ -232392,10 +232624,10 @@ index 0000000..6e26bc4
 +#define JD_FASTDECODE 2
 diff --git a/lvgl_ui_recovered/src/wxbg.c b/lvgl_ui_recovered/src/wxbg.c
 new file mode 100644
-index 0000000..dba5308
+index 0000000..7ada97d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.c
-@@ -0,0 +1,1326 @@
+@@ -0,0 +1,1327 @@
 +/*
 + * wxbg.c: the moving weather background.
 + *
@@ -232439,6 +232671,7 @@ index 0000000..dba5308
 +int wxbg_web_post(const char * k, const char * v) { (void)k; (void)v; return 0; }
 +int wxbg_pair_open(void) { return 0; }
 +int wxbg_auto_open(void) { return 0; }
++void wxbg_update_open(void) { }
 +void wxbg_auto(const char * c, const char * i, const char * s, const char * u, char * o, size_t n) { (void)c; (void)i; (void)s; (void)u; if (n) o[0] = 0; }
 +int wxbg_pair(const char * c, const char * u, char * o, size_t n) { (void)c; (void)u; if (n) o[0] = 0; return 0; }
 +void wxbg_glass_tiles(lv_obj_t * parent) { (void)parent; }
@@ -233724,10 +233957,10 @@ index 0000000..dba5308
 +#endif
 diff --git a/lvgl_ui_recovered/src/wxbg.h b/lvgl_ui_recovered/src/wxbg.h
 new file mode 100644
-index 0000000..1a7a502
+index 0000000..b7fb335
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.h
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,39 @@
 +/* wxbg: a moving weather landscape behind the tiles of the home and the dim screen.
 + * Follows the current Buienradar icon, the wind, the temperature, the season and the sun. */
 +#ifndef WXBG_H
@@ -233746,6 +233979,7 @@ index 0000000..1a7a502
 +int  wxbg_photo_path(int i, char * out, size_t n);
 +int  wxbg_web_json(char * out, size_t n);         /* for the page /thuis on a phone (pwa_server.c) */
 +int  wxbg_web_post(const char * k, const char * v);
++void wxbg_update_open(void);                      /* the page with the version of Uitzicht itself */
 +int  wxbg_auto_open(void);                        /* the page /auto: is the Toon showing a code for the car? */
 +void wxbg_auto(const char * code, const char * id, const char * sec, const char * url, char * out, size_t n);
 +int  wxbg_pair_open(void);                        /* the page /koppel: is the Toon showing a code right now? */

@@ -58,7 +58,7 @@ zet)
   [ -f "$D/toonui.origineel" ] || cp -p "$D/toonui" "$D/toonui.origineel" || fout "back-up maken lukte niet"
   sync; zeg "De oude versie is bewaard."
   mkdir -p "$D/wxart"; mv -f "$m"/wxart/* "$D/wxart/" || fout "beelden neerzetten lukte niet"
-  chown 0:0 "$m/toonui" 2>/dev/null; chmod 755 "$m/toonui"; mv -f "$m/toonui" "$D/toonui"; cp "$m/toonui_layout.cfg" "$m/toonui_dim_layout.cfg" "$D/"; rm -f "$D/toonui.good"; sync; grep -q '^appweg=vertrek$' "$m/pano.zet" && [ -f "$D/wxart/haltes.txt" ] && rm -f "$D/wxart/haltes.txt"
+  chown 0:0 "$m/toonui" 2>/dev/null; chmod 755 "$m/toonui"; mv -f "$m/toonui" "$D/toonui"; cp "$m/toonui_layout.cfg" "$m/toonui_dim_layout.cfg" "$D/"; rm -f "$D/toonui.good"; sync; [ ! -f "$m/versie.txt" ] || cp "$m/versie.txt" "$D/uz_nieuw.txt"; grep -q '^appweg=vertrek$' "$m/pano.zet" && [ -f "$D/wxart/haltes.txt" ] && rm -f "$D/wxart/haltes.txt"
   herstart; [ -n "$UZ_PROEF" ] || sleep 4; instellen "$m"; [ -f "$m/extra" ] && [ -z "$UZ_PROEF" ] && extra_apps "$m/extra"; [ ! -s "$m/eigen.tar" ] || { tar xf "$m/eigen.tar" -C "$D" && zeg "Eigen gegevens staan erop."; }; sync; herstart
   zeg "Het scherm start opnieuw. Even geduld, ik kijk of het goed gaat."
   if loopt; then rm -rf "$m"; zeg "GELUKT"; else zeg "Het nieuwe scherm bleef niet draaien. Ik zet de oude versie terug."; terugzetten; rm -rf "$m"; fout "teruggezet naar hoe het was"; fi ;;
