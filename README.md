@@ -73,7 +73,7 @@ De Toon kijkt eens per dag of hier een nieuwere versie staat en meldt dat op het
 
 ## Zonnepanelen: welke omvormers
 
-SolarEdge, GoodWe, SMA, Huawei, Sungrow, Fronius, Enphase, Solis, Deye, Sofar, Omnik, Zeversolar, APsystems, Hoymiles (OpenDTU of AhoyDTU), Kostal, Growatt (met Modbus), Solax X1 en Victron. Of een HomeWizard- of Shelly-meter, daarmee werkt elk merk. De Toon leest alleen en verandert nooit iets aan je omvormer.
+SolarEdge, GoodWe, SMA, Huawei, Sungrow, Fronius, Enphase, Solis, Deye, Sofar, Omnik, Zeversolar, APsystems, Hoymiles (OpenDTU of AhoyDTU), Kostal, Growatt (met Modbus), SAJ (R5, Sununo, Suntrio, H1, H2, AS1), Solax X1 en Victron. Of een HomeWizard- of Shelly-meter, daarmee werkt elk merk. De Toon leest alleen en verandert nooit iets aan je omvormer.
 
 Eerlijk is eerlijk: dit is getest met nagebootste omvormers, nog niet met elk echt merk. Werkt de jouwe niet, of juist wel? Laat het weten bij [Issues](https://github.com/iTzaRicoo/uitzicht-toon/issues).
 
