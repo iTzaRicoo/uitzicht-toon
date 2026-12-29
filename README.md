@@ -1,10 +1,14 @@
 # Uitzicht voor Toon
 
-![Het hoofdscherm, met Rotterdam bij zonsondergang](beelden/hero.jpg)
+![Toon 2 aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
 **Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En meer dan veertig apps voor het hele gezin, zonder abonnement en zonder reclame.
 
 Voor een geroote **Toon 1** of **Toon 2**. Gratis, open source, gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl).
+
+![Links Toon 2, rechts Toon 1](beelden/toon2-en-toon1.jpg)
+
+*Links Toon 2, rechts Toon 1.*
 
 ## Kijk hoe een dag voorbijkomt
 
@@ -83,4 +87,4 @@ Geen account en geen meetgegevens naar ons. Je adres gaat alleen naar het adress
 - `bron/installer`: het installatiescript zonder inhoud
 - `bron/blender`: de scripts voor de landschappen, figuren en pictogrammen. Luchten: Poly Haven (CC0)
 
-De beelden zijn schermafdrukken met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
+De Toons aan de muur zijn nagetekend naar de echte apparaten; wat erop staat zijn echte schermafdrukken, met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
