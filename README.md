@@ -1,6 +1,6 @@
 # Uitzicht voor Toon
 
-![Een Toon aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
+![Het hoofdscherm, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
 **Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En meer dan veertig apps voor het hele gezin, zonder abonnement en zonder reclame.
 
@@ -83,4 +83,4 @@ Geen account en geen meetgegevens naar ons. Je adres gaat alleen naar het adress
 - `bron/installer`: het installatiescript zonder inhoud
 - `bron/blender`: de scripts voor de landschappen, figuren en pictogrammen. Luchten: Poly Haven (CC0)
 
-De bovenste foto is een getekende kamer; het scherm erin is een echte schermafdruk, met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
+De beelden zijn schermafdrukken met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
