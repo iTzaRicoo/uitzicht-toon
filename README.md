@@ -10,6 +10,10 @@ Voor een geroote **Toon 1** of **Toon 2**. Gratis, open source, gebouwd op [Free
 
 *Links Toon 2, rechts Toon 1.*
 
+En zo hangt het bij de maker thuis, op twee echte Toons:
+
+![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
+
 ## Kijk hoe een dag voorbijkomt
 
 ![Van nacht tot nacht](beelden/dag.webp)
@@ -87,4 +91,4 @@ Geen account en geen meetgegevens naar ons. Je adres gaat alleen naar het adress
 - `bron/installer`: het installatiescript zonder inhoud
 - `bron/blender`: de scripts voor de landschappen, figuren en pictogrammen. Luchten: Poly Haven (CC0)
 
-De Toons aan de muur zijn nagetekend naar de echte apparaten; wat erop staat zijn echte schermafdrukken, met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
+De Toons in de lichte kamer zijn nagetekend naar de echte apparaten; wat erop staat zijn echte schermafdrukken, met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).
