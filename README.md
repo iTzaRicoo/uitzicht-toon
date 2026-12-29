@@ -46,6 +46,15 @@ Rotterdam, Utrecht, Den Haag, Groningen, Maastricht, Eindhoven, Nijmegen, Amster
 
 ![Zes klokken](beelden/klokken.jpg)
 
+## Is je Toon nog niet geroot?
+
+Uitzicht werkt op een geroote Toon. Dat rooten kan ik voor je doen: kom langs in Borne of stuur hem op. Ook als hij vastloopt of om een activatiecode vraagt.
+
+- **[toonrootentwente.nl](https://toonrootentwente.nl)**: uitleg, prijzen en je Toon aanmelden
+- **[Mijn advertentie op Marktplaats](https://www.marktplaats.nl/v/doe-het-zelf-en-verbouw/thermostaten/m2425790586-toon-rooten-of-activeren-betrouwbare-service)**
+
+Rooten is een betaalde dienst. Uitzicht zelf is en blijft gratis.
+
 ## Installeren in een regel
 
 Op een computer in hetzelfde netwerk als de Toon (Linux, macOS, of Windows met WSL of Git Bash). Het adres van je Toon staat op de Toon bij Instellingen, Internet. Vervang `192.168.1.50` door dat adres.
@@ -58,7 +67,7 @@ Daarna stelt je Toon vijf korte vragen. Eenmaal beantwoord komen die nooit meer 
 
 ![De startvragen](beelden/startvragen.jpg)
 
-Nodig: een geroote Toon ([zo root je hem](https://github.com/ToonSoftwareCollective/Root-A-Toon)). Staat FreeToon er nog niet op, dan haalt het script die eerst op bij de makers. Gebruik op eigen risico.
+Nodig: een geroote Toon. Staat FreeToon er nog niet op, dan haalt het script die eerst op bij de makers. Gebruik op eigen risico.
 
 | Meer keuzes | |
 |---|---|
