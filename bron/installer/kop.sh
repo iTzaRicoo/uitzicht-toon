@@ -25,10 +25,10 @@
 set -u
 VERSIE="@VERSIE@"; FT_VERSIE="1.0.47"
 HIER=$(cd "$(dirname "$0")" && pwd); ZELF="$HIER/$(basename "$0")"
-IP=""; CONF=""; JA=0; WAT=installeer; UITPAK=""; KOPIE=""; WPLAATS=""; WAUTO=""; WZONDER=""
+IP=""; CONF=""; JA=0; WAT=installeer; UITPAK=""; KOPIE=""; WPLAATS=""; WAUTO=""; WZONDER=""; START=""; GEENVRAAG=0
 gebruik() { sed -n '3,26p' "$ZELF" | sed 's/^#//'; }
 while [ $# -gt 0 ]; do case "$1" in
-  --terug) WAT=terug ;; --instellen) WAT=instellen ;; --ja|-j) JA=1 ;; --help|-h) gebruik; exit 0 ;; --versie) echo "$VERSIE"; exit 0 ;;
+  --terug) WAT=terug ;; --instellen) WAT=instellen ;; --ja|-j) JA=1 ;; --geen-vragen) JA=1; GEENVRAAG=1 ;; --help|-h) gebruik; exit 0 ;; --versie) echo "$VERSIE"; exit 0 ;;
   --config) [ $# -gt 1 ] || { echo "Na --config hoort een bestand."; exit 2; }; CONF=$2; shift ;;
   --plaats) [ $# -gt 1 ] || { echo "Na --plaats hoort een woonplaats."; exit 2; }; WPLAATS=$2; shift ;;
   --zonder) [ $# -gt 1 ] || { echo "Na --zonder horen namen van apps, bijvoorbeeld formule,vertrek."; exit 2; }; WZONDER=$(printf '%s' "$2" | tr ',' ' '); shift ;;
@@ -186,6 +186,7 @@ maak_zet() {                                     # de antwoorden in de taal van 
   } > "$m/toonui.zet"; chmod 600 "$m/toonui.zet"
   if [ "$wat" = zet ] && [ "$EXTRA" = 1 ]; then { echo "plaats=$PLAATS"; echo "lat=$LAT"; echo "lon=$LON"; } > "$m/extra"; fi
   { echo "uitzicht=$UITZICHT"; echo wereld=; echo "dim=$RUST"; echo "regio=$REGIO"; echo "dorp=$DORP"; echo "zuinig=$ZUINIG"; echo "dier=$([ "$DIER" = geen ] && echo kat || echo "$DIER")"; echo "indeling=$INDELING"
+    [ -z "$START" ] || echo "start=$START"
     if [ -n "$AUTO" ]; then echo auto=1; echo "autonaam=$AUTO"; else echo auto=0; fi
     [ "$DIER" = geen ] && echo "dieraan=0" || echo "dieraan=1"; echo "agendaaan=$AGENDA"; echo "ketelaan=$KETEL"; if [ -n "$REGELS" ]; then for r in $REGELS; do echo "regel=$r"; done; else echo regel=leeg; fi; if [ -n "$APPS_UIT" ]; then for r in $APPS_UIT; do echo "appuit=$r"; done; else echo appuit=geen; fi; if [ -n "$ZONDER" ]; then for r in $ZONDER; do echo "appweg=$r"; done; else echo appweg=geen; fi; } > "$m/pano.zet"
 }
@@ -289,6 +290,10 @@ if [ "$WAT" = installeer ]; then VRIJ=$((${VRIJ:-0} + BEELDMB)); RESERVE=$([ "$M
 [ -z "$WPLAATS" ] || { PLAATS=$WPLAATS; PLAATS_ID=""; }; [ -z "$WZONDER" ] || ZONDER=$WZONDER; [ -z "$WAUTO" ] || { AUTO=$WAUTO; [ "$REGELS" = "stroom lucht belangrijk" ] && REGELS="stroom auto belangrijk"; }
 [ "$MODEL" = 1 ] && [ "$REGELS" = "stroom lucht belangrijk" ] && REGELS="stroom kosten belangrijk"      # een Toon 1 meet geen luchtkwaliteit
 [ -z "$PLAATS" ] && [ -n "$OUDEPLAATS" ] && PLAATS=$OUDEPLAATS
+# De eerste keer stelt de Toon zelf zijn vijf vragen (start=1), tenzij ze hier al beantwoord zijn. Bij een Toon die Uitzicht al had komen ze nooit.
+if [ "$WAT" = installeer ] && [ "$EERDER" = 0 ] && [ -z "$KOPIE" ]; then
+  if [ "$GEENVRAAG" = 1 ] || [ -n "$CONF" ]; then START=0; elif [ $JA = 1 ]; then START=1; else kop "Een paar vragen"; vraag_keuze "Waar wil je ze beantwoorden?" 1 "Straks op de Toon zelf, vijf korte vragen" "Nu hier, met wat meer keuzes"; if [ "$REPLY" = 1 ]; then START=1; JA=1; else START=0; fi; fi
+fi
 if [ $JA = 1 ]; then [ -n "$PLAATS" ] && [ -z "$PLAATS_ID" ] && { zoek_plaats "$PLAATS" || let_op "Woonplaats niet gevonden; die blijft zoals hij was."; }; else vraag_alles "$MODEL"; fi
 [ "$MODEL" = 1 ] && ZUINIG=0
 controleer; [ -n "$KOPIE" ] || toon_keuzes
@@ -298,6 +303,7 @@ kop "$([ "$WAT" = installeer ] && echo Installeren || echo Instellen)"
 if stuur "$([ "$WAT" = installeer ] && echo zet || echo stel)"; then
   kop "Klaar. Veel plezier met je Toon!"
   cat <<T
+$([ "$START" = 1 ] && echo "  • Loop nu naar de Toon: daar staan vijf korte vragen klaar. Die komen maar een keer.")
   • Rechtsboven, de vier vierkantjes: alle apps. Mijn Toon is de plek om alles te veranderen.
   • Je agenda koppelen of er een bij zetten: de app Agenda, dan een code scannen en de plaatjes volgen.
   • Houd je vinger op het landschap: dan schuif je klok, thermostaat en regels waar je ze wilt.

@@ -1,45 +1,81 @@
 # Uitzicht voor Toon
 
-Een rustig, levend scherm voor een geroote **Toon 1** of **Toon 2**: een landschap dat meeleeft met de zon en het weer, een thermostaat die je begrijpt, en bijna vijftig apps. Gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl) (MIT). Geen product van Eneco of Ford.
+![Een Toon aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
-![Hoofdscherm](beelden/hoofdscherm.png)
+**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En meer dan veertig apps voor het hele gezin, zonder abonnement en zonder reclame.
+
+Voor een geroote **Toon 1** of **Toon 2**. Gratis, open source, gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl).
+
+## Kijk hoe een dag voorbijkomt
+
+![Van nacht tot nacht](beelden/dag.webp)
+
+De lucht kleurt op het moment dat hij buiten kleurt. Lampen gaan aan als het donker wordt. Regent het, dan regent het op je scherm.
+
+## Jouw stad aan de muur
+
+![Negen steden](beelden/steden.jpg)
+
+Rotterdam, Utrecht, Den Haag, Groningen, Maastricht, Eindhoven, Nijmegen, Amsterdam, Twente, de kust of een Hollands dorp. De klok schuift achter de Domtoren, in de winter ligt er sneeuw, en op oudejaarsavond telt hij af met vuurwerk.
+
+![Aftellen naar het nieuwe jaar](beelden/oudjaar.jpg)
+
+## Apps waar je echt iets aan hebt
+
+![Alle apps](beelden/apps.jpg)
+
+![Weer, zonnepanelen, energie en binnenklimaat](beelden/schermen.jpg)
+
+- **Weer en Buienradar:** veertien dagen vooruit, en wanneer het droog is
+- **Afval:** vul je postcode in, de Toon vindt zelf je inzamelaar
+- **Zonnepanelen:** leest je omvormer rechtstreeks uit, zonder cloud
+- **Energie en ketel:** wat kost het nu, en wat gebruikt er stiekem stroom
+- **Gezin:** agenda van Google, iPhone of Outlook, boodschappen, klusjes, briefjes, wat eten we
+- **Kinderen:** tafels oefenen, memory, tekenen, en een ochtendlijstje met plaatjes
+- **En meer:** foto's, sterrenhemel, voetbal, timer, slaapritme van de baby
+
+## Zes klokken voor als niemand kijkt
+
+![Zes klokken](beelden/klokken.jpg)
 
 ## Installeren in een regel
 
-Op een computer in hetzelfde netwerk als de Toon (Linux, macOS, of Windows met WSL of Git Bash). Het adres van je Toon staat op de Toon bij Instellingen, Internet.
+Op een computer in hetzelfde netwerk als de Toon (Linux, macOS, of Windows met WSL of Git Bash). Het adres van je Toon staat op de Toon bij Instellingen, Internet. Vervang `192.168.1.50` door dat adres.
 
 ```bash
-curl -fsSL https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download/install.sh | bash -s -- 192.168.1.50 --ja --plaats Borne
+curl -fsSL https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download/install.sh | bash -s -- 192.168.1.50 --ja
 ```
 
-| Erachter zetten | Wat het doet |
+Daarna stelt je Toon vijf korte vragen. Eenmaal beantwoord komen die nooit meer terug.
+
+![De startvragen](beelden/startvragen.jpg)
+
+Nodig: een geroote Toon ([zo root je hem](https://github.com/ToonSoftwareCollective/Root-A-Toon)). Staat FreeToon er nog niet op, dan haalt het script die eerst op bij de makers. Gebruik op eigen risico.
+
+| Meer keuzes | |
 |---|---|
-| `--auto "Mustang Mach-E"` | app Auto: hoe vol, hoe ver, klaar om, goedkoopst laden |
-| `--zonder formule,vertrek` | laat apps helemaal weg (hier Formule 1, en Vertrek met de bushaltes) |
-| zonder `--ja` | stelt vragen in plaats van zelf te kiezen |
+| `--plaats Utrecht` | zet de woonplaats alvast goed |
+| `--zonder formule,vertrek` | laat apps helemaal weg |
+| zonder `--ja` | kies zelf of je de vragen hier of op de Toon beantwoordt |
+| `bash ~/uitzicht-toon/uitzicht-toon.sh 192.168.1.50 --terug` | terug naar gewoon FreeToon |
 
-- Andere keuzes: `bash ~/uitzicht-toon/uitzicht-toon.sh 192.168.1.50 --instellen`
-- Terug naar gewoon FreeToon: `bash ~/uitzicht-toon/uitzicht-toon.sh 192.168.1.50 --terug`
+## Bijwerken met een tik
 
-Nodig: een geroote Toon. Staat FreeToon er nog niet op, dan wordt die eerst opgehaald bij de makers. Start het nieuwe scherm niet goed, dan zet de Toon de oude versie terug. Gebruik op eigen risico.
+De Toon kijkt eens per dag of hier een nieuwere versie staat en meldt dat op het scherm. Een tik op "Nu bijwerken" doet de rest, en je instellingen blijven. Er wordt nooit vanzelf iets geinstalleerd. Hij neemt alleen versies aan die door de maker zijn ondertekend, en start een nieuwe versie niet goed, dan komt de vorige terug.
 
-## Bijwerken
+## Zonnepanelen: welke omvormers
 
-Vanaf versie 2 kijkt de Toon eens per dag of hier een nieuwere versie staat. Je krijgt dan een melding, en in Mijn Toon staat "Nieuwe versie". Een tik op "Nu bijwerken" doet de rest: ongeveer drie minuten, je instellingen blijven. Er wordt nooit vanzelf iets geinstalleerd. De Toon neemt alleen versies aan die met de sleutel van de maker zijn ondertekend, en start een nieuwe versie niet goed, dan komt de vorige terug.
+SolarEdge, GoodWe, SMA, Huawei, Sungrow, Fronius, Enphase, Solis, Deye, Sofar, Omnik, Zeversolar, APsystems, Hoymiles (OpenDTU of AhoyDTU), Kostal, Growatt (met Modbus), Solax X1 en Victron. Of een HomeWizard- of Shelly-meter, daarmee werkt elk merk. De Toon leest alleen en verandert nooit iets aan je omvormer.
 
-Heb je nog versie 1? Draai de regel hierboven dan een keer opnieuw.
+Eerlijk is eerlijk: dit is getest met nagebootste omvormers, nog niet met elk echt merk. Werkt de jouwe niet, of juist wel? Laat het weten bij [Issues](https://github.com/iTzaRicoo/uitzicht-toon/issues).
 
-## De auto
+## Afval: welke gemeenten
 
-![Auto](beelden/auto-laadt.png)
+Getest met echte adressen in alle 342 gemeenten: in bijna 290 komt de kalender vanzelf. Lukt het bij jou niet, plak dan de kalenderlink van je gemeente bij Instellingen, Afval.
 
-Voor een Ford met FordPass, via de officiele [FordConnect Query API](https://developer.ford.com/apis/fordconnect-query): alleen lezen, met je eigen sleutel en toestemming. Sleutels blijven op je eigen Toon en waar de auto staat wordt niet bewaard. Koppelen: app Auto, Koppel je Ford. Dit is nog niet met een echte auto getest.
+## Privacy
 
-## Meer beelden
-
-![Apps](beelden/apps.png)
-![Overdag](beelden/overdag.png)
-![Steden](beelden/steden.png)
+Geen account en geen meetgegevens naar ons. Je adres gaat alleen naar het adressenregister van het Kadaster en naar je afvalinzamelaar, je woonplaats naar Buienradar. De rest blijft op je Toon.
 
 ## Bron
 
@@ -47,4 +83,4 @@ Voor een Ford met FordPass, via de officiele [FordConnect Query API](https://dev
 - `bron/installer`: het installatiescript zonder inhoud
 - `bron/blender`: de scripts voor de landschappen, figuren en pictogrammen. Luchten: Poly Haven (CC0)
 
-Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`).
+De bovenste foto is een getekende kamer; het scherm erin is een echte schermafdruk, met voorbeeldgegevens. Geen product van Eneco. Licenties: MIT (`LICENSE`), lettertype Outfit onder OFL (`LICENTIE-Outfit.txt`). Afvalbronnen met dank aan [homeassistant-afvalwijzer](https://github.com/xirixiz/homeassistant-afvalwijzer) (MIT).

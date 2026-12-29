@@ -1,5 +1,5 @@
 diff --git a/lvgl_ui_recovered/src/Makefile b/lvgl_ui_recovered/src/Makefile
-index 75db143..146050c 100644
+index 75db143..597976a 100644
 --- a/lvgl_ui_recovered/src/Makefile
 +++ b/lvgl_ui_recovered/src/Makefile
 @@ -112,6 +112,7 @@ LD         := $(CROSS)gcc
@@ -20,7 +20,7 @@ index 75db143..146050c 100644
  
  # Optional extra flags for host (sim) debug builds, e.g. the screen soak test
  # under AddressSanitizer (separate build dir so objects don't mix):
-@@ -138,10 +142,12 @@ LDFLAGS += $(SAN)
+@@ -138,14 +142,16 @@ LDFLAGS += $(SAN)
  $(shell grep -q has_gct lvgl/src/extra/libs/gif/gifdec.c 2>/dev/null || (cd lvgl && patch -p1 < ../patches/lvgl-gifdec-nogct.patch >/dev/null 2>&1))
  
  # Sources
@@ -35,6 +35,11 @@ index 75db143..146050c 100644
                   screen_heater_advanced.c \
                   screen_vent_remote.c screen_vent_advanced.c \
                   screen_lights.c screen_devices.c screen_marketplace.c screen_zwave.c screen_wifi.c wifi_eneco.c msgstore.c msg_eneco.c msg_local.c sensors.c zwave.c zwave_eneco.c zwave_own.c meteradapter_own.c thermostat.c retoon_bridge.c retoon_hvac_ui.c retoon_wifi.c schedule_retoon.c \
+-                 ketellog.c homey.c homey_parse.c screen_homey.c tile_lights.c screen_tile_lights.c tile_flows.c tile_dial.c tile_wifiqr.c tile_water.c tile_energy.c hourbars.c tile_family.c tile_vent.c tile_waste.c tile_climate.c tile_wxnow.c tile_eflow.c tile_smartplug.c tile_sonos.c tile_clock.c tile_news.c tile_pinned.c radar_view.c radar_player.c radar_math.c notify_ext.c sonos_say.c sound.c vent_homey.c logstamp.c switch_sched_core.c switch_schedule.c screen_switch_schedule.c boiler_remote.c minijson.c platform.c solar_app.c solar_acc.c solar_rrd.c app_settings.c screen_meteradapters.c ma_admin.c plugs.c screen_domoticz.c screen_hue.c screen_calendar.c screen_layout_editor.c layout_edit_ui.c screen_efanlamp.c \
++                 ketellog.c homey.c homey_parse.c screen_homey.c tile_lights.c screen_tile_lights.c tile_flows.c tile_dial.c tile_wifiqr.c tile_water.c tile_energy.c hourbars.c tile_family.c tile_vent.c tile_waste.c tile_climate.c tile_wxnow.c tile_eflow.c tile_smartplug.c tile_sonos.c tile_clock.c tile_news.c tile_pinned.c radar_view.c radar_player.c radar_math.c notify_ext.c sonos_say.c sound.c vent_homey.c logstamp.c switch_sched_core.c switch_schedule.c screen_switch_schedule.c boiler_remote.c minijson.c platform.c solar_app.c omvormer.c solar_acc.c solar_rrd.c app_settings.c screen_meteradapters.c ma_admin.c plugs.c screen_domoticz.c screen_hue.c screen_calendar.c screen_layout_editor.c layout_edit_ui.c screen_efanlamp.c \
+                  screen_dim_layout_editor.c screen_dim_grid.c flame_anim.c thermo_quick.c \
+                  screen_crypto_picker.c screen_crypto.c screen_ha_picker.c screen_ha_devices.c ui_page.c ui_state.c ui_form.c ui_thumbs.c hostparse.c layout_move.c \
+                  screen_chart_24h.c screen_waste.c plugin_loader.c \
 @@ -179,6 +185,8 @@ OBJ           := $(patsubst %.c,$(BUILDDIR)/%.o,$(ALL_SRC))
  # produced mismatched version stamps in a binary. Stamp the value into a file
  # that's rewritten only when it changes, and make those objects depend on it.
@@ -173,10 +178,10 @@ index 0000000..1dd5ed0
 +static void agenda_open(void) { if (g_ag.r) return; g_ag.r = app_scr("Agenda", ag_del); ag_fill(); g_ag.tm = lv_timer_create(ag_tick, 1500, NULL); ui_push_owned(g_ag.r); }
 diff --git a/lvgl_ui_recovered/src/apps.inc b/lvgl_ui_recovered/src/apps.inc
 new file mode 100644
-index 0000000..a01d867
+index 0000000..650febc
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps.inc
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,653 @@
 +/*
 + * apps.inc (part of wxbg.c): the app screen and the small apps in the style of the rendered world.
 + */
@@ -476,12 +481,15 @@ index 0000000..a01d867
 +    if (c == LV_EVENT_READY) { char t[64]; snprintf(t, sizeof t, "%.60s", lv_textarea_get_text(g_kb.ta)); void (*cb)(const char *) = g_kb.cb; if (t[0]) { ui_pop(); if (cb) cb(t); } }
 +    else if (c == LV_EVENT_CANCEL) ui_pop();
 +}
++static const char * g_kbn;                        /* set just before kb_open: an example of what to write, and a keyboard with the figures on top */
++static const char * const KB_NR[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n", "A", "S", "D", "F", "G", "H", "J", "K", "L", ".", "\n", "Z", "X", "C", "V", "B", "N", "M", " ", LV_SYMBOL_OK, "" };
++static const lv_btnmatrix_ctrl_t KB_NC[] = { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3 | LV_BTNMATRIX_CTRL_CHECKED, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 4, 5 | LV_BTNMATRIX_CTRL_CHECKED };
 +static void kb_open(const char * title, void (*cb)(const char *)) {
 +    if (g_kb.r) return;
 +    lv_obj_t * r = g_kb.r = app_scr(title, kb_del); g_kb.cb = cb;
 +    lv_obj_t * t = g_kb.ta = lv_textarea_create(r); lv_obj_set_pos(t, 46, 96); lv_obj_set_size(t, 932, 62); lv_textarea_set_one_line(t, true); lv_textarea_set_max_length(t, 44); lv_textarea_set_placeholder_text(t, "Schrijf hier");
 +    lv_obj_set_style_text_font(t, &pn_title, 0); lv_obj_set_style_text_color(t, lv_color_white(), 0); lv_obj_set_style_bg_color(t, lv_color_hex(0x0a1626), 0); lv_obj_set_style_bg_opa(t, 150, 0); lv_obj_set_style_radius(t, 18, 0); lv_obj_set_style_border_width(t, 1, 0); lv_obj_set_style_border_color(t, lv_color_white(), 0); lv_obj_set_style_border_opa(t, 90, 0); lv_obj_set_style_border_color(t, lv_color_white(), LV_PART_CURSOR); lv_obj_add_state(t, LV_STATE_FOCUSED);
-+    lv_obj_t * k = lv_keyboard_create(r); lv_obj_set_size(k, 964, 400); lv_obj_align(k, LV_ALIGN_BOTTOM_MID, 0, -12); lv_keyboard_set_textarea(k, t); lv_obj_add_event_cb(k, kb_ev, LV_EVENT_ALL, NULL);
++    lv_obj_t * k = lv_keyboard_create(r); lv_obj_set_size(k, 964, 400); lv_obj_align(k, LV_ALIGN_BOTTOM_MID, 0, -12); lv_keyboard_set_textarea(k, t); lv_obj_add_event_cb(k, kb_ev, LV_EVENT_ALL, NULL); if (g_kbn) { lv_textarea_set_placeholder_text(t, g_kbn); g_kbn = NULL; lv_keyboard_set_map(k, LV_KEYBOARD_MODE_USER_1, (const char **)(void *)KB_NR, KB_NC); lv_keyboard_set_mode(k, LV_KEYBOARD_MODE_USER_1); }
 +    lv_obj_set_style_bg_opa(k, 0, 0); lv_obj_set_style_border_width(k, 0, 0); lv_obj_set_style_text_font(k, &lv_font_montserrat_24, LV_PART_ITEMS); lv_obj_set_style_text_color(k, lv_color_white(), LV_PART_ITEMS); lv_obj_set_style_bg_color(k, lv_color_white(), LV_PART_ITEMS); lv_obj_set_style_bg_opa(k, 36, LV_PART_ITEMS); lv_obj_set_style_radius(k, 12, LV_PART_ITEMS); lv_obj_set_style_shadow_width(k, 0, LV_PART_ITEMS); lv_obj_set_style_border_width(k, 0, LV_PART_ITEMS); lv_obj_set_style_bg_opa(k, 140, LV_PART_ITEMS | LV_STATE_PRESSED); lv_obj_set_style_bg_color(k, lv_color_white(), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_bg_opa(k, 60, LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_text_color(k, lv_color_white(), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_text_color(k, lv_color_white(), LV_PART_ITEMS | LV_STATE_DISABLED);
 +    ui_push_owned(r);
 +}
@@ -725,7 +733,7 @@ index 0000000..a01d867
 +}
 +
 +/* ---------- the app screen ---------- */
-+#define APN 49
++#define APN 50
 +static void chip_on(lv_obj_t * b, int on);
 +#define APP_ 18                                   /* on the first page */
 +static void klimaat_open(void); static void uitzicht_open(void); static void dobbel_open(void); static void herinner_open(void); static void rem_tick(void); static void rem_load(void);
@@ -739,16 +747,17 @@ index 0000000..a01d867
 +}
 +static void slim_open(void) { to_home(); screen_home_force_page(2); }
 +static void mijn_open(void); static void foto_open(void);
-+static void eten_open(void); static void routine_open(void); static void beurt_open(void); static void formule_open(void); static void onderhoud_open(void); static void baby_open(void); static void code_open(void); static void clean_open(void); static void auto_open(void); static void netwerk_open(void); static void dagboek_open(void); static void nwe_tick(void); static void voetbal_open(void); static void reken_open(void); static int me_at(int k); static int me_has(int i); static const lv_img_dsc_t * me_ic(int i); static const char * me_name(int i); static void me_go(lv_event_t * e); static void me_free(void); static void agenda_open(void); static int kp_run(void); static void sluip_open(void); static void indeling_open(void); static void huisdier_open(void); static void teken_open(void);
++static void eten_open(void); static void routine_open(void); static void beurt_open(void); static void formule_open(void); static void onderhoud_open(void); static void baby_open(void); static void code_open(void); static void clean_open(void); static void auto_open(void); static void zon_open(void); static void netwerk_open(void); static void dagboek_open(void); static void nwe_tick(void); static void voetbal_open(void); static void reken_open(void); static int me_at(int k); static int me_has(int i); static const lv_img_dsc_t * me_ic(int i); static const char * me_name(int i); static void me_go(lv_event_t * e); static void me_free(void); static void agenda_open(void); static int kp_run(void); static void sluip_open(void); static void indeling_open(void); static void huisdier_open(void); static void teken_open(void);
 +static const struct { const char * n, * f; void (*go)(void); int tab; } AP[APN] = {          /* the order here is the order on the page */
 +    { "Vandaag", "vandaag", vandaag_open, 0 }, { "Weer", "weer", weer_open, 0 }, { "Buienradar", "radar", radar_open, 0 }, { "Agenda", "agenda", agenda_open, 0 }, { "Kalender", "aftel", kalender_open, 0 }, { "Vertrek", "vertrek", vertrek_open, 0 }, { "Boodschappen", "boodschap", boodschap_open, 0 }, { "Timer", "timer", timer_open, 0 }, { "Herinneringen", "herinner", herinner_open, 0 }, { "Briefje", "brief", brief_open, 0 }, { "Nieuws", "nieuws", nieuws_open, 0 }, { "Klusjes", "klus", klus_open, 0 }, { "Aftellen", "ballon", aftel_open, 0 }, { "Rekenen", "reken", reken_open, 0 }, { "Wat eten we?", "eten", eten_open, 0 }, { "Dagboek", "dagboek", dagboek_open, 0 },
-+    { "Verwarming", "verwarming", heat_open, 1 }, { "Ketel", "ketel", ketel_open, 1 }, { "Energie", "energie", power_open, 1 }, { "Sluipverbruik", "sluip", sluip_open, 1 }, { "Wat kost het?", "kosten", kosten_open, 1 }, { "Weekrapport", "week", week_open, 1 }, { "Binnenklimaat", "klimaat", klimaat_open, 1 }, { "Slim thuis", "slim", slim_open, 1 }, { "Onderhoud", "onderhoud", onderhoud_open, 1 }, { "Baby", "baby", baby_open, 1 }, { "Weercode", "code", code_open, 1 }, { "Cleanprofs", "clean", clean_open, 1 }, { "Auto", "auto", auto_open, 1 }, { "Gasten", "wifi", gasten_open, 1 }, { "Uitzicht", "uitzicht", uitzicht_open, 1 }, { "Indeling", "indel", indeling_open, 1 }, { "Netwerk", "netwerk", netwerk_open, 1 }, { "Mijn Toon", "instel", mijn_open, 1 },
-+    { "Voetbal", "voetbal", voetbal_open, 2 }, { "Formule 1", "formule", formule_open, 2 }, { "Ochtend, avond", "routine", routine_open, 2 }, { "Wie is er?", "beurt", beurt_open, 2 }, { "Huisdier", "dier", huisdier_open, 2 }, { "Tekenbord", "teken", teken_open, 2 }, { "Foto's", "foto", foto_open, 2 }, { "Memory", "memory", memory_open, 2 }, { "Vier op een rij", "vier", vier_open, 2 }, { "Tafels", "tafels", tafels_open, 2 }, { "Scorebord", "score", score_open, 2 }, { "Dobbelstenen", "dobbel", dobbel_open, 2 }, { "Sterrenhemel", "sterren", sterren_open, 2 }, { "Tot rust", "rust", rust_open, 2 }, { "Woordklok", "woord", woord_open, 2 },
++    { "Verwarming", "verwarming", heat_open, 1 }, { "Ketel", "ketel", ketel_open, 1 }, { "Energie", "energie", power_open, 1 }, { "Sluipverbruik", "sluip", sluip_open, 1 }, { "Wat kost het?", "kosten", kosten_open, 1 }, { "Weekrapport", "week", week_open, 1 }, { "Binnenklimaat", "klimaat", klimaat_open, 1 }, { "Slim thuis", "slim", slim_open, 1 }, { "Onderhoud", "onderhoud", onderhoud_open, 1 }, { "Weercode", "code", code_open, 1 }, { "Cleanprofs", "clean", clean_open, 1 }, { "Auto", "auto", auto_open, 1 }, { "Zonnepanelen", "zonnepaneel", zon_open, 1 }, { "Gasten", "wifi", gasten_open, 1 }, { "Uitzicht", "uitzicht", uitzicht_open, 1 }, { "Indeling", "indel", indeling_open, 1 }, { "Netwerk", "netwerk", netwerk_open, 1 }, { "Mijn Toon", "instel", mijn_open, 1 },
++    { "Voetbal", "voetbal", voetbal_open, 2 }, { "Formule 1", "formule", formule_open, 2 }, { "Ochtend, avond", "routine", routine_open, 2 }, { "Wie is er?", "beurt", beurt_open, 2 }, { "Huisdier", "dier", huisdier_open, 2 }, { "Baby", "baby", baby_open, 2 }, { "Tekenbord", "teken", teken_open, 2 }, { "Foto's", "foto", foto_open, 2 }, { "Memory", "memory", memory_open, 2 }, { "Vier op een rij", "vier", vier_open, 2 }, { "Tafels", "tafels", tafels_open, 2 }, { "Scorebord", "score", score_open, 2 }, { "Dobbelstenen", "dobbel", dobbel_open, 2 }, { "Sterrenhemel", "sterren", sterren_open, 2 }, { "Tot rust", "rust", rust_open, 2 }, { "Woordklok", "woord", woord_open, 2 },
 +};
 +static lv_img_dsc_t g_ico[APN];
 +static struct { lv_obj_t * r, * box, * z[APP_], * tb[4], * ed; int st, pg, edit; } g_ap; static int g_appg;
 +static int g_ap_weg[APN];                          /* apps that were left out at the installation: they do not exist here at all */
 +static int ap_gone(void (*go)(void)) { for (int i = 0; i < APN; i++) if (AP[i].go == go) return g_ap_weg[i]; return 0; }
++static void zon_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col); static int g_zxaan, g_start; static int ap_zon(void); static void zx_cfg_load(void); static void zx_run(void); static void st_begin(void); static void st_default(void);
 +static int g_ap_off[APN];                          /* apps somebody does not want to see */
 +static void ico_get(int i) {
 +    if (g_ico[i].data) return; char n[40]; snprintf(n, sizeof n, "ico_%s", AP[i].f); uint8_t * c = jpg_load(n, 116, 116, 3); snprintf(n, sizeof n, "ico_%s_a", AP[i].f); uint8_t * a = jpg_load(n, 116, 116, 1); pic_t s;
@@ -766,7 +775,7 @@ index 0000000..a01d867
 +static void ap_redo(void * u) { (void)u; if (g_ap.r) ap_page(g_ap.pg); }
 +static void ap_go(lv_event_t * e) {
 +    int i = (int)(intptr_t)lv_event_get_user_data(e); if (!g_ap.edit) { use_add(i); AP[i].go(); return; }
-+    if (AP[i].go != mijn_open && AP[i].go != indeling_open) { g_ap_off[i] = !g_ap_off[i]; if (AP[i].go == auto_open) g_caron = !g_ap_off[i]; cfg_save(); lv_async_call(ap_redo, NULL); }      /* the way back always stays */
++    if (AP[i].go != mijn_open && AP[i].go != indeling_open) { g_ap_off[i] = !g_ap_off[i]; if (AP[i].go == auto_open) g_caron = !g_ap_off[i]; if (AP[i].go == zon_open) g_zxaan = !g_ap_off[i]; cfg_save(); lv_async_call(ap_redo, NULL); }      /* the way back always stays */
 +}
 +static void ap_edit(lv_event_t * e) { (void)e; g_ap.edit = !g_ap.edit; lv_obj_t * l = lv_obj_get_child(g_ap.ed, 0); lv_label_set_text(l, g_ap.edit ? "Klaar" : "Aanpassen"); lv_obj_center(l); chip_on(g_ap.ed, g_ap.edit); ap_page(g_ap.pg); }
 +static void ap_step(lv_timer_t * t) {                /* the icons rise into place, one row after the other */
@@ -825,10 +834,10 @@ index 0000000..a01d867
 +    if (system("killall freetoon-app-p2000.toon1 freetoon-app-p2000.toon2 freetoon-app-nlalert.toon1 freetoon-app-nlalert.toon2 >/dev/null 2>&1")) { /* init starts them again with the new town */ }
 +#endif
 +}
-+static void apps_start(void) { static int up; if (up) return; up = 1; cfg_load(); if (!g_caron) g_ap_off[ap_auto()] = 1; if (ap_gone(vertrek_open)) { g_cfg.halte[0] = g_cfg.hnaam[0] = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] == R_BUS) g_rows[i] = R_LEEG; }      /* no electric car: the app waits under Aanpassen */ { static const unsigned char Q[3] = { B_AGENDA, B_KETEL, B_TIP }; for (int i = 0; i < 3; i++) if (g_bl[Q[i]].on && !blk_seat(Q[i])) g_bl[Q[i]].on = 0; } note_load(); rem_load(); own_load(); ml_load(); lv_timer_create(day_tick, 300000, NULL); }
++static void apps_start(void) { static int up; if (up) return; up = 1; cfg_load(); if (!g_caron) g_ap_off[ap_auto()] = 1; if (!g_zxaan) g_ap_off[ap_zon()] = 1; zx_cfg_load(); zx_run(); st_begin(); if (ap_gone(vertrek_open)) { g_cfg.halte[0] = g_cfg.hnaam[0] = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] == R_BUS) g_rows[i] = R_LEEG; }      /* no electric car: the app waits under Aanpassen */ { static const unsigned char Q[3] = { B_AGENDA, B_KETEL, B_TIP }; for (int i = 0; i < 3; i++) if (g_bl[Q[i]].on && !blk_seat(Q[i])) g_bl[Q[i]].on = 0; } note_load(); rem_load(); own_load(); ml_load(); lv_timer_create(day_tick, 300000, NULL); }
 diff --git a/lvgl_ui_recovered/src/apps10.inc b/lvgl_ui_recovered/src/apps10.inc
 new file mode 100644
-index 0000000..418dffa
+index 0000000..71032ab
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps10.inc
 @@ -0,0 +1,114 @@
@@ -941,8 +950,8 @@ index 0000000..418dffa
 +
 +/* the rest of pano.cfg */
 +static const char * const D_KEY[3] = { "kat", "hond", "uil" };
-+static void cfg_line(const char * l) { char n[24]; int v; if (stijl_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) g_frugal = v != 0; else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
-+static void cfg_more(FILE * f) { stijl_write(f); zo_write(f); fprintf(f, "zuinig=%d\ndorp=%d\nhang=%d\ndier=%s\n", g_frugal, g_dorp, g_hang, D_KEY[g_pet]); if (g_club[0]) fprintf(f, "club=%s\n", g_club); if (g_clad[0]) fprintf(f, "clean=%s\n", g_clad); fprintf(f, "auto=%d\n", g_caron != 0); if (g_carnm[0]) fprintf(f, "autonaam=%s\n", g_carnm); for (int i = 0; i < APN; i++) if (g_ap_weg[i]) fprintf(f, "appweg=%s\n", AP[i].f); else if (g_ap_off[i]) fprintf(f, "appuit=%s\n", AP[i].f); }
++static void cfg_line(const char * l) { char n[24]; int v; if (stijl_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) g_frugal = v != 0; else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (sscanf(l, "zon=%d", &v) == 1) { g_zxaan = v != 0; } else if (sscanf(l, "start=%d", &v) == 1) { g_start = v; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
++static void cfg_more(FILE * f) { stijl_write(f); zo_write(f); fprintf(f, "zuinig=%d\ndorp=%d\nhang=%d\ndier=%s\n", g_frugal, g_dorp, g_hang, D_KEY[g_pet]); if (g_club[0]) fprintf(f, "club=%s\n", g_club); if (g_clad[0]) fprintf(f, "clean=%s\n", g_clad); fprintf(f, "auto=%d\nzon=%d\nstart=%d\n", g_caron != 0, g_zxaan, g_start); if (g_carnm[0]) fprintf(f, "autonaam=%s\n", g_carnm); for (int i = 0; i < APN; i++) if (g_ap_weg[i]) fprintf(f, "appweg=%s\n", AP[i].f); else if (g_ap_off[i]) fprintf(f, "appuit=%s\n", AP[i].f); }
 +#include "sluip.inc"
 +#include "dier.inc"
 +#include "teken.inc"
@@ -1356,7 +1365,7 @@ index 0000000..f3c0e84
 +static void code_open(void) { if (g_wcs.r) return; wc_want(); g_wcs.r = app_scr("Weercode", wcs_del); wc_show(); g_wcs.tm = lv_timer_create(wcs_tick, 2000, NULL); ui_push_owned(g_wcs.r); }
 diff --git a/lvgl_ui_recovered/src/apps12.inc b/lvgl_ui_recovered/src/apps12.inc
 new file mode 100644
-index 0000000..c9c75d0
+index 0000000..868efae
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps12.inc
 @@ -0,0 +1,87 @@
@@ -1422,7 +1431,7 @@ index 0000000..c9c75d0
 +static struct { lv_obj_t * r, * box; lv_timer_t * tm; lv_img_dsc_t im; int have, pick, seen; } g_cls = { .have = -1, .pick = -1 };
 +static void cl_fill(void);
 +static void cl_name(const char * t) { char pc[8], nr[8], ad[8]; if (!cl_addr(t, pc, nr, ad)) { snprintf(g_clmis, sizeof g_clmis, "Dat lukte niet. Schrijf het zo: 1234 AB 5"); cl_fill(); return; } g_clmis[0] = 0; pthread_mutex_lock(&g_nm); snprintf(g_clad, sizeof g_clad, "%s %s%s%s", pc, nr, ad[0] ? " " : "", ad); g_cln = 0; g_clt = 0; g_clerr = 0; g_clnew++; pthread_mutex_unlock(&g_nm); cfg_save(); cl_want(); cl_fill(); }
-+static void cl_edit(lv_event_t * e) { (void)e; kb_open("Postcode en huisnummer", cl_name); }
++static void cl_edit(lv_event_t * e) { (void)e; g_kbn = "Bijvoorbeeld 1234 AB 5"; kb_open("Postcode en huisnummer", cl_name); }
 +static void cl_row(lv_event_t * e) { g_cls.pick = (int)(intptr_t)lv_event_get_user_data(e); A11_ASYNC(cl_fill); }
 +static void cl_bob(void * o, int32_t v) { lv_obj_set_style_translate_y(o, (lv_coord_t)v, 0); }
 +static void cl_pic(int k) { if (g_cls.have == k && g_cls.im.data) return; a11_free(&g_cls.im); g_cls.have = -1; char n[24]; pic_t s; snprintf(n, sizeof n, "bad_%s", CL_F[k]); uint8_t * c = jpg_load(n, 340, 340, 3); snprintf(n, sizeof n, "bad_%s_a", CL_F[k]); uint8_t * a = jpg_load(n, 340, 340, 1); if (c && a && pn_pic(&g_cls.im, &s, 340, 340)) { for (int i = 0; i < 340 * 340; i++) s.p[i] = a[i] < 6 ? 0 : (uint32_t)a[i] << 24 | (uint32_t)c[i * 3] << 16 | (uint32_t)c[i * 3 + 1] << 8 | c[i * 3 + 2]; g_cls.have = k; } free(c); free(a); }
@@ -3474,7 +3483,7 @@ index 0000000..07ccd4c
 +}
 diff --git a/lvgl_ui_recovered/src/extra.inc b/lvgl_ui_recovered/src/extra.inc
 new file mode 100644
-index 0000000..45775ac
+index 0000000..5807dbe
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/extra.inc
 @@ -0,0 +1,137 @@
@@ -3605,7 +3614,7 @@ index 0000000..45775ac
 +
 +/* ---------- Meer: every other FreeToon app, those that are on this Toon first ---------- */
 +static const struct { const char * id, * n, * ic; } ME[] = {
-+    { "verkeer", "Verkeer", "auto" }, { "p2000", "112-meldingen", "sirene" }, { "nlalert", "NL-Alert", "alarm" }, { "teletekst", "Teletekst", "teletekst" }, { "temperaturelogger", "Temperatuur", "klimaat" }, { "sonos", "Muziek (Sonos)", "muziek" }, { "postnl", "Pakketten", "pakket" }, { "boardgames", "Schaken, dammen", "schaak" }, { "inverters", "Zonnepanelen", "zonnepaneel" }, { "homeassistant", "Home Assistant", "slim" }, { "ventilation", "Ventilatie", "ventilator" }, { "radiatoren", "Radiatoren", "radiator" }, { "ns", "Treinen (NS)", "trein" }, { "camera", "Camera", "deurbel" }, { "stocks", "Aandelen", "koers" }, { "daikin", "Airco (Daikin)", "airco" }, { "toonchat", "ToonChat", "chat" }, { "crypto", "Crypto", "kosten" }, { "domoticz", "Domoticz", "slim" }, { "bambuddy", "3D-printer", "printer" }, { "matter", "Matter", "slim" } };
++    { "verkeer", "Verkeer", "auto" }, { "p2000", "112-meldingen", "sirene" }, { "nlalert", "NL-Alert", "alarm" }, { "teletekst", "Teletekst", "teletekst" }, { "temperaturelogger", "Temperatuur", "klimaat" }, { "sonos", "Muziek (Sonos)", "muziek" }, { "postnl", "Pakketten", "pakket" }, { "boardgames", "Schaken, dammen", "schaak" }, { "homeassistant", "Home Assistant", "slim" }, { "ventilation", "Ventilatie", "ventilator" }, { "radiatoren", "Radiatoren", "radiator" }, { "ns", "Treinen (NS)", "trein" }, { "camera", "Camera", "deurbel" }, { "stocks", "Aandelen", "koers" }, { "daikin", "Airco (Daikin)", "airco" }, { "toonchat", "ToonChat", "chat" }, { "crypto", "Crypto", "kosten" }, { "domoticz", "Domoticz", "slim" }, { "bambuddy", "3D-printer", "printer" }, { "matter", "Matter", "slim" } };
 +#define ME_N ((int)(sizeof ME / sizeof ME[0]))
 +static lv_img_dsc_t g_mi[ME_N + 1];
 +static const lv_img_dsc_t * me_ic(int i) { char n[32]; if (!g_mi[i].data) { snprintf(n, sizeof n, "ico_%s", i < ME_N ? ME[i].ic : "winkel"); pic_get(&g_mi[i], n, 116); } return g_mi[i].data ? &g_mi[i] : NULL; }
@@ -3911,7 +3920,7 @@ index 0000000..be27a14
 +static void gf_make(lv_obj_t * r, int x, int y, int k) { lv_obj_t * z = pn_zone(r, x, y, DG_W, DG_H, NULL, 0); lv_obj_set_style_bg_opa(z, 0, LV_STATE_PRESSED); lv_obj_clear_flag(z, LV_OBJ_FLAG_GESTURE_BUBBLE); lv_obj_add_flag(z, LV_OBJ_FLAG_PRESS_LOCK); static const lv_event_code_t C[4] = { LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST }; for (int i = 0; i < 4; i++) lv_obj_add_event_cb(z, gf_ev, C[i], (void *)(intptr_t)k); }
 diff --git a/lvgl_ui_recovered/src/indel.inc b/lvgl_ui_recovered/src/indel.inc
 new file mode 100644
-index 0000000..3566e90
+index 0000000..379e31d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/indel.inc
 @@ -0,0 +1,86 @@
@@ -3934,8 +3943,8 @@ index 0000000..3566e90
 +static int g_blv;                                /* counts the changes */
 +static int g_edit;                               /* being arranged: no glass in the picture, the frames are shown instead */
 +#define ROWS 5
-+enum { R_LEEG, R_AUTO, R_STROOM, R_LUCHT, R_GAS, R_KOST, R_BINNEN, R_VOCHT, R_REGEN, R_BUS, R_AFVAL, R_MORGEN, R_AFTEL, R_NIEUWS, R_ZON, R_NACHT, R_AGENDA, R_KETEL, R_DRUK, R_VOETBAL, R_ETEN, R_HANDIG, R_EV, R_N };
-+static const char * const R_KEY[R_N] = { "leeg", "belangrijk", "stroom", "lucht", "gas", "kosten", "binnen", "vocht", "regen", "bus", "afval", "morgen", "aftellen", "nieuws", "zon", "nachtverbruik", "agenda", "ketel", "waterdruk", "voetbal", "eten", "handig", "auto" };
++enum { R_LEEG, R_AUTO, R_STROOM, R_LUCHT, R_GAS, R_KOST, R_BINNEN, R_VOCHT, R_REGEN, R_BUS, R_AFVAL, R_MORGEN, R_AFTEL, R_NIEUWS, R_ZON, R_NACHT, R_AGENDA, R_KETEL, R_DRUK, R_VOETBAL, R_ETEN, R_HANDIG, R_EV, R_PV, R_N };
++static const char * const R_KEY[R_N] = { "leeg", "belangrijk", "stroom", "lucht", "gas", "kosten", "binnen", "vocht", "regen", "bus", "afval", "morgen", "aftellen", "nieuws", "zon", "nachtverbruik", "agenda", "ketel", "waterdruk", "voetbal", "eten", "handig", "auto", "zonnepanelen" };
 +static int g_rows[ROWS] = { R_STROOM, R_LUCHT, R_AUTO, R_LEEG, R_LEEG };
 +static int rows_n(void) { int n = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] != R_LEEG) n = i + 1; return n; }
 +
@@ -46018,10 +46027,10 @@ index 0000000..3c0b72f
 +}
 diff --git a/lvgl_ui_recovered/src/mesh.inc b/lvgl_ui_recovered/src/mesh.inc
 new file mode 100644
-index 0000000..0620dad
+index 0000000..67e6fd7
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/mesh.inc
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,88 @@
 +/* mesh.inc (part of wxbg.c): every app its own colours. A base with three soft lights in it, worked out coarsely and
 + * blended up in whole numbers; one picture for all apps, made again (some 40 ms) only when another colour is asked for. */
 +typedef struct { const char * n; uint32_t base, a, b, c; } mesh_t;
@@ -46071,6 +46080,7 @@ index 0000000..0620dad
 +    { "Weercode",       0x0a2030, 0x3a88b8, 0x2a4a78, 0x4a9a8a },
 +    { "Dagboek",        0x24120c, 0xd8743a, 0x8a3a2a, 0xc79a3a },
 +    { "Netwerk",        0x07142e, 0x3a86e0, 0x1a4a9a, 0x35b8c8 },
++    { "Zonnepanelen",   0x141c3c, 0xc4761f, 0x3a4a8c, 0xe0a040 },
 +    { "Cleanprofs",     0x062430, 0x38b4d8, 0x1a6a8a, 0x3aa878 },
 +    { "Rust",           0x040814, 0x0c1630, 0x081226, 0x0a142c },
 +};
@@ -46297,6 +46307,218 @@ index 0000000..54095fc
 @@ -0,0 +1,2 @@
 +/* the twelve provinces, simplified (CBS/Kadaster open data): thousandths of a degree from 3.3 E, 50.7 N; -1 ends a ring */
 +static const short NLP[] = { 3793,2139,3914,2312,3880,2440,3918,2499,3906,2537,3804,2553,3785,2599,3635,2634,3598,2657,3583,2741,3514,2764,3396,2763,3007,2694,2961,2715,2892,2712,2918,2665,2987,2642,2919,2543,2931,2519,2878,2468,2906,2417,3045,2388,3109,2479,3186,2505,3230,2496,3335,2407,3438,2421,3637,2294,3740,2209,3715,2174,-1, 1801,2602,1764,2609,1661,2572,1554,2523,1570,2506,1680,2550,1672,2566,-1, 2892,2712,2588,2692,2287,2602,2149,2521,2078,2396,1866,2301,2075,2392,2113,2265,2107,2211,2067,2175,2245,2134,2345,2161,2485,2119,2490,2105,2520,2118,2577,2102,2673,2143,2732,2116,2957,2229,3034,2207,3128,2273,3063,2335,3068,2368,2876,2437,2987,2642,2922,2643,2862,2670,2862,2709,-1, 2243,2740,1902,2696,1852,2651,1922,2666,2159,2706,-1, 2432,2763,2352,2771,2316,2755,2381,2726,2631,2769,-1, 3079,2808,2851,2798,2816,2764,-1, 3728,2220,3438,2421,3335,2407,3230,2496,3148,2498,3045,2388,3006,2382,3068,2368,3063,2335,3128,2273,3094,2234,3034,2207,2957,2229,2820,2155,2902,2095,2821,2051,2864,1981,2938,1979,3023,1971,3085,1913,3134,1927,3219,1915,3214,1947,3315,1975,3409,1949,3411,1929,3478,1953,3742,1934,3793,2139,3715,2174,-1, 2919,1985,2864,1981,2821,2051,2902,2095,2820,2155,2732,2116,2673,2143,2577,2102,2496,2108,2622,2052,2666,1995,2634,1977,2719,1944,2687,1924,2544,1912,2529,1888,2563,1822,2626,1775,2728,1811,2802,1767,2831,1701,2783,1673,2775,1634,2842,1535,2863,1519,2868,1532,3117,1543,3196,1478,3346,1475,3374,1461,3364,1431,3523,1419,3652,1482,3690,1528,3766,1542,3727,1593,3773,1674,3695,1767,3642,1736,3398,1787,3382,1854,3467,1865,3419,1890,3409,1949,3315,1975,3214,1947,3219,1915,3134,1927,3085,1913,3023,1971,-1, 2490,2105,2449,2141,2360,2129,2296,2064,2293,1964,2352,1918,2148,1836,2128,1839,2169,1871,2157,1895,2062,1975,1988,1992,2099,1950,2167,1873,2128,1839,2135,1812,1829,1684,1840,1626,1921,1635,1986,1618,2110,1554,2229,1576,2264,1669,2311,1667,2498,1740,2558,1847,2513,1879,2340,1909,2532,1914,2683,1959,2634,1977,2666,1995,2622,2052,-1, 2636,1778,2566,1820,2512,1737,2315,1658,2228,1565,2104,1548,2094,1522,2140,1503,2140,1472,2212,1435,2160,1381,2223,1379,2255,1401,2258,1350,2325,1253,2306,1244,2187,1285,2034,1258,1930,1277,1906,1260,1881,1268,1760,1159,1699,1156,1732,1142,1727,1120,1701,1122,1716,1109,1767,1081,1838,1074,1827,1039,1996,1038,2054,1056,2102,1122,2140,1111,2186,1130,2336,1120,2480,1053,2565,1059,2594,1079,2654,1049,2691,1067,2646,1124,2663,1138,2736,1144,2764,1166,2867,1142,2811,1196,2858,1206,2916,1169,2980,1175,3007,1150,3108,1129,3092,1174,3165,1156,3375,1217,3423,1197,3529,1265,3527,1294,3388,1341,3461,1420,3364,1431,3374,1461,3346,1475,3196,1478,3117,1543,3082,1547,3039,1528,2868,1532,2863,1519,2775,1634,2783,1673,2831,1701,2802,1767,2728,1811,-1, 1742,1530,1743,1583,1713,1605,1506,1529,1514,1503,1593,1463,1575,1440,1533,1446,1492,1423,1526,1408,1527,1376,1569,1364,1504,1315,1547,1319,1557,1307,1518,1301,1578,1239,1630,1251,1727,1160,1815,1190,1881,1268,1947,1278,2034,1258,2187,1285,2306,1244,2327,1275,2258,1350,2251,1406,2223,1379,2160,1381,2212,1435,2140,1472,2140,1503,2094,1522,2104,1548,2057,1571,1966,1583,1893,1479,1747,1467,1722,1503,-1, 1988,1992,1959,2055,1881,2042,1824,2057,1814,2147,1739,2232,1866,2301,1755,2242,1669,2231,1575,2189,1509,2212,1502,2254,1464,2266,1418,2249,1275,1780,1305,1768,1254,1762,1194,1629,1312,1615,1257,1520,1405,1535,1435,1508,1657,1580,1713,1605,1743,1583,1727,1565,1757,1536,1722,1503,1747,1467,1893,1479,1966,1583,2007,1579,2014,1604,1874,1605,1778,1641,1737,1635,1674,1673,1834,1761,1803,1768,1793,1741,1750,1740,1786,1805,1719,1931,1789,1944,1860,1924,1936,1958,1947,1987,-1, 1579,2458,1541,2484,1424,2369,1414,2298,1485,2303,1598,2380,1608,2436,-1, 1397,1533,1257,1520,1312,1615,1194,1629,1075,1488,838,1311,794,1286,704,1290,665,1268,684,1219,753,1219,730,1187,768,1150,736,1125,700,1150,560,1115,543,1057,597,1095,689,1103,759,1013,933,962,1039,966,1099,1012,1231,1002,1337,1018,1498,1101,1619,1128,1727,1120,1732,1142,1699,1156,1727,1160,1724,1182,1630,1251,1578,1239,1518,1301,1557,1307,1547,1319,1504,1315,1569,1364,1527,1376,1526,1408,1492,1423,1533,1446,1575,1440,1593,1463,1495,1528,1433,1508,1424,1533,-1, 220,708,70,673,85,635,59,616,108,558,228,547,216,588,291,605,496,557,491,515,589,524,587,501,659,517,866,594,935,649,907,675,753,667,718,702,675,708,655,668,567,637,507,639,-1, 543,1057,389,1021,390,979,423,964,381,901,253,891,133,829,275,740,359,758,513,686,601,696,621,745,687,755,762,715,857,696,898,708,943,676,978,677,976,726,919,806,928,865,892,895,938,935,869,955,856,984,792,968,715,988,674,1034,526,1040,-1, 2565,1059,2446,1060,2289,1131,2241,1117,2186,1130,2140,1111,2102,1122,2054,1056,1945,1035,1827,1039,1838,1074,1767,1081,1701,1122,1619,1128,1498,1101,1302,998,1191,984,1104,1000,1051,949,938,935,892,910,978,677,1035,679,1042,658,1085,655,1132,676,1085,750,1238,783,1230,750,1236,724,1370,727,1453,801,1516,796,1541,779,1529,724,1467,731,1472,716,1586,717,1629,697,1723,783,1779,772,1805,732,1772,694,1832,648,1835,616,1901,624,1943,606,1938,562,2047,577,2118,563,2185,601,2258,563,2267,522,2319,530,2373,616,2574,654,2632,686,2572,751,2539,867,2607,853,2706,871,2734,856,2721,923,2664,958,2656,1010,2600,1021,-1, 2654,1049,2594,1079,2565,1059,2600,1021,2656,1010,2664,958,2721,923,2734,856,2706,871,2607,853,2539,867,2572,751,2632,686,2574,654,2373,616,2319,530,2267,522,2359,486,2468,485,2478,452,2525,469,2556,446,2510,419,2534,400,2496,390,2494,359,2472,361,2467,299,2421,263,2457,259,2425,211,2345,172,2340,147,2394,112,2396,56,2477,84,2508,57,2564,64,2722,55,2728,75,2675,99,2725,115,2719,147,2789,173,2783,222,2719,236,2718,284,2598,276,2579,338,2614,368,2639,336,2668,346,2710,392,2876,459,2839,474,2881,487,2866,495,2783,473,2773,543,2927,661,2913,814,2792,907,2817,957,2737,974,2745,1018,-1, -2 };
+diff --git a/lvgl_ui_recovered/src/omvormer.c b/lvgl_ui_recovered/src/omvormer.c
+new file mode 100644
+index 0000000..a64531a
+--- /dev/null
++++ b/lvgl_ui_recovered/src/omvormer.c
+@@ -0,0 +1,189 @@
++/* omvormer.c - see omvormer.h. Registers and answers follow the public documents of the makers and the open projects goodwe, pysolarmanv5, SunGather, huawei-solar-lib,
++ * home_assistant_solarman, homeassistant-apsystems_ecur and solax (all open source). */
++#include "omvormer.h"
++#include <arpa/inet.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <math.h>
++#include <netinet/in.h>
++#include <poll.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <time.h>
++#include <unistd.h>
++#ifndef OMV_BASE
++#define OMV_BASE 0          /* the test puts all ports this much higher */
++#endif
++const struct omv_soort OMV[OV_N] = {
++    [OV_GEEN] = { "geen", "Geen", "" },
++    [OV_SUNSPEC] = { "sunspec", "SolarEdge, Kostal, Fimer, ABB", "Zet op de omvormer Modbus TCP aan. Bij SolarEdge kan dat in het menu Communicatie of met de SetApp van je installateur." },
++    [OV_FRONIUS] = { "fronius", "Fronius", "Zet in het menu van de omvormer de Solar API aan (Communicatie, Solar API)." },
++    [OV_ENPHASE] = { "enphase", "Enphase", "Een Envoy met versie 7 of hoger vraagt om een sleutel. Die plak je met je telefoon op de pagina van deze app." },
++    [OV_SMA] = { "sma", "SMA", "Zet in de webpagina van de omvormer Modbus TCP-server aan (Externe communicatie)." },
++    [OV_HUAWEI] = { "huawei", "Huawei SUN2000", "Zet in de FusionSolar-app, bij Inbedrijfstelling, Modbus TCP aan zonder beperking." },
++    [OV_SUNGROW] = { "sungrow", "Sungrow", "Werkt via de netwerkpoort van de omvormer of een WiNet-S. Staat Modbus uit, zet het aan in de webpagina van de WiNet-S." },
++    [OV_GOODWE] = { "goodwe", "GoodWe", "Werkt met de gewone wifi-module, zonder iets aan te zetten." },
++    [OV_SOLARMAN] = { "solarman", "Solis, Deye, Sofar", "Werkt met de Solarman-wifistick. De Toon zoekt het serienummer van de stick zelf op." },
++    [OV_STICK] = { "stick", "Wifistick met webpagina", "Omnik, Solis, Deye, Trannergy en Hosola met een oudere stick." },
++    [OV_ZEVER] = { "zeversolar", "Zeversolar", "Werkt zonder iets aan te zetten." },
++    [OV_OPENDTU] = { "opendtu", "Hoymiles met OpenDTU", "Werkt zonder iets aan te zetten." },
++    [OV_AHOY] = { "ahoy", "Hoymiles met AhoyDTU", "Werkt zonder iets aan te zetten." },
++    [OV_EZ1] = { "ez1", "APsystems EZ1", "Zet in de AP EasyPower-app de lokale modus aan." },
++    [OV_ECU] = { "ecu", "APsystems ECU", "De ECU moet met een kabel of wifi aan je netwerk hangen." },
++    [OV_PIKO] = { "piko", "Kostal Piko (ouder)", "Werkt met het standaard wachtwoord van de webpagina." },
++    [OV_SOLAX] = { "solax", "Solax X1", "Werkt met een Pocket WiFi die in je eigen netwerk antwoordt. Nieuwere doen dat vaak niet meer." },
++    [OV_HOMEWIZ] = { "homewizard", "HomeWizard-meter", "Een kWh-meter of stekker waar alleen je zonnepanelen op zitten. Zet in de app de lokale API aan." },
++    [OV_SHELLY] = { "shelly", "Shelly-meter", "Een Shelly waar alleen je zonnepanelen op zitten. Zo werkt elk merk." },
++    [OV_VICTRON] = { "victron", "Victron", "Zet op de GX bij Diensten Modbus TCP aan." },
++    [OV_GROWATT] = { "growatt", "Growatt", "Alleen met een ShineWiLan-X2 of een Modbus-adapter. De gewone ShineWiFi praat alleen met Growatt zelf." },
++};
++typedef unsigned char u8;
++
++/* ---------- sockets ---------- */
++static int op(const char * ip, int port, int udp, int ms) {
++    struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons((uint16_t)(port + OMV_BASE)); if (inet_pton(AF_INET, ip, &a.sin_addr) != 1) return -1; int s = socket(AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, 0); if (s < 0) return -1;
++    fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK); fcntl(s, F_SETFD, FD_CLOEXEC); if (connect(s, (struct sockaddr *)&a, sizeof a) == 0) return s; if (errno != EINPROGRESS) { close(s); return -1; } struct pollfd p = { s, POLLOUT, 0 }; if (poll(&p, 1, ms) == 1 && !(p.revents & (POLLERR | POLLHUP | POLLNVAL))) return s; close(s); return -1;
++}
++static int zend(int s, const void * b, int n) { const u8 * p = b; int k = 0; while (k < n) { ssize_t g = send(s, p + k, (size_t)(n - k), MSG_NOSIGNAL); if (g > 0) { k += (int)g; continue; } if (g < 0 && (errno == EAGAIN || errno == EINTR)) { struct pollfd f = { s, POLLOUT, 0 }; if (poll(&f, 1, 3000) == 1) continue; } return 0; } return 1; }
++/* one piece of the answer; 0 = closed, -1 = nothing in time */
++static int krijg(int s, void * b, int n, int ms) { struct pollfd p = { s, POLLIN, 0 }; int r = poll(&p, 1, ms); if (r != 1) return -1; ssize_t g = recv(s, b, (size_t)n, 0); return g < 0 ? -1 : (int)g; }
++static int krijg_n(int s, u8 * b, int n, int ms) { int k = 0; while (k < n) { int g = krijg(s, b + k, n - k, ms); if (g <= 0) return 0; k += g; } return 1; }
++static unsigned crc16(const u8 * b, int n) { unsigned c = 0xFFFF; for (int i = 0; i < n; i++) { c ^= b[i]; for (int k = 0; k < 8; k++) c = c & 1 ? c >> 1 ^ 0xA001 : c >> 1; } return c; }
++
++/* ---------- http, small and without help ---------- */
++static void b64(const char * in, char * o) { static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; size_t n = strlen(in), k = 0; for (size_t i = 0; i < n; i += 3) { unsigned v = (unsigned)(u8)in[i] << 16 | (i + 1 < n ? (unsigned)(u8)in[i + 1] << 8 : 0) | (i + 2 < n ? (u8)in[i + 2] : 0); o[k++] = T[v >> 18]; o[k++] = T[v >> 12 & 63]; o[k++] = i + 1 < n ? T[v >> 6 & 63] : '='; o[k++] = i + 2 < n ? T[v & 63] : '='; } o[k] = 0; }
++static int http(const char * ip, int port, const char * path, const char * login, const char * post, char * o, int max) {      /* returns the status, the body in o */
++    o[0] = 0; int s = op(ip, port, 0, 1500); if (s < 0) return 0; char q[600], a[120] = ""; if (login) { char e[90]; b64(login, e); snprintf(a, sizeof a, "Authorization: Basic %s\r\n", e); }
++    if (post) snprintf(q, sizeof q, "POST %s HTTP/1.0\r\nHost: %s\r\nX-Forwarded-For: 5.8.8.8\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", path, ip, (int)strlen(post), post); else snprintf(q, sizeof q, "GET %s HTTP/1.0\r\nHost: %s\r\n%sAccept: */*\r\nConnection: close\r\n\r\n", path, ip, a);
++    int n = 0, g; if (zend(s, q, (int)strlen(q))) while (n < max - 1 && (g = krijg(s, o + n, max - 1 - n, 5000)) > 0) { n += g; o[n] = 0; char * h = strstr(o, "\r\n\r\n"), * c = strstr(o, "ontent-"); if (h && c && c < h) { c = strstr(o, "ength:"); if (c && c < h && n - (int)(h + 4 - o) >= atoi(c + 6)) break; } } close(s); o[n] = 0;
++    int st = 0; if (sscanf(o, "HTTP/%*d.%*d %d", &st) != 1) return 0; char * h = strstr(o, "\r\n\r\n"); if (!h) return 0; int ch = 0; for (char * p = o; p < h; p++) if ((*p | 32) == 't' && !strncmp(p + 1, "ransfer-", 8)) ch = 1; memmove(o, h + 4, strlen(h + 4) + 1);
++    if (ch) { char * r = o, * w = o; for (;;) { char * e; long k = strtol(r, &e, 16); if (e == r || k <= 0) break; e = strchr(e, '\n'); if (!e || (long)strlen(e + 1) < k) break; memmove(w, e + 1, (size_t)k); w += k; r = e + 1 + k; while (*r == '\r' || *r == '\n') r++; } *w = 0; } return st;
++}
++/* the number behind "key" in JSON, from p on */
++static int jget(const char * p, const char * key, double * v) { char k[48]; snprintf(k, sizeof k, "\"%s\"", key); p = p ? strstr(p, k) : NULL; if (!p) return 0; p += strlen(k); while (*p == ' ' || *p == ':' || *p == '"' || *p == '\n' || *p == '\t' || *p == '\r') p++; char * e; double x = strtod(p, &e); if (e == p) return 0; *v = x; return 1; }
++
++/* ---------- modbus over tcp ---------- */
++typedef struct { int s, unit; unsigned id; } mb_t;
++static int mb(mb_t * m, int fn, int reg, int n, uint16_t * o) {
++    u8 q[12], h[8], b[260]; m->id = (m->id + 1) & 0xFFFF; q[0] = (u8)(m->id >> 8); q[1] = (u8)m->id; q[2] = q[3] = q[4] = 0; q[5] = 6; q[6] = (u8)m->unit; q[7] = (u8)fn; q[8] = (u8)(reg >> 8); q[9] = (u8)reg; q[10] = (u8)(n >> 8); q[11] = (u8)n; if (n > 125 || !zend(m->s, q, 12)) return 0;
++    for (int t = 0; t < 3; t++) { if (!krijg_n(m->s, h, 8, 3500)) return -1; int len = h[4] << 8 | h[5]; if (len < 3 || len > 256 || !krijg_n(m->s, b, len - 2, 2500)) return -1; if ((unsigned)(h[0] << 8 | h[1]) != m->id) continue; if (h[7] != fn || b[0] != n * 2 || len - 3 < n * 2) return 0; for (int i = 0; i < n; i++) o[i] = (uint16_t)(b[1 + i * 2] << 8 | b[2 + i * 2]); return 1; } return 0;
++}
++#define U32(p, i) ((uint32_t)(p)[i] << 16 | (p)[(i) + 1])
++#define U32L(p, i) ((uint32_t)(p)[(i) + 1] << 16 | (p)[i])
++static int mb_op(omv_t * o, const int * P, mb_t * m) { m->id = 0; m->unit = o->unit; if (o->port && (m->s = op(o->ip, o->port, 0, 1500)) >= 0) return 1; for (; *P; P++) if ((m->s = op(o->ip, *P, 0, 1500)) >= 0) { o->port = *P; return 1; } return 0; }
++static int units(omv_t * o, const int * U, int (*f)(mb_t *, omv_t *, omv_val_t *), const int * P, omv_val_t * v) {      /* the known unit first, then the usual ones */
++    int L[8], n = 0; if (o->unit) L[n++] = o->unit; for (; *U >= 0 && n < 8; U++) if (*U != o->unit || !n) L[n++] = *U; for (int i = 0; i < n; i++) { mb_t m; if (!mb_op(o, P, &m)) return 0; m.unit = L[i]; int r = f(&m, o, v); close(m.s); if (r) { o->unit = L[i]; return 1; } } return 0;
++}
++static double sf(uint16_t v, uint16_t s) { int e = (int16_t)s; if (v == 0xFFFF || v == 0x8000 || e < -10 || e > 10) return NAN; double x = (int16_t)v; while (e > 0) { x *= 10; e--; } while (e < 0) { x /= 10; e++; } return x; }
++static void reg_txt(const uint16_t * p, int n, char * o) { int k = 0; for (int i = 0; i < n; i++) for (int j = 8; j >= 0; j -= 8) { u8 c = (u8)(p[i] >> j); if (c >= 32 && c < 127) o[k++] = (char)c; else if (!c) { o[k] = 0; return; } } while (k && o[k - 1] == ' ') k--; o[k] = 0; }
++static float rf(const uint16_t * p) { uint32_t u = U32(p, 0); float f; memcpy(&f, &u, 4); return f; }
++static int rd_sunspec(mb_t * m, omv_t * o, omv_val_t * v) {
++    static const int B[3] = { 40000, 50000, 0 }; uint16_t r[70]; int b = -1; for (int i = 0; i < 3 && b < 0; i++) { int g = mb(m, 3, B[i], 2, r); if (g < 0) return 0; if (g == 1 && r[0] == 0x5375 && r[1] == 0x6e53) b = B[i] + 2; } if (b < 0) return 0; int got = 0; double w = 0;
++    for (int i = 0; i < 40; i++) { if (mb(m, 3, b, 2, r) != 1) break; int id = r[0], len = r[1]; if (id == 0xFFFF || !len) break;
++        if (id == 1 && !o->wie[0] && mb(m, 3, b + 2, 32, r) == 1) { char a[40], c[40]; reg_txt(r, 16, a); reg_txt(r + 16, 16, c); snprintf(o->wie, sizeof o->wie, "%.18s %.18s", a, c); }
++        if (id >= 101 && id <= 103 && len >= 24 && mb(m, 3, b, 26, r) == 1) { double x = sf(r[14], r[15]), e = U32(r, 24) == 0xFFFFFFFF ? -1 : (double)U32(r, 24); uint16_t q[1]; if (e >= 0 && mb(m, 3, b + 26, 1, q) == 1) { int s = (int16_t)q[0]; while (s > 0 && s < 10) { e *= 10; s--; } while (s < 0 && s > -10) { e /= 10; s++; } } if (!isnan(x)) w += x; if (e > 0) v->tot = (v->tot < 0 ? 0 : v->tot) + e; got = 1; }
++        else if (id >= 111 && id <= 113 && len >= 36 && mb(m, 3, b, 36, r) == 1) { float x = rf(r + 22), e = rf(r + 32); if (!isnan(x)) w += x; if (!isnan(e) && e > 0) v->tot = (v->tot < 0 ? 0 : v->tot) + e; got = 1; }
++        b += 2 + len; if (b > 60000) break; } v->w = w; return got;
++}
++static int rd_sma(mb_t * m, omv_t * o, omv_val_t * v) { uint16_t r[2]; int g = mb(m, 3, 30775, 2, r); if (g != 1) return 0; uint32_t p = U32(r, 0); v->w = p == 0x80000000u ? 0 : (double)(int32_t)p; if (mb(m, 3, 30535, 2, r) == 1 && U32(r, 0) != 0xFFFFFFFF && U32(r, 0) != 0x80000000u) v->dag = U32(r, 0); if (mb(m, 3, 30529, 2, r) == 1 && U32(r, 0) != 0xFFFFFFFF && U32(r, 0) != 0x80000000u) v->tot = U32(r, 0); if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "SMA"); return v->tot >= 0 || v->dag >= 0; }
++static int rd_huawei(mb_t * m, omv_t * o, omv_val_t * v) { uint16_t r[16]; struct pollfd z = { m->s, 0, 0 }; poll(&z, 1, 1200); if (mb(m, 3, 32080, 2, r) != 1) return 0; v->w = (double)(int32_t)U32(r, 0); if (mb(m, 3, 32106, 2, r) == 1) v->tot = U32(r, 0) * 10.0; if (mb(m, 3, 32114, 2, r) == 1) v->dag = U32(r, 0) * 10.0; if (!o->wie[0]) { if (mb(m, 3, 30000, 15, r) == 1) { char a[40]; reg_txt(r, 15, a); snprintf(o->wie, sizeof o->wie, "Huawei %.28s", a); if (!strstr(a, "SUN")) { o->wie[0] = 0; return 0; } } else return 0; } return v->tot >= 0; }
++static int rd_sungrow(mb_t * m, omv_t * o, omv_val_t * v) {
++    uint16_t r[6]; if (mb(m, 4, 4999, 1, r) != 1) return 0; int t = r[0], hy = (t >> 8) == 0x0D || (t >> 8) == 0x0E; if (!t || t == 0xFFFF) return 0;
++    if (hy) { if (mb(m, 4, 5016, 2, r) != 1) return 0; v->w = U32L(r, 0); if (mb(m, 4, 13001, 3, r) == 1) { v->dag = r[0] * 100.0; v->tot = U32L(r, 1) * 100.0; } }
++    else { if (mb(m, 4, 5030, 2, r) != 1) return 0; v->w = U32L(r, 0) == 0xFFFFFFFF ? 0 : U32L(r, 0); if (mb(m, 4, 5002, 3, r) == 1) { v->dag = r[0] * 100.0; v->tot = U32L(r, 1) * 1000.0; } } if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, hy ? "Sungrow, met batterij" : "Sungrow"); return v->w < 200000 && v->tot >= 0;
++}
++static int rd_victron(mb_t * m, omv_t * o, omv_val_t * v) { uint16_t r[6]; m->unit = 100; if (mb(m, 3, 800, 6, r) != 1) return 0; double w = 0; int g = 0; if (mb(m, 3, 850, 1, r) == 1) { w += r[0]; g = 1; } if (mb(m, 3, 808, 6, r) == 1) for (int i = 0; i < 6; i++) if (r[i] != 0xFFFF) { w += r[i]; g = 1; } v->w = w; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Victron"); return g; }
++static int rd_growatt(mb_t * m, omv_t * o, omv_val_t * v) { uint16_t r[57]; if (mb(m, 4, 0, 57, r) != 1) return 0; double pv = U32(r, 1) / 10.0, ac = U32(r, 35) / 10.0; if (r[0] > 9 || ac > 200000 || pv > 200000 || (ac < 1 && U32(r, 55) == 0)) return 0; v->w = ac; v->dag = U32(r, 53) * 100.0; v->tot = U32(r, 55) * 100.0; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Growatt"); return 1; }
++
++/* ---------- goodwe: modbus in udp, and the older aa55 ---------- */
++static int gw(int s, int adr, int reg, int n, u8 * o) { for (int t = 0; t < 2; t++) { u8 q[8] = { (u8)adr, 3, (u8)(reg >> 8), (u8)reg, (u8)(n >> 8), (u8)n }, b[400]; unsigned c = crc16(q, 6); q[6] = (u8)c; q[7] = (u8)(c >> 8); if (!zend(s, q, 8)) return 0; int g = krijg(s, b, sizeof b, 1500); if (g < 7 + n * 2 || b[0] != 0xAA || b[1] != 0x55 || b[3] != 3 || b[4] != n * 2) continue; c = crc16(b + 2, 3 + n * 2); if (b[5 + n * 2] != (u8)c || b[6 + n * 2] != (u8)(c >> 8)) continue; memcpy(o, b + 5, (size_t)n * 2); return 1; } return 0; }
++static double b32(const u8 * b) { return (double)((uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3]); }
++static double b32p(const u8 * b) { double x = b32(b); return x > 4e9 ? 0 : x; }
++static int rd_goodwe(omv_t * o, omv_val_t * v) {
++    int s = op(o->ip, 8899, 1, 800); if (s < 0) return 0; u8 b[300]; int ok = 0; o->port = 8899;
++    if (o->unit != 0x7F && o->unit != 2 && gw(s, 0xF7, 35100, 125, b)) { v->w = b32p(b + 10) + b32p(b + 18) + b32p(b + 26) + b32p(b + 34); v->tot = b32p(b + 182) * 100; v->dag = b32p(b + 186) * 100; o->unit = 0xF7; ok = 1; }
++    if (!ok && o->unit != 2 && gw(s, 0x7F, 30100, 73, b)) { v->w = b32p(b + 54); v->dag = (b[88] << 8 | b[89]) == 0xFFFF ? -1 : (b[88] << 8 | b[89]) * 100.0; v->tot = b32p(b + 90) * 100; o->unit = 0x7F; ok = 1; }
++    if (!ok) { static const u8 Q[9] = { 0xAA, 0x55, 0xC0, 0x7F, 1, 6, 0, 2, 0x45 }; for (int t = 0; t < 2 && !ok; t++) if (zend(s, Q, 9)) { int g = krijg(s, b, sizeof b, 1500); if (g > 90 && b[0] == 0xAA && b[1] == 0x55 && b[4] == 1 && b[5] == 0x86) { const u8 * d = b + 7; v->w = (d[0] << 8 | d[1]) / 10.0 * (d[2] << 8 | d[3]) / 10.0 + (d[5] << 8 | d[6]) / 10.0 * (d[7] << 8 | d[8]) / 10.0; v->tot = b32p(d + 59) * 100; v->dag = (d[67] << 8 | d[68]) * 100.0; o->unit = 2; ok = 1; } } } close(s);
++    if (ok && !o->wie[0]) snprintf(o->wie, sizeof o->wie, "GoodWe"); return ok;
++}
++
++/* ---------- the solarman stick: modbus rtu in a v5 envelope ---------- */
++static unsigned stick_sn(const char * ip) { static const char Q[] = "WIFIKIT-214028-READ"; char b[160]; int s = op(ip, 48899, 1, 500); if (s < 0) return 0; unsigned sn = 0; for (int t = 0; t < 2 && !sn; t++) { if (!zend(s, Q, sizeof Q - 1)) break; int g = krijg(s, b, sizeof b - 1, 900); if (g <= 0) continue; b[g] = 0; char * c = strrchr(b, ','); if (c) sn = (unsigned)strtoul(c + 1, NULL, 10); } close(s); return sn; }
++static int v5(int s, unsigned sn, int * sq, int fn, int reg, int n, uint16_t * o) {
++    u8 q[36] = { 0xA5, 23, 0, 0x10, 0x45 }, b[420]; *sq = (*sq % 250) + 1; q[5] = (u8)*sq; q[6] = 0; for (int i = 0; i < 4; i++) q[7 + i] = (u8)(sn >> (8 * i)); q[11] = 2; u8 * m = q + 26; m[0] = 1; m[1] = (u8)fn; m[2] = (u8)(reg >> 8); m[3] = (u8)reg; m[4] = (u8)(n >> 8); m[5] = (u8)n; unsigned c = crc16(m, 6); m[6] = (u8)c; m[7] = (u8)(c >> 8); u8 k = 0; for (int i = 1; i < 34; i++) k = (u8)(k + q[i]); q[34] = k; q[35] = 0x15; if (!zend(s, q, 36)) return -1;
++    for (int t = 0; t < 4; t++) { if (!krijg_n(s, b, 11, 4000) || b[0] != 0xA5) return -1; int len = b[1] | b[2] << 8; if (len > 400 || !krijg_n(s, b + 11, len + 2, 2500)) return -1; if (b[4] != 0x15 || b[5] != (u8)*sq) continue; const u8 * r = b + 25; if (len < 14 + 5 + n * 2 || r[1] != fn || r[2] != n * 2) return 0; c = crc16(r, 3 + n * 2); if (r[3 + n * 2] != (u8)c || r[4 + n * 2] != (u8)(c >> 8)) return 0; for (int i = 0; i < n; i++) o[i] = (uint16_t)(r[3 + i * 2] << 8 | r[4 + i * 2]); return 1; } return 0;
++}
++static int rd_solarman(omv_t * o, omv_val_t * v) {
++    if (!o->sn) o->sn = stick_sn(o->ip); if (!o->sn) return 0; int s = op(o->ip, 8899, 0, 1500), sq = (int)(time(NULL) % 200), ok = 0; if (s < 0) return 0; o->port = 8899; uint16_t r[60]; int w = o->unit;      /* unit: which registers it has; 1 Solis, 2 Deye, 3 Deye with battery, 4 Sofar, 5 Sofar G3 */
++    if (!ok && (!w || w == 1)) { int g = v5(s, o->sn, &sq, 4, 3004, 11, r); if (g == 1 && U32(r, 0) < 200000 && U32(r, 4) > 0 && r[10] < 5000) { v->w = U32(r, 0); v->tot = U32(r, 4) * 1000.0; v->dag = r[10] * 100.0; ok = 1; } if (g < 0) goto uit; }
++    if (!ok && (!w || w == 2 || w == 3)) { int g = v5(s, o->sn, &sq, 3, 0, 1, r), t = g == 1 ? r[0] : -1; if (g < 0) goto uit;
++        if (t == 3 || (t == 5 && w != 2) || w == 3) { if (v5(s, o->sn, &sq, 3, 96, 13, r) == 1) { v->tot = U32L(r, 0) * 100.0; v->dag = r[12] * 100.0; if (v5(s, o->sn, &sq, 3, 186, 2, r) == 1) { v->w = r[0] + r[1]; ok = 3; } } }
++        else if (t == 2 || t == 4 || w == 2) { if (v5(s, o->sn, &sq, 3, 60, 28, r) == 1) { v->dag = r[0] * 100.0; v->tot = U32L(r, 3) * 100.0; v->w = U32L(r, 26) / 10.0; ok = 2; } } }
++    if (!ok && (!w || w == 4)) { int g = v5(s, o->sn, &sq, 3, 0, 28, r); if (g == 1 && r[12] < 10000 && U32(r, 21) > 0) { v->w = r[12] * 10.0; v->tot = U32(r, 21) * 1000.0; v->dag = r[25] * 10.0; ok = 4; } if (g < 0) goto uit; }
++    if (!ok && (!w || w == 5)) { if (v5(s, o->sn, &sq, 3, 0x684, 4, r) == 1) { v->dag = U32(r, 0) * 10.0; v->tot = U32(r, 2) * 100.0; if (v5(s, o->sn, &sq, 3, 0x584, 6, r) == 1) { v->w = (r[2] + r[5]) * 10.0; ok = 5; } } }
++uit: close(s); if (ok) { static const char * const N[6] = { "", "Solis", "Deye", "Deye, met batterij", "Sofar", "Sofar" }; o->unit = ok; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "%s", N[ok]); } return ok != 0;
++}
++
++/* ---------- pages and json ---------- */
++#define BUF 24000
++static double txt_num(const char * p) { while (*p && (*p < '0' || *p > '9') && *p != '-') p++; return atof(p); }
++static int rd_stick(omv_t * o, omv_val_t * v, char * b) {      /* the page of the stick itself */
++    if (http(o->ip, 80, "/status.html", "admin:admin", NULL, b, BUF) == 200 && strstr(b, "webdata_now_p")) { const char * p = strstr(b, "webdata_now_p"), * q; v->w = txt_num(p + 13); if ((q = strstr(b, "webdata_today_e"))) v->dag = txt_num(q + 15) * 1000; if ((q = strstr(b, "webdata_total_e"))) v->tot = txt_num(q + 15) * 1000; if (!o->wie[0] && (q = strstr(b, "webdata_sn"))) snprintf(o->wie, sizeof o->wie, "Omvormer met wifistick"); return 1; }
++    if (http(o->ip, 80, "/js/status.js", "admin:admin", NULL, b, BUF) == 200) { char * p = strstr(b, "webData=\""); p = p ? p + 9 : (p = strstr(b, "myDeviceArray[0]=\"")) ? p + 18 : NULL; if (!p) return 0; int f = 0; double x[8] = { 0 }; for (char * q = p; *q && *q != '"' && f < 8; f++) { x[f] = atof(q); q = strchr(q, ','); if (!q) { f++; break; } q++; } if (f < 8) return 0; v->w = x[5]; v->dag = x[6] * 10; v->tot = x[7] * 100; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Omnik"); return 1; } return 0;
++}
++static int rd_fronius(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/solar_api/v1/GetPowerFlowRealtimeData.fcgi", NULL, NULL, b, BUF) != 200) return 0; const char * s = strstr(b, "\"Site\""); if (!s) return 0; if (!jget(s, "P_PV", &v->w)) v->w = 0; double x; if (jget(s, "E_Day", &x)) v->dag = x; if (jget(s, "E_Total", &x)) v->tot = x; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Fronius"); return 1; }
++static int en_json(const char * b, omv_val_t * v) {      /* /production.json: the meter if there is one, else the sum of the panels */
++    double x, a = -1; const char * p = strstr(b, "\"production\""), * i = p ? strstr(p, "\"inverters\"") : NULL, * e = p ? strstr(p, "\"eim\"") : NULL, * c = p ? strstr(p, "\"consumption\"") : NULL; if (c && e && e > c) e = NULL; if (i && jget(i, "wNow", &x)) { v->w = x; if (jget(i, "whLifetime", &x)) v->tot = x; } else if (!e) { if (!jget(b, "wattsNow", &v->w)) return 0; if (jget(b, "wattHoursToday", &x)) v->dag = x; if (jget(b, "wattHoursLifetime", &x)) v->tot = x; return 1; }
++    if (e && jget(e, "activeCount", &a) && a > 0) { if (jget(e, "wNow", &x)) v->w = x; if (jget(e, "whToday", &x)) v->dag = x; if (jget(e, "whLifetime", &x)) v->tot = x; } return 1;
++}
++static int rd_enphase(omv_t * o, omv_val_t * v, char * b) {
++    if (!o->key[0]) { if (http(o->ip, 80, "/production.json", NULL, NULL, b, BUF) == 200 && en_json(b, v)) { if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Enphase"); return 1; } return http(o->ip, 80, "/api/v1/production", NULL, NULL, b, BUF) == 200 && en_json(b, v); }
++    for (const char * p = o->key; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || strchr("._-=", *p))) return 0;      /* the token goes through a file, never over a command line */
++    struct in_addr ia; if (inet_pton(AF_INET, o->ip, &ia) != 1) return 0; char f[64], c[220]; snprintf(f, sizeof f, "%s/.env%d", access("/var/volatile/tmp", W_OK) == 0 ? "/var/volatile/tmp" : "/tmp", (int)getpid()); unlink(f); int fd = open(f, O_WRONLY | O_CREAT | O_EXCL, 0600); if (fd < 0) return 0; FILE * h = fdopen(fd, "w"); if (!h) { close(fd); return 0; } fprintf(h, "header = \"Authorization: Bearer %s\"\n", o->key); fclose(h);
++    snprintf(c, sizeof c, "curl -s -k --max-time 12 -K %s https://%s:%d/production.json 2>/dev/null", f, o->ip, 443 + OMV_BASE); FILE * p = popen(c, "r"); size_t n = p ? fread(b, 1, BUF - 1, p) : 0; b[n] = 0; if (p) pclose(p); unlink(f); if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Enphase"); return en_json(b, v);
++}
++static int rd_zever(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/home.cgi", NULL, NULL, b, BUF) != 200) return 0; char * l[16]; int n = 0; for (char * p = strtok(b, "\r\n"); p && n < 16; p = strtok(NULL, "\r\n")) l[n++] = p; if (n < 12 || (l[10][0] < '0' || l[10][0] > '9')) return 0; v->w = atof(l[10]); char * d = strchr(l[11], '.'); double t = atof(l[11]); if (d && strlen(d + 1) == 1) t = atoi(l[11]) + atoi(d + 1) / 100.0;      /* 5.7 is 5.07: a fault in its software */ v->dag = t * 1000; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Zeversolar"); return v->w < 100000; }
++static int rd_opendtu(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/api/livedata/status", NULL, NULL, b, BUF) != 200) return 0; const char * t = strstr(b, "\"total\""), * p; if (!t || !(p = strstr(t, "\"Power\"")) || !jget(p, "v", &v->w)) return 0; double x; if ((p = strstr(t, "\"YieldDay\"")) && jget(p, "v", &x)) v->dag = x; if ((p = strstr(t, "\"YieldTotal\"")) && jget(p, "v", &x)) v->tot = x * 1000; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Hoymiles (OpenDTU)"); return 1; }
++static int rd_ahoy(omv_t * o, omv_val_t * v, char * b) { int got = 0; v->w = 0; for (int i = 0; i < 4; i++) { char u[40]; snprintf(u, sizeof u, "/api/inverter/id/%d", i); if (http(o->ip, 80, u, NULL, NULL, b, BUF) != 200) break; char * p = strstr(b, "\"ch\""); if (!p || !(p = strchr(p, '[')) || !(p = strchr(p + 1, '['))) break; double x[8] = { 0 }; int k = 0; for (p++; k < 8; k++) { x[k] = atof(p); p = strpbrk(p, ",]"); if (!p || *p == ']') { k++; break; } p++; } if (k < 8) break; v->w += x[2]; v->tot = (v->tot < 0 ? 0 : v->tot) + x[6] * 1000; v->dag = (v->dag < 0 ? 0 : v->dag) + x[7]; got = 1; } if (got && !o->wie[0]) snprintf(o->wie, sizeof o->wie, "Hoymiles (AhoyDTU)"); return got; }
++static int rd_ez1(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 8050, "/getOutputData", NULL, NULL, b, BUF) != 200) return 0; double p1, p2 = 0, e1 = 0, e2 = 0, t1 = 0, t2 = 0; if (!jget(b, "p1", &p1)) return 0; jget(b, "p2", &p2); jget(b, "e1", &e1); jget(b, "e2", &e2); jget(b, "te1", &t1); jget(b, "te2", &t2); v->w = p1 + p2; v->dag = (e1 + e2) * 1000; v->tot = (t1 + t2) * 1000; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "APsystems EZ1"); return 1; }
++static int rd_ecu(omv_t * o, omv_val_t * v) { static const char Q[] = "APS1100160001END\n"; u8 b[300]; int s = op(o->ip, 8899, 0, 1500), n = 0, g; if (s < 0) return 0; if (zend(s, Q, sizeof Q - 1)) while (n < (int)sizeof b && (g = krijg(s, b + n, (int)sizeof b - n, n ? 400 : 3000)) > 0) n += g; close(s); if (n < 40 || memcmp(b, "APS", 3)) return 0; v->tot = b32(b + 27) * 100; v->w = b32(b + 31); v->dag = b32(b + 35) * 10; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "APsystems ECU"); return v->w < 1e6; }
++static int rd_piko(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/index.fhtml", "pvserver:pvwr", NULL, b, BUF) != 200 && http(o->ip, 80, "/", "pvserver:pvwr", NULL, b, BUF) != 200) return 0; const char * p = b; double x[3] = { 0 }; int i = 0; for (; i < 3 && (p = strstr(p, "bgcolor=\"#FFFFFF\">")); i++) { p += 18; while (*p == ' ' || *p == '\r' || *p == '\n' || *p == '\t') p++; x[i] = atof(p); } if (i < 3) return 0; v->w = x[0]; v->tot = x[1] * 1000; v->dag = x[2] * 1000; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Kostal Piko"); return 1; }
++static int rd_solax(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/", NULL, "optType=ReadRealTimeData", b, BUF) != 200) return 0; double t; char * p = strstr(b, "\"Data\""); if (!p) p = strstr(b, "\"data\""); if (!jget(b, "type", &t) || (int)t != 4 || !p || !(p = strchr(p, '['))) return 0; double x[14]; int k = 0; for (p++; k < 14; k++) { x[k] = atof(p); p = strchr(p, ','); if (!p) return 0; p++; } v->w = x[2]; v->tot = (x[11] + x[12] * 65536) * 100; v->dag = x[13] * 100; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Solax X1"); return 1; }
++static int rd_homewiz(omv_t * o, omv_val_t * v, char * b) { if (http(o->ip, 80, "/api/v1/data", NULL, NULL, b, BUF) != 200) return 0; double x, e; if (!jget(b, "active_power_w", &x)) return 0; v->w = x < 0 ? -x : 0; if (jget(b, "total_power_export_kwh", &e)) v->tot = e * 1000; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "HomeWizard"); return 1; }
++static int rd_shelly(omv_t * o, omv_val_t * v, char * b) { double x, e; if (http(o->ip, 80, "/rpc/Shelly.GetStatus", NULL, NULL, b, BUF) == 200 && (jget(b, "apower", &x) || jget(b, "total_act_power", &x))) { v->w = fabs(x); if (jget(strstr(b, "\"ret_aenergy\""), "total", &e) && e > 0) v->tot = e; else if (jget(strstr(b, "\"aenergy\""), "total", &e)) v->tot = e; } else if (http(o->ip, 80, "/status", NULL, NULL, b, BUF) == 200) { const char * m = strstr(b, "\"emeters\""); if (m && jget(m, "power", &x)) { v->w = fabs(x); if (jget(m, "total_returned", &e) && e > 0) v->tot = e; } else if ((m = strstr(b, "\"meters\"")) && jget(m, "power", &x)) { v->w = fabs(x); if (jget(m, "total", &e)) v->tot = e / 60; } else return 0; } else return 0; if (!o->wie[0]) snprintf(o->wie, sizeof o->wie, "Shelly"); return 1; }
++
++int omv_read(omv_t * o, omv_val_t * v) {
++    static const int P1[] = { 1502, 502, 0 }, P2[] = { 502, 0 }, P3[] = { 502, 6607, 0 }, U1[] = { 1, 126, 71, 2, 3, 247, -1 }, U3[] = { 3, 4, 1, -1 }, UH[] = { 1, 0, 16, -1 }, US[] = { 1, 2, -1 }, UV[] = { 100, -1 }; v->w = 0; v->dag = v->tot = -1; char * b = NULL; int r = 0;
++    switch (o->kind) {
++        case OV_SUNSPEC: r = units(o, U1, rd_sunspec, P1, v); break; case OV_SMA: r = units(o, U3, rd_sma, P2, v); break; case OV_HUAWEI: r = units(o, UH, rd_huawei, P3, v); break; case OV_SUNGROW: r = units(o, US, rd_sungrow, P2, v); break; case OV_VICTRON: r = units(o, UV, rd_victron, P2, v); break; case OV_GROWATT: r = units(o, US, rd_growatt, P2, v); break;
++        case OV_GOODWE: r = rd_goodwe(o, v); break; case OV_SOLARMAN: r = rd_solarman(o, v); break; case OV_ECU: r = rd_ecu(o, v); break;
++        default: b = malloc(BUF); if (!b) return 0; switch (o->kind) { case OV_FRONIUS: r = rd_fronius(o, v, b); break; case OV_ENPHASE: r = rd_enphase(o, v, b); break; case OV_STICK: r = rd_stick(o, v, b); break; case OV_ZEVER: r = rd_zever(o, v, b); break; case OV_OPENDTU: r = rd_opendtu(o, v, b); break; case OV_AHOY: r = rd_ahoy(o, v, b); break; case OV_EZ1: r = rd_ez1(o, v, b); break; case OV_PIKO: r = rd_piko(o, v, b); break; case OV_SOLAX: r = rd_solax(o, v, b); break; case OV_HOMEWIZ: r = rd_homewiz(o, v, b); break; case OV_SHELLY: r = rd_shelly(o, v, b); break; default: break; } free(b); }
++    if (r && (!(v->w > -1e6 && v->w < 1e6))) return 0; if (v->w < 0) v->w = 0; return r;
++}
++
++/* ---------- looking for them ---------- */
++static int probeer(omv_t * o, const char * ip, int kind, int port) { omv_val_t v; memset(o, 0, sizeof *o); snprintf(o->ip, sizeof o->ip, "%s", ip); o->kind = kind; o->port = port; return omv_read(o, &v); }
++static int web_soort(const char * ip) {      /* what answers on port 80? Only pages that anybody may see; no passwords are tried */
++    char * b = malloc(BUF); if (!b) return 0; int k = 0; double x; int c = http(ip, 80, "/", NULL, NULL, b, BUF); if (!c) { free(b); return 0; } int piko = c == 401 || strstr(b, "PV Webserver") != NULL;
++    if (http(ip, 80, "/solar_api/GetAPIVersion.cgi", NULL, NULL, b, BUF) == 200 && strstr(b, "APIVersion")) k = OV_FRONIUS; else if (http(ip, 80, "/info.xml", NULL, NULL, b, BUF) == 200 && strstr(b, "<envoy_info")) k = OV_ENPHASE; else if (http(ip, 80, "/api/livedata/status", NULL, NULL, b, BUF) == 200 && strstr(b, "\"YieldTotal\"")) k = OV_OPENDTU; else if (http(ip, 80, "/api", NULL, NULL, b, BUF) == 200 && strstr(b, "\"HWE-") && !strstr(b, "HWE-P1") && !strstr(b, "HWE-WTR")) k = OV_HOMEWIZ; else if (http(ip, 80, "/api/inverter/id/0", NULL, NULL, b, BUF) == 200 && strstr(b, "\"ch\"")) k = OV_AHOY; else if (http(ip, 80, "/shelly", NULL, NULL, b, BUF) == 200 && strstr(b, "\"mac\"") && (http(ip, 80, "/rpc/Shelly.GetStatus", NULL, NULL, b, BUF) == 200 ? jget(b, "apower", &x) || jget(b, "total_act_power", &x) : http(ip, 80, "/status", NULL, NULL, b, BUF) == 200 && strstr(b, "meters\""))) k = OV_SHELLY; else if (http(ip, 80, "/home.cgi", NULL, NULL, b, BUF) == 200 && b[0] == '1') k = OV_ZEVER; else if (piko && http(ip, 80, "/", NULL, NULL, b, BUF) == 401 && strstr(b, "PV")) k = OV_PIKO; free(b); return k;
++}
++int omv_find(const char * own, omv_t * out, int max, volatile int * pct, volatile int * stop) {
++    static const int PT[6] = { 502, 1502, 6607, 80, 8050, 8899 }; int a, b, c, d; if (sscanf(own, "%d.%d.%d.%d", &a, &b, &c, &d) != 4) return 0; static u8 open_[256]; memset(open_, 0, sizeof open_); enum { GR = 48 }; int n = 0, all = 254 * 6;
++    for (int i = 0; i < all && !*stop; i += GR) { struct pollfd f[GR]; int w[GR], k = 0; for (int j = i; j < i + GR && j < all; j++) { int h = j % 254 + 1, p = j / 254; if (h == d) continue; int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) continue; fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK); fcntl(s, F_SETFD, FD_CLOEXEC); struct sockaddr_in q; memset(&q, 0, sizeof q); q.sin_family = AF_INET; q.sin_port = htons((uint16_t)(PT[p] + OMV_BASE)); q.sin_addr.s_addr = htonl((uint32_t)a << 24 | (uint32_t)b << 16 | (uint32_t)c << 8 | (uint32_t)h); int r = connect(s, (struct sockaddr *)&q, sizeof q); if (r == 0) { open_[h] |= (u8)(1 << p); close(s); } else if (errno == EINPROGRESS) { f[k].fd = s; f[k].events = POLLOUT; f[k].revents = 0; w[k++] = h << 3 | p; } else close(s); }
++        for (int left = 450; left > 0; left -= 90) { poll(f, (nfds_t)k, 90); int bz = 0; for (int j = 0; j < k; j++) { if (f[j].fd < 0) continue; if (f[j].revents) { if (!(f[j].revents & (POLLERR | POLLHUP | POLLNVAL))) open_[w[j] >> 3] |= (u8)(1 << (w[j] & 7)); close(f[j].fd); f[j].fd = -1; } else bz++; } if (!bz) break; } for (int j = 0; j < k; j++) if (f[j].fd >= 0) close(f[j].fd); *pct = i * 55 / all; }
++    for (int h = 1; h < 255 && n < max && !*stop; h++) { *pct = 55 + h * 45 / 254; char ip[16]; snprintf(ip, sizeof ip, "%d.%d.%d.%d", a, b, c, h); int m = open_[h], k = 0; omv_t * o = &out[n]; if (h == d) continue;
++        if (m & 32) k = probeer(o, ip, OV_SOLARMAN, 0) || probeer(o, ip, OV_STICK, 0) || probeer(o, ip, OV_ECU, 0);
++        if (!k && (m & 2)) k = probeer(o, ip, OV_SUNSPEC, 1502); if (!k && (m & 4)) k = probeer(o, ip, OV_HUAWEI, 6607);
++        if (!k && (m & 1)) k = probeer(o, ip, OV_SUNSPEC, 502) || probeer(o, ip, OV_SMA, 502) || probeer(o, ip, OV_HUAWEI, 502) || probeer(o, ip, OV_SUNGROW, 502) || probeer(o, ip, OV_VICTRON, 502) || probeer(o, ip, OV_GROWATT, 502);
++        if (!k && (m & 16)) k = probeer(o, ip, OV_EZ1, 8050);
++        if (!k && (m & 8)) { int t = web_soort(ip); if (t) { k = probeer(o, ip, t, 0); if (!k && t == OV_ENPHASE) { snprintf(o->wie, sizeof o->wie, "Enphase, vraagt een sleutel"); k = 1; } } if (!k && (stick_sn(ip) || m & 32)) k = probeer(o, ip, OV_STICK, 0); }
++        if (k) n++; }
++    /* GoodWe only listens on udp, so ask everybody once */
++    for (int i = 0; i < 254 && n < max && !*stop; i += GR) { struct pollfd f[GR]; int w[GR], k = 0; static const u8 Q[9] = { 0xAA, 0x55, 0xC0, 0x7F, 1, 2, 0, 2, 0x41 }; for (int j = i; j < i + GR && j < 254; j++) { char ip[16]; if (j + 1 == d) continue; snprintf(ip, sizeof ip, "%d.%d.%d.%d", a, b, c, j + 1); int s = op(ip, 8899, 1, 0); if (s < 0) continue; zend(s, Q, 9); f[k].fd = s; f[k].events = POLLIN; f[k].revents = 0; w[k++] = j + 1; } struct pollfd z = { -1, 0, 0 }; poll(&z, 1, 700); poll(f, (nfds_t)k, 0);
++        for (int j = 0; j < k; j++) { u8 t[8]; int ok = (f[j].revents & POLLIN) && krijg(f[j].fd, t, 8, 0) >= 2 && t[0] == 0xAA && t[1] == 0x55; close(f[j].fd); if (ok && n < max) { char ip[16]; snprintf(ip, sizeof ip, "%d.%d.%d.%d", a, b, c, w[j]); if (probeer(&out[n], ip, OV_GOODWE, 0)) n++; } } }
++    *pct = 100; return n;
++}
+diff --git a/lvgl_ui_recovered/src/omvormer.h b/lvgl_ui_recovered/src/omvormer.h
+new file mode 100644
+index 0000000..19b188e
+--- /dev/null
++++ b/lvgl_ui_recovered/src/omvormer.h
+@@ -0,0 +1,11 @@
++#ifndef UZ_OMVORMER_H
++#define UZ_OMVORMER_H
++/* omvormer.c: reads solar inverters straight from the home network, without a cloud. It only ever reads: Modbus function 3 and 4, and plain GETs.
++ * Brands speak different languages; one kind here is one language. omv_find() looks in the own network and tells what it found. */
++enum { OV_GEEN, OV_SUNSPEC, OV_FRONIUS, OV_ENPHASE, OV_SMA, OV_HUAWEI, OV_SUNGROW, OV_GOODWE, OV_SOLARMAN, OV_STICK, OV_ZEVER, OV_OPENDTU, OV_AHOY, OV_EZ1, OV_ECU, OV_PIKO, OV_SOLAX, OV_HOMEWIZ, OV_SHELLY, OV_VICTRON, OV_GROWATT, OV_N };
++typedef struct { int kind, port, unit; unsigned sn; char ip[16], key[1400], wie[40]; } omv_t;      /* sn: of the wifi stick, key: only Enphase, wie: maker and type as it says itself */
++typedef struct { double w, dag, tot; } omv_val_t;                                                 /* W, Wh, Wh; -1 = it does not say */
++extern const struct omv_soort { const char * sleutel, * naam, * hulp; } OMV[OV_N];
++int omv_read(omv_t * o, omv_val_t * v);                                /* 1 = read. Fills in port, unit, sn and wie when they were not known */
++int omv_find(const char * own_ip, omv_t * out, int max, volatile int * pct, volatile int * stop);
++#endif
 diff --git a/lvgl_ui_recovered/src/outfit_12.c b/lvgl_ui_recovered/src/outfit_12.c
 new file mode 100644
 index 0000000..21e4bfe
@@ -109764,10 +109986,10 @@ index 0000000..4a82544
 +
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..592397d
+index 0000000..5d94666
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
-@@ -0,0 +1,1116 @@
+@@ -0,0 +1,1118 @@
 +/*
 + * pano.inc (part of wxbg.c): the home and the dim screen without tiles.
 + *
@@ -110856,6 +111078,8 @@ index 0000000..592397d
 +#include "meld.inc"
 +#include "auto.inc"
 +#include "uzup.inc"
++#include "zon.inc"
++#include "start.inc"
 +#include "netw.inc"
 +#include "tip.inc"
 +#include "dagb.inc"
@@ -228328,10 +228552,10 @@ index 0000000..7b9e35e
 +#endif /*#if PN_WORD*/
 +
 diff --git a/lvgl_ui_recovered/src/pwa_server.c b/lvgl_ui_recovered/src/pwa_server.c
-index 047c86f..2ca2094 100644
+index 047c86f..f1dd465 100644
 --- a/lvgl_ui_recovered/src/pwa_server.c
 +++ b/lvgl_ui_recovered/src/pwa_server.c
-@@ -23,6 +23,10 @@
+@@ -23,6 +23,11 @@
   * The full list is dispatch(). Other paths answer 404: the old static web UI
   * under PWA_ROOT (/mnt/data/pwa/) is gone. */
  #define _GNU_SOURCE      /* strcasestr */
@@ -228339,10 +228563,11 @@ index 047c86f..2ca2094 100644
 +#include "thuis_page.h"
 +#include "koppel_page.h"
 +#include "auto_page.h"
++#include "zon_page.h"
  #include "notify_ext.h"
  #include "strutil.h"
  #include "sonos_say.h"
-@@ -2020,7 +2024,7 @@ static int handle_settings_post(int fd, const char * body) {
+@@ -2020,7 +2025,7 @@ static int handle_settings_post(int fd, const char * body) {
      if (extract_int(body, "src_elec", &iv)  && iv >= 0 && iv <= 4) settings.src_elec  = iv;
      if (extract_int(body, "src_gas", &iv)   && iv >= 0 && iv <= 4) settings.src_gas   = iv;
      /* Auto-update */
@@ -228351,7 +228576,7 @@ index 047c86f..2ca2094 100644
      if (extract_int(body, "auto_update_hour", &iv))   settings.auto_update_hour = (iv < 0 || iv > 23) ? 2 : iv;
      /* Newsreader */
      if (extract_int(body, "news_enabled", &iv))       settings.news_enabled = !!iv;
-@@ -2115,6 +2119,7 @@ static int handle_update_status(int fd) {
+@@ -2115,6 +2120,7 @@ static int handle_update_status(int fd) {
  /* POST /api/update — kick the self-installer now (detached), same path as the
   * on-device "Update now" button. Pulls the newest matching release. */
  static int handle_update_post(int fd) {
@@ -228359,7 +228584,7 @@ index 047c86f..2ca2094 100644
      update_install_now();
      return send_status(fd, 200, "OK", "{\"ok\":1}");
  }
-@@ -4687,6 +4692,37 @@ static int handle_stock_api(int fd, const char * method, const char * path, cons
+@@ -4687,6 +4693,37 @@ static int handle_stock_api(int fd, const char * method, const char * path, cons
      return send_status(fd, 404, "Not Found", "not found");
  }
  
@@ -228397,7 +228622,7 @@ index 047c86f..2ca2094 100644
  static int dispatch(int fd, char * req) {
      char method[8] = "", path[256] = "";
      if (sscanf(req, "%7s %255s", method, path) != 2) {
-@@ -4700,6 +4736,23 @@ static int dispatch(int fd, char * req) {
+@@ -4700,6 +4737,31 @@ static int dispatch(int fd, char * req) {
      if ((!strcmp(method, "GET") || !strcmp(method, "POST")) && stock_api_path(path))
          return handle_stock_api(fd, method, path, body);
  
@@ -228418,10 +228643,18 @@ index 047c86f..2ca2094 100644
 +        form_get(body, "c", c, sizeof c); form_get(body, "id", i, sizeof i); form_get(body, "s", g, sizeof g); form_get(body, "u", u, sizeof u); wxbg_auto(c, i, g, u, o, sizeof o); memset(g, 0, sizeof g); memset(u, 0, sizeof u); return send_typed(fd, 200, "application/json; charset=utf-8", o);
 +    }
 +
++    /* The key of an Enphase inverter: the same six digits on the Toon's own screen. */
++    if (!strcmp(path, "/omvormer") || !strncmp(path, "/omvormer?", 10)) {
++        if (!thuis_host_ok(req)) return send_status(fd, 403, "Forbidden", "alleen op het eigen netwerk");
++        if (strcmp(method, "POST")) return send_html(fd, 200, "OK", wxbg_zon_open() ? ZON_PAGE : ZON_DICHT);
++        char c[12] = "", k[1500] = "", o[300]; if (!homey_same_origin(req)) return send_status(fd, 403, "Forbidden", "andere site");
++        form_get(body, "c", c, sizeof c); form_get(body, "k", k, sizeof k); wxbg_zon(c, k, o, sizeof o); memset(k, 0, sizeof k); return send_typed(fd, 200, "application/json; charset=utf-8", o);
++    }
++
      /* Auth gate — redirects to /login or /set-password and returns 0
       * if the request shouldn't reach the normal route handlers.
       * Login routes themselves are on the public allowlist so the user
-@@ -4759,6 +4812,7 @@ static int dispatch(int fd, char * req) {
+@@ -4759,6 +4821,7 @@ static int dispatch(int fd, char * req) {
              return handle_diag_get(fd, path[5] == '?');
          if (!strcmp(path, "/ketellog") || !strcmp(path, "/ketellog?view"))
              return handle_ketellog_get(fd, path[9] == '?');
@@ -228429,7 +228662,7 @@ index 047c86f..2ca2094 100644
          if (!strcmp(path, "/homey"))       return handle_homey_get(fd, NULL);
          if (!strcmp(path, "/client"))      return handle_client_get(fd, NULL, 0);
          if (!strcmp(path, "/ha"))          return handle_ha_get(fd, NULL, 0);
-@@ -4815,6 +4869,7 @@ static int dispatch(int fd, char * req) {
+@@ -4815,6 +4878,7 @@ static int dispatch(int fd, char * req) {
          if (!strcmp(path, "/client"))         return handle_client_post(fd, req, body);
          if (!strcmp(path, "/ha"))             return handle_ha_post(fd, req, body);
          if (!strcmp(path, "/agenda"))         return handle_agenda_post(fd, req, body);
@@ -228437,7 +228670,7 @@ index 047c86f..2ca2094 100644
          if (!strcmp(path, "/afval"))          return handle_afval_post(fd, req, body);
          if (!strcmp(path, "/postnl"))         return handle_postnl_post(fd, req, body);
          if (!strcmp(path, "/solar"))          return handle_solar_post(fd, req, body);
-@@ -4897,13 +4952,15 @@ static void * conn_thread(void * arg) {
+@@ -4897,13 +4961,15 @@ static void * conn_thread(void * arg) {
          size_t hlen = (size_t)(eoh + 4 - req);
          size_t have = r - hlen;
          if (have >= need) break;
@@ -228473,10 +228706,10 @@ index 5547f83..a660c93 100644
  }
 diff --git a/lvgl_ui_recovered/src/regels.inc b/lvgl_ui_recovered/src/regels.inc
 new file mode 100644
-index 0000000..05257f4
+index 0000000..65242ff
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/regels.inc
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,83 @@
 +/* regels.inc (part of wxbg.c): the lines on the main screen. Everybody chooses their own (app Indeling), up to five. */
 +
 +/* what today has cost so far; first = the hour counting began */
@@ -228493,7 +228726,7 @@ index 0000000..05257f4
 +    *el = e; *ga = gas > 0 ? gas * settings.rate_gas_m3 : 0;
 +    int first = 0; while (first < 23 && isnan(v[first])) first++; return first > now ? 0 : first;
 +}
-+static const char * const R_NAME[R_N] = { "Leeg", "Het belangrijkste", "Stroom nu", "Frisse lucht", "Gas vandaag", "Kosten vandaag", "Binnen", "Vocht", "Regen", "Bus of trein", "Afval", "Morgen", "Aftellen", "Nieuws", "Zon op en onder", "Nachtverbruik", "Agenda", "Ketel", "Waterdruk", "Voetbal", "Wat eten we", "Nu handig", "Je auto" };
++static const char * const R_NAME[R_N] = { "Leeg", "Het belangrijkste", "Stroom nu", "Frisse lucht", "Gas vandaag", "Kosten vandaag", "Binnen", "Vocht", "Regen", "Bus of trein", "Afval", "Morgen", "Aftellen", "Nieuws", "Zon op en onder", "Nachtverbruik", "Agenda", "Ketel", "Waterdruk", "Voetbal", "Wat eten we", "Nu handig", "Je auto", "Zonnepanelen" };
 +static int tip_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col); static void tip_go(void);
 +static int night_watt(void); static void au_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col); static void auto_open(void);
 +static int row_tomorrow(char * v, size_t n, char * t, size_t m, const char ** ic) {
@@ -228535,6 +228768,7 @@ index 0000000..05257f4
 +        case R_KETEL: ket_row(v, n, t, m, ic, col); return;
 +        case R_DRUK: bar_row(v, n, t, m, ic, col); return;
 +        case R_EV: au_row(v, n, t, m, ic, col); return;
++        case R_PV: zon_row(v, n, t, m, ic, col); return;
 +        case R_VOETBAL: vb_row(v, n, t, m, ic, col); return;
 +        case R_ETEN: { int e = et_today(); *ic = I_LEAF; snprintf(v, n, "%s", e >= 0 ? ET[e].n : "Wat eten we?"); if (e >= 0) snprintf(t, m, "vanavond, %d minuten", ET[e].min); else snprintf(t, m, "kies het in de app"); return; }
 +        case R_HANDIG: tip_row(v, n, t, m, ic, col); return;
@@ -228555,7 +228789,7 @@ index 0000000..05257f4
 +static void on_row(lv_event_t * e) {
 +    switch (g_rows[(int)(intptr_t)lv_event_get_user_data(e) % ROWS]) {
 +        case R_STROOM: power_open(); break; case R_LUCHT: case R_VOCHT: klimaat_open(); break; case R_GAS: case R_BINNEN: heat_open(); break; case R_KOST: vergelijk_open(); break;
-+        case R_REGEN: radar_open(); break; case R_EV: auto_open(); break; case R_BUS: vertrek_open(); break; case R_AFVAL: case R_AFTEL: kalender_open(); break; case R_MORGEN: case R_ZON: weer_open(); break; case R_NIEUWS: nieuws_open(); break; case R_NACHT: sluip_open(); break; case R_AGENDA: ab_tap(e); break; case R_KETEL: case R_DRUK: ketel_open(); break; case R_VOETBAL: voetbal_open(); break; case R_ETEN: eten_open(); break; case R_HANDIG: tip_go(); break;
++        case R_REGEN: radar_open(); break; case R_EV: auto_open(); break; case R_PV: zon_open(); break; case R_BUS: vertrek_open(); break; case R_AFVAL: case R_AFTEL: kalender_open(); break; case R_MORGEN: case R_ZON: weer_open(); break; case R_NIEUWS: nieuws_open(); break; case R_NACHT: sluip_open(); break; case R_AGENDA: ab_tap(e); break; case R_KETEL: case R_DRUK: ketel_open(); break; case R_VOETBAL: voetbal_open(); break; case R_ETEN: eten_open(); break; case R_HANDIG: tip_go(); break;
 +        default: { pthread_mutex_lock(&g_nm); int w = wc_home(); pthread_mutex_unlock(&g_nm); if (w >= 0) { code_open(); break; } extern void pano_line_tap(void); pano_line_tap(); }
 +    }
 +}
@@ -229518,7 +229752,7 @@ index 0000000..b2a4da5
 +static void sluip_open(void) { if (g_su.r) return; g_su.r = app_scr("Sluipverbruik", sl_del); sl_build(0); g_su.tm = lv_timer_create(sl_tick, 1000, NULL); ui_push_owned(g_su.r); }
 diff --git a/lvgl_ui_recovered/src/snel.inc b/lvgl_ui_recovered/src/snel.inc
 new file mode 100644
-index 0000000..4ef049e
+index 0000000..ad06645
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/snel.inc
 @@ -0,0 +1,200 @@
@@ -229714,14 +229948,109 @@ index 0000000..4ef049e
 +static void snel_tap(lv_event_t * e);
 +static void hint_make(lv_obj_t * r) { memset(&g_hint, 0, sizeof g_hint); g_hint.bar = card(r, W / 2 - 36, 6, 72, 5, 2, 0xffffff, 120); lv_obj_t * z = g_hint.o = pn_zone(r, W / 2 - 90, 0, 180, 24, snel_tap, 0); lv_obj_set_style_radius(z, 12, 0); g_hint.dot = card(r, W / 2 + 46, 1, 18, 18, 9, 0xff6a5a, 255); g_hint.n = pn_lbl(g_hint.dot, &pn_small, PC_TXT, 0, 0, ""); lv_obj_center(g_hint.n); hint_show(); }
 +static void snel_tap(lv_event_t * e) { (void)e; if (pull_may()) snel_open(0); }
-+static void wat_tick(void);
++static void wat_tick(void); static void start_tick(void);
 +static void snel_tick(void) {                      /* once a second */
-+    fx_guard(); wat_tick(); moment_step(); { static int up; if (up < 16 && ++up == 16 && g_pn[0].root) screen_dim_create(); }      /* the picture of the rest screen: painted before it is needed for the first time */
++    fx_guard(); start_tick(); if (!g_start) wat_tick(); moment_step(); { static int up; if (up < 16 && ++up == 16 && g_pn[0].root) screen_dim_create(); }      /* the picture of the rest screen: painted before it is needed for the first time */
 +    if (g_lk.o && !g_unlock && lv_tick_elaps(g_lk.seen) > 2600) lv_obj_del(g_lk.o);
 +    static int dm; int d = ui_is_dimmed(); if (d && !dm) { if (g_lk.o) lv_obj_del(g_lk.o); } dm = d; if (g_hint.o) hint_show();
 +}
 +static void sw_later(void * u) { if (u) { if (pull_may()) snel_open(0); return; } if (g_ap.r) return; g_fxup = 1; apps_open(NULL); g_fxup = 0; }
 +void wxbg_swipe(int down) { if (!g_edit) lv_async_call(sw_later, (void *)(intptr_t)down); }
+diff --git a/lvgl_ui_recovered/src/start.inc b/lvgl_ui_recovered/src/start.inc
+new file mode 100644
+index 0000000..509a79f
+--- /dev/null
++++ b/lvgl_ui_recovered/src/start.inc
+@@ -0,0 +1,89 @@
++/* start.inc (part of wxbg.c): the first questions. Only on a Toon that has just been given Uitzicht (start=1 in pano.cfg, or no pano.cfg at all). Who closes it
++ * sees it again later; once the last page is done it never comes back (start=0). A Toon that already had Uitzicht never sees it. */
++enum { SV_WELKOM, SV_WAAR, SV_ZICHT, SV_APPS, SV_DIER, SV_KLOK, SV_KLAAR, SV_N };
++static int lev_dsc(const char * n, lv_img_dsc_t * d, int * ox, int * oy); static const char * const D_NMS[3] = { "kat", "hond", "uil" };
++static struct { lv_obj_t * r, * box, * st[SV_N]; lv_timer_t * tm; lv_img_dsc_t im[WD_N]; int nim, pg, seen, weg; } g_sv; static void sv_fill(void);
++static pthread_mutex_t g_svm = PTHREAD_MUTEX_INITIALIZER; static struct { char pc[8], nr[8], wp[64], gem[64], vraag[64]; double la, lo; int st, id, klaar; } g_svp;      /* st: 1 busy, 2 found, 3 not found, 4 no internet */
++/* what not everybody has starts hidden; it waits under Aanpassen */
++static const struct { const char * n, * s; const char * f[5]; int aan; } SG[] = {
++    { "Kinderen", "tafels, rekenen, ochtend en avond", { "tafels", "reken", "routine", "beurt" }, 0 }, { "Een baby", "voeding, slaap en luiers", { "baby" }, 0 }, { "Spelletjes", "memory, vier op een rij", { "memory", "vier", "dobbel", "score" }, 1 },
++    { "Bus en trein", "hoe laat moet je weg", { "vertrek" }, 1 }, { "Voetbal", "stand en uitslagen", { "voetbal" }, 0 }, { "Formule 1", "races en stand", { "formule" }, 0 },
++    { "Zonnepanelen", "je omvormer uitlezen", { "zonnepaneel" }, 0 }, { "Elektrische auto", "hoe vol, hoe ver", { "auto" }, 0 }, { "Slimme lampen", "Home Assistant, Hue, Homey", { "slim" }, 0 },
++    { "Containers wassen", "de ronde van Cleanprofs", { "clean" }, 0 }, { "Samen thuis", "briefjes, klusjes, wat eten we", { "brief", "klus", "eten", "boodschap" }, 1 }, { "Rustig aan", "ademen, sterren, dagboek", { "rust", "sterren", "dagboek" }, 1 } };
++enum { SG_N = sizeof SG / sizeof SG[0] }; static int g_sga[SG_N];
++static void sg_set(int g, int on) { for (int k = 0; k < 5 && SG[g].f[k]; k++) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, SG[g].f[k]) && !g_ap_weg[i]) { g_ap_off[i] = !on; if (AP[i].go == auto_open) g_caron = on; if (AP[i].go == zon_open) g_zxaan = on; } g_sga[g] = on; }
++static void st_default(void) { for (int g = 0; g < SG_N; g++) sg_set(g, SG[g].aan); }
++static void st_begin(void) {                      /* after the settings were read */
++    struct stat s; if (stat(DATA_DIR "/pano.cfg", &s) != 0) g_start = 1;
++#ifdef SIM
++    const char * e = getenv("SIM_START"); g_start = e ? atoi(e) : 0;
++#endif
++    if (g_start == 1) { const int car = g_caron; st_default(); if (car) sg_set(7, 1); g_start = 2; g_gezien = 1; cfg_save(); } else if (g_start) for (int g = 0; g < SG_N; g++) { int o = 0; for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, SG[g].f[0])) o = !g_ap_off[i]; g_sga[g] = o; }      /* 2: the standard choice is made, the questions are not answered yet */
++}
++/* ---------- where: postcode and house number give the town, the weather, the sun, the holidays and the bins ---------- */
++static void * sv_net(void * u) {
++    (void)u; char url[330], pc[8], nr[8], w[64], b[3000]; pthread_mutex_lock(&g_svm); memcpy(pc, g_svp.pc, sizeof pc); memcpy(nr, g_svp.nr, sizeof nr); pthread_mutex_unlock(&g_svm); double la = 0, lo = 0; char wp[64] = "", gem[64] = ""; int st = 4;
++    snprintf(url, sizeof url, "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=*:*&fq=type:adres&fq=postcode:%s&fq=huisnummer:%d&rows=1&fl=woonplaatsnaam,gemeentenaam,centroide_ll", pc, atoi(nr));
++    if (http_fetch_secure(url, b, sizeof b, 20) == 0 && strstr(b, "\"docs\"")) { st = 3; char p[64]; if (au_str(b, "woonplaatsnaam", wp, sizeof wp) && au_str(b, "centroide_ll", p, sizeof p) && sscanf(p, "POINT(%lf %lf)", &lo, &la) == 2) { au_str(b, "gemeentenaam", gem, sizeof gem); st = 2; } } int id = st == 2 ? weather_geocode_coords(la, lo, w, sizeof w) : 0;
++    pthread_mutex_lock(&g_svm); g_svp.la = la; g_svp.lo = lo; g_svp.id = id; snprintf(g_svp.wp, sizeof g_svp.wp, "%s", wp); snprintf(g_svp.gem, sizeof g_svp.gem, "%s", gem); g_svp.st = st; g_svp.klaar = 0; pthread_mutex_unlock(&g_svm); return NULL;
++}
++static void sv_use(void) {                        /* on the screen's own thread: write it down */
++    pthread_mutex_lock(&g_svm); int go = g_svp.st == 2 && !g_svp.klaar; if (go) g_svp.klaar = 1; typeof(g_svp) p = g_svp; pthread_mutex_unlock(&g_svm); if (!go) return;
++    snprintf(settings.weather_location, sizeof settings.weather_location, "%s", p.wp); snprintf(settings.weather_lat, sizeof settings.weather_lat, "%.4f", p.la); snprintf(settings.weather_lon, sizeof settings.weather_lon, "%.4f", p.lo); if (p.id > 0) settings.weather_location_id = p.id;
++    snprintf(settings.waste_postcode, sizeof settings.waste_postcode, "%s", p.pc); snprintf(settings.waste_housenr, sizeof settings.waste_housenr, "%s", p.nr); snprintf(settings.waste_plugin, sizeof settings.waste_plugin, "uz"); settings_save();
++#ifndef SIM
++    weather_relocate_async(); buienradar_rain_refresh_async(); waste_ensure_started();
++#endif
++    g_plat = p.la; g_plon = p.lo; refresh_scene();
++}
++static void sv_adr(const char * t) {
++    char pc[8], nr[8], ad[8]; if (!cl_addr(t, pc, nr, ad)) { pthread_mutex_lock(&g_svm); g_svp.st = 5; pthread_mutex_unlock(&g_svm); sv_fill(); return; } pthread_mutex_lock(&g_svm); snprintf(g_svp.pc, sizeof g_svp.pc, "%s", pc); snprintf(g_svp.nr, sizeof g_svp.nr, "%.4s%.3s", nr, ad); g_svp.st = 1; pthread_mutex_unlock(&g_svm);
++#ifdef SIM
++    pthread_mutex_lock(&g_svm); g_svp.st = 2; g_svp.la = 52.09; g_svp.lo = 5.12; snprintf(g_svp.wp, 64, "Utrecht"); snprintf(g_svp.gem, 64, "Utrecht"); g_svp.klaar = 0; pthread_mutex_unlock(&g_svm); (void)sv_net;
++#else
++    if (!zx_draad(sv_net)) { pthread_mutex_lock(&g_svm); g_svp.st = 4; pthread_mutex_unlock(&g_svm); }
++#endif
++    sv_fill();
++}
++static void sv_kb(lv_event_t * e) { (void)e; g_kbn = "Bijvoorbeeld 1234 AB 5"; kb_open("Postcode en huisnummer", sv_adr); }
++
++static void sv_go(lv_event_t * e) { int d = (int)(intptr_t)lv_event_get_user_data(e); g_sv.pg += d; if (g_sv.pg < 0) g_sv.pg = 0; if (g_sv.pg >= SV_N) g_sv.pg = SV_N - 1; A11_ASYNC(sv_fill); }
++static void sv_wd(lv_event_t * e) { g_world = (int)(intptr_t)lv_event_get_user_data(e); cfg_save(); refresh_scene(); A11_ASYNC(sv_fill); }
++static void sv_grp(lv_event_t * e) { int g = (int)(intptr_t)lv_event_get_user_data(e); sg_set(g, !g_sga[g]); cfg_save(); A11_ASYNC(sv_fill); }
++static void sv_pet(lv_event_t * e) { int k = (int)(intptr_t)lv_event_get_user_data(e); g_bl[B_DIER].on = k < 3; if (k < 3) g_pet = k; cfg_save(); if (g_pn[0].root) { blk_place(); pn_update(&g_pn[0]); } A11_ASYNC(sv_fill); }
++static void sv_dim(lv_event_t * e) { g_cfg.dim = (int)(intptr_t)lv_event_get_user_data(e); g_amb.key = 0; cfg_save(); A11_ASYNC(sv_fill); }
++static void sv_af(lv_event_t * e) { int z = (int)(intptr_t)lv_event_get_user_data(e); g_start = 0; g_gezien = 1; cfg_save(); ui_pop(); to_home(); if (z == 1) zon_open(); else if (z == 2) auto_open(); else if (z == 3) wat_open(NULL); }
++static lv_obj_t * sv_pic(lv_obj_t * o, const char * n, int x, int y, int on, lv_event_cb_t cb, int ud, const char * t, int wd) {
++    const int hh = wd * 104 / 178; lv_obj_t * z = pn_zone(o, x, y, wd, hh, cb, ud); lv_obj_set_style_radius(z, 24, 0); lv_obj_set_style_clip_corner(z, true, 0); lv_obj_set_style_border_post(z, true, 0); lv_obj_set_style_border_color(z, lv_color_hex(on ? C_ACC : 0xffffff), 0); lv_obj_set_style_border_width(z, on ? 5 : 1, 0); lv_obj_set_style_border_opa(z, on ? 255 : 70, 0);
++    uint8_t * c = g_sv.nim < WD_N ? jpg_load(n, 178, 104, 3) : NULL; pic_t s; lv_img_dsc_t * d = &g_sv.im[g_sv.nim]; if (c && pn_pic(d, &s, 178, 104)) { g_sv.nim++; for (int q = 0; q < 178 * 104; q++) s.p[q] = 0xff000000u | (uint32_t)c[q * 3] << 16 | (uint32_t)c[q * 3 + 1] << 8 | c[q * 3 + 2]; lv_obj_t * m = lv_img_create(z); lv_img_set_src(m, d); if (wd < 178) lv_img_set_zoom(m, (uint16_t)(256 * wd / 176)); lv_obj_center(m); lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE); } free(c); lv_obj_t * l = app_txt(o, &pn_text, on ? PC_TXT : PC_SOFT, x - 4, y + hh + 6, wd + 8, 2); lv_label_set_text(l, t); return z;
++}
++static void sv_free(void) { for (int i = 0; i < WD_N; i++) { free((void *)g_sv.im[i].data); memset(&g_sv.im[i], 0, sizeof g_sv.im[i]); } g_sv.nim = 0; }
++static void sv_fill(void) {
++    if (!g_sv.r) return; sv_use(); if (g_sv.box) { lv_obj_del(g_sv.box); g_sv.box = NULL; } sv_free(); lv_obj_t * o = a11_box(g_sv.r, &g_sv.box), * l, * z; lv_obj_set_y(o, 0); lv_obj_set_height(o, H); char b[200]; const int pg = g_sv.pg; pthread_mutex_lock(&g_svm); typeof(g_svp) p = g_svp; pthread_mutex_unlock(&g_svm); g_sv.seen = p.st * 10 + waste_fetch_status.last_result + (waste_fetch_status.fetching ? 5 : 0);
++    static const char * const T[SV_N] = { "Welkom", "Waar woon je?", "Kies je uitzicht", "Wat past bij jullie?", "Een huisdier op je scherm?", "En als niemand kijkt?", "Klaar" };
++    if (pg > SV_WELKOM && pg < SV_KLAAR) { for (int i = 1; i < SV_KLAAR; i++) card(o, 48 + (i - 1) * 40, 30, 32, 6, 3, i <= pg ? C_ACC : 0xffffff, i <= pg ? 255 : 60); pn_lbl(o, &pn_big, PC_TXT, 46, 46, T[pg]); pill(o, 46, 532, 150, 52, "Terug", sv_go, -1); chip_on(pill(o, 778, 532, 200, 52, "Verder", sv_go, 1), 1); }
++    switch (pg) {
++    case SV_WELKOM: { int ox, oy; if (lev_dsc("groot_kat", &g_sv.im[0], &ox, &oy)) { g_sv.nim = 1; lv_obj_t * m = lv_img_create(o); lv_img_set_src(m, &g_sv.im[0]); lv_obj_align(m, LV_ALIGN_BOTTOM_RIGHT, -70, -40); lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE); } } pn_lbl(o, &pn_big, PC_TXT, 46, 150, "Welkom. Fijn dat je er bent."); a11_wrap(o, &pn_title, PC_SOFT, 48, 232, 760, "Vijf korte vragen, dan is dit scherm helemaal van jou. Het duurt twee minuten, en alles is later te veranderen."); chip_on(pill(o, 46, 370, 260, 68, "Beginnen", sv_go, 1), 1); pn_lbl(o, &pn_text, PC_SOFT, 48, 540, "Nu geen tijd? Sluit dit scherm, dan vraagt de Toon het later nog eens."); break;
++    case SV_WAAR:
++        a11_wrap(o, &pn_title, PC_SOFT, 48, 118, 900, "Met je postcode en huisnummer kloppen het weer, de zon, de sterren en je afvalkalender meteen."); chip_on(pill(o, 46, 206, 360, 62, p.st == 2 ? "Ander adres" : "Vul je postcode in", sv_kb, 0), p.st != 2); if (p.st != 2) pill(o, 422, 206, 330, 62, "Alleen mijn woonplaats", open_weather_place, 0);
++        if (p.st == 1) laad(o, 512, 370, "Even opzoeken", 1); else if (p.st == 3) a11_wrap(o, &pn_title, 0xffb27a, 48, 306, 880, "Dit adres staat niet in het adressenregister. Kloppen de cijfers?"); else if (p.st == 4) a11_wrap(o, &pn_title, 0xffb27a, 48, 306, 880, "Opzoeken lukt nu niet. Heeft de Toon internet? Je kunt ook gewoon verder gaan."); else if (p.st == 5) a11_wrap(o, &pn_title, 0xffb27a, 48, 306, 880, "Schrijf het zo: 1234 AB 5");
++        else if (p.st == 2) { gcard(o, 46, 292, 932, 172); snprintf(b, sizeof b, "%s%s%s%s", p.wp, strcmp(p.wp, p.gem) ? ", gemeente " : "", strcmp(p.wp, p.gem) ? p.gem : "", ""); l = app_txt(o, &pn_title, PC_TXT, 74, 310, 860, 0); lv_label_set_text(l, b); pn_lbl(o, &pn_ic24, 0x9dffc4, 74, 358, "\xEE\x86\x82"); pn_lbl(o, &pn_text, PC_TXT, 110, 360, "Weer, zon en sterren staan goed"); waste_pickup_t a, c; memset(&a, 0, sizeof a); memset(&c, 0, sizeof c); int n = waste_state.connected ? waste_next_2_pickups(&a, &c) : 0;
++#ifdef SIM
++            n = 1; snprintf(a.date, sizeof a.date, "2027-01-05"); snprintf(a.labels, sizeof a.labels, "GFT");
++#endif
++            if (n > 0) { char w[40]; waste_when_text(a.date, w, sizeof w); snprintf(b, sizeof b, "Afvalkalender gevonden. Eerstvolgende: %s, %s", a.labels, w); } else if (waste_fetch_status.last_result == 2) snprintf(b, sizeof b, "Voor dit adres is geen afvalkalender gevonden. Misschien heb je ondergrondse containers"); else snprintf(b, sizeof b, "Je afvalkalender wordt gezocht, dat mag op de achtergrond"); pn_lbl(o, &pn_ic24, n > 0 ? 0x9dffc4 : PC_SOFT, 74, 404, n > 0 ? "\xEE\x86\x82" : I_TRASH); l = app_txt(o, &pn_text, PC_TXT, 110, 406, 850, 0); lv_label_set_text(l, b); }
++        if (p.st != 2) a11_wrap(o, &pn_small, PC_SOFT, 48, 478, 900, "Je adres gaat alleen naar het adressenregister van het Kadaster en naar je afvalinzamelaar, en blijft verder op deze Toon."); break;
++    case SV_ZICHT: { int k = 0, n6 = 0; for (int i = 0; i < WD_N; i++) n6 += wd_have(i) && !(i == WD_AMS && g_plat > 1 && !wd_here(i)); const int au = world_now(); for (int i = 0; i < WD_N; i++) { if (!wd_have(i) || (i == WD_AMS && g_plat > 1 && !wd_here(i))) continue; snprintf(b, sizeof b, "th_%s", WD[i].key); sv_pic(o, b, n6 > 10 ? 46 + (k % 4) * 235 : 46 + (k % 5) * 188, n6 > 10 ? 116 + (k / 4) * 135 : 150 + (k / 5) * 165, g_world == i || (g_world == WD_AUTO && au == i), sv_wd, i, WD[i].name, 178); k++; } chip_on(pill(o, 212, 532, 330, 52, "Vanzelf, bij mijn plaats", sv_wd, WD_AUTO), g_world == WD_AUTO); if (k > 1) chip_on(pill(o, 554, 532, 212, 52, "Elke dag anders", sv_wd, WD_DAG), g_world == WD_DAG); break; }
++    case SV_APPS: pn_lbl(o, &pn_text, PC_SOFT, 48, 108, "Tik aan wat je wilt zien. De rest blijft uit beeld, tot je het zelf aanzet bij Apps, Aanpassen."); for (int g = 0; g < SG_N; g++) { const int on = g_sga[g]; z = a11_tap(o, 46 + (g % 3) * 314, 146 + (g / 3) * 93, 304, 83, on ? 80 : 20, sv_grp, g); lv_obj_set_style_border_width(z, on ? 2 : 1, 0); lv_obj_set_style_border_color(z, lv_color_hex(on ? C_ACC : 0xffffff), 0); lv_obj_set_style_border_opa(z, on ? 255 : 50, 0); l = app_txt(z, &pn_title, PC_TXT, 20, 10, 236, 0); lv_label_set_text(l, SG[g].n); l = app_txt(z, &pn_small, PC_SOFT, 21, 48, 270, 0); lv_label_set_text(l, SG[g].s); if (on) pn_lbl(z, &pn_ic24, C_ACC, 264, 14, "\xEE\x86\x82"); } break;
++    case SV_DIER: { static const char * const N[4] = { "Kat", "Hond", "Uil", "Liever niet" }; pn_lbl(o, &pn_text, PC_SOFT, 48, 108, "Het woont op je hoofdscherm en vertelt wat nu handig is. Aaien mag."); for (int i = 0; i < 4; i++) { const int on = g_bl[B_DIER].on ? i == g_pet : i == 3; z = a11_tap(o, 46 + i * 236, 160, 224, 300, on ? 80 : 22, sv_pet, i); lv_obj_set_style_border_width(z, on ? 3 : 1, 0); lv_obj_set_style_border_color(z, lv_color_hex(on ? C_ACC : 0xffffff), 0); lv_obj_set_style_border_opa(z, on ? 255 : 50, 0); if (i < 3 && g_sv.nim < WD_N) { int ox, oy; char f[24]; snprintf(f, sizeof f, "groot_%s", D_NMS[i]); if (lev_dsc(f, &g_sv.im[g_sv.nim], &ox, &oy)) { lv_obj_t * m = lv_img_create(z); lv_img_set_src(m, &g_sv.im[g_sv.nim++]); lv_obj_align(m, LV_ALIGN_BOTTOM_MID, 0, -78); lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE); } } l = app_txt(z, &pn_title, PC_TXT, 0, 248, 224, 2); lv_label_set_text(l, N[i]); } break; }
++    case SV_KLOK: { static const char * const N[MTN] = { "Je uitzicht", "Lichtklok", "Dagring", "Wijzerklok", "Woordklok", "Sterren", "Foto's", "Tekening" }, * const F[MTN] = { "th_dorp", "th_licht", "th_ring", "th_wijzer", "th_woord", "th_sterren", "th_foto", "th_teken" }; pn_lbl(o, &pn_text, PC_SOFT, 48, 108, "Dan wordt je Toon een klok. Welke hangt er bij jou aan de muur?"); for (int i = 0; i < 6; i++) { if (i == 0) snprintf(b, sizeof b, "th_%s", WD[world_now()].key); else snprintf(b, sizeof b, "%s", F[i]); sv_pic(o, b, 118 + (i % 3) * 306, 160 + (i / 3) * 160, g_cfg.dim == MT_D[i], sv_dim, MT_D[i], N[i], 178); } break; }
++    default: { const int zon = g_sga[6] && !g_omn, car = g_sga[7]; pn_lbl(o, &pn_big, PC_TXT, 46, 110, "Dit scherm is nu van jou."); a11_wrap(o, &pn_title, PC_SOFT, 48, 190, 860, "Alles staat klaar. Veeg omhoog voor je apps en omlaag voor licht en meldingen. Iets veranderen kan altijd bij Apps, Mijn Toon."); chip_on(pill(o, 46, 320, 260, 68, "Aan de slag", sv_af, 0), 1); pill(o, 322, 320, 300, 68, "Laat zien wat er kan", sv_af, 3); if (zon) pill(o, 46, 404, 330, 60, "Zoek mijn omvormer", sv_af, 1); if (car) pill(o, zon ? 392 : 46, 404, 260, 60, "Koppel mijn auto", sv_af, 2); pill(o, 46, 532, 150, 52, "Terug", sv_go, -1); break; }
++    }
++}
++static void sv_step(lv_timer_t * t) { (void)t; if (!g_sv.r) return; ui_mark_activity(); if (g_sv.pg != SV_WAAR) return; pthread_mutex_lock(&g_svm); int s = g_svp.st; pthread_mutex_unlock(&g_svm); s = s * 10 + waste_fetch_status.last_result + (waste_fetch_status.fetching ? 5 : 0); if (s != g_sv.seen && !g_kb.r) sv_fill(); }
++static void sv_del(lv_event_t * e) { (void)e; if (g_sv.tm) lv_timer_del(g_sv.tm); sv_free(); int pg = g_sv.pg; memset(&g_sv, 0, sizeof g_sv); g_sv.pg = pg; g_sv.weg = 1; }
++static void start_open(void) { if (g_sv.r) return; int pg = g_sv.pg; g_sv.r = app_scr(NULL, sv_del); g_sv.pg = pg; sv_fill(); lv_obj_t * x = lv_obj_get_child(g_sv.r, 0); (void)x; g_sv.tm = lv_timer_create(sv_step, 900, NULL); ui_push_owned(g_sv.r); }
++static void sv_later(void * u) { (void)u; if (g_start && !g_sv.r && g_pn[0].root && obj_showing(g_pn[0].root) && !ui_is_dimmed()) start_open(); }
++static void start_tick(void) {                    /* every second, from the main screen */
++    static int n, wacht; if (!g_start || g_sv.r) return; if (g_sv.weg) { g_sv.weg = 0; wacht = 1800; } if (wacht > 0) { wacht--; return; } if (ui_is_dimmed() || !g_pn[0].root || !obj_showing(g_pn[0].root)) { n = 0; return; } if (++n >= 2) { n = 0; lv_async_call(sv_later, NULL); }
++}
 diff --git a/lvgl_ui_recovered/src/stijl.inc b/lvgl_ui_recovered/src/stijl.inc
 new file mode 100644
 index 0000000..d313f2f
@@ -230753,16 +231082,118 @@ index 416a009..9416ebb 100644
      if (s_pg.root) return;            /* already open */
      memset(&W, 0, sizeof W);
      s_opened_epoch = (long)time(NULL);
+diff --git a/lvgl_ui_recovered/src/uz_afval.h b/lvgl_ui_recovered/src/uz_afval.h
+new file mode 100644
+index 0000000..f256af9
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uz_afval.h
+@@ -0,0 +1,94 @@
++/* gemaakt door uz_maak.sh uit uzafval.js */
++static const char UZ_AFVAL[] =
++"/* uzafval.js: afval voor heel Nederland, met alleen postcode en huisnummer. Draait in wastefetch (FreeToon).\n"
++" * De adressen van de inzamelaars komen uit het project homeassistant-afvalwijzer (MIT, xirixiz en anderen). */\n"
++"var OZ={hvc:'inzamelkalender.hvcgroep.nl',alphen:'afvalkalender.alphenaandenrijn.nl',a3xb:'afval3xbeter.nl',asd:'afvalstoffendienst.nl',berkel:'afvalkalender.gemeenteberkelland.nl',cranen:'afvalkalender.cranendonck.nl',cyclus:'cyclusnv.nl',dar:'afvalkalender.dar.nl',fryske:'afvalkalender.defryskemarren.nl',haag:'huisvuilkalender.denhaag.nl',gad:'inzamelkalender.gad.nl',geertr:'afval.geertruidenberg.nl',linge:'afvalwijzer.lingewaard.nl',midvli:'afvalwijzer.middelburgvlissingen.nl',mijnaz:'mijnafvalzaken.nl',offal:'www.offalkalinder.nl',peel:'afvalkalender.peelenmaas.nl',prezero:'inzamelwijzer.prezero.nl',purmer:'afvalkalender.purmerend.nl',rwm:'rwm.nl',saver:'saver.nl',schouw:'afvalkalender.schouwen-duiveland.nl',slied:'afvalkalender.sliedrecht.nl',spaarne:'afvalwijzer.spaarnelanden.nl',sudwest:'afvalkalender.sudwestfryslan.nl',venray:'afvalkalender.venray.nl',voorsch:'afvalkalender.voorschoten.nl',waalre:'afvalkalender.waalre.nl',zrd:'www.zrd.nl',swerk:'inzamelkalender.stadswerk072.nl'};\n"
++"var XI={acv:'f8e2844a-095e-48f9-9f98-71fceb51d2c3',almere:'53d8db94-7945-42fd-9742-9bbc71dbe4c1',area:'adc418da-d19b-11e5-ab30-625662870761',avalex:'f7a74ad1-fdbf-4a43-9f91-44644f4d4222',avri:'78cd4156-394b-413d-8936-d407e334559a',blink:'252d30d0-2e74-469c-8f1e-c0e2e434eb58',hellen:'24434f5b-7244-412b-9306-3a2bd1e22bc1',meerl:'800bf8d7-6dd1-4490-ba9d-b419d6dc8a45',oostz:'6eb81e8f-ca5a-4bad-af0a-667650325511',rad:'13a2cad9-36d0-4b01-b877-efcb421a864d',twente:'8d97bb56-5afd-4cbc-a651-b4f7314264b4',venlo:'280affe9-1428-443b-895a-b90431b8ca31',waardl:'942abcf6-3775-400d-ae5d-7380d728b23c',westl:'6fc75608-126a-4a50-9241-a002ce8c8a6c',woerden:'06856f74-6826-4c6a-aabf-69bc9d20b5a6'};\n"
++"var XP={avalex:1,blink:1,meerl:1,oostz:1,rad:1,woerden:1};\n"
++"var UIT=[], NU=new Date(), JR=NU.getFullYear();\n"
++"function p2(n){return (n<10?'0':'')+n;}\n"
++"function dag(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}\n"
++"var VAN=dag(new Date(NU.getTime()-864e5)), TOT=dag(new Date(NU.getTime()+365*864e5));\n"
++"function soort(s){\n"
++"  s=String(s||'').toLowerCase();\n"
++"  if(!s||/reinig|spoel|transferpoint|milieubus|milieubak|citybin|repair|recyclewagen|milieustraat|kringloop|bigbag|containerpark/.test(s))return '';\n"
++"  if(/kerst|tree/.test(s))return 'Kerstbomen';\n"
++"  if(/rest[^a-z]*(&|en)?[^a-z]*gft/.test(s))return 'Restafval+GFT';if(/papier\\W*pmd|^dhm$/.test(s))return 'Papier+PMD';\n"
++"  if(/pmd[^a-z]*(en|\\+|-|\\/)?[^a-z]*rest|plastic.*rest/.test(s))return 'PMD+Restafval';\n"
++"  if(/papier|karton|^opk|^pap|paper|cardboard|^ka$/.test(s))return 'Papier';\n"
++"  if(/gft|green|keukenafval|compost|groente|gfe|^gf|bio|etens|organic|^groen|^bad$/.test(s))return 'GFT';\n"
++"  if(/plastic|pmd|pbd|pbp|^pd$|^plas|verpakking|drank|kunststof|^kras|packag|^zakafv/.test(s))return 'PMD';\n"
++"  if(/textiel|kleding|textile/.test(s))return 'Textiel';\n"
++"  if(/glas/.test(s))return 'Glas';\n"
++"  if(/snoei|tak|blad|tuin|branch/.test(s))return 'Snoeiafval';\n"
++"  if(/grof|bulk|^gro|meubel/.test(s))return 'Grofvuil';\n"
++"  if(/kca|kga|chemi|chemo/.test(s))return 'KCA';\n"
++"  if(/luier/.test(s))return 'Luiers';\n"
++"  if(/rest|grey|gray|huisvuil|grijs|grijze|^rst|huishoud|residual|duo|zwart|^ha$|zakken/.test(s))return 'Restafval';\n"
++"  return /^[a-z][a-z \\/+-]{4,27}$/.test(s)?s.charAt(0).toUpperCase()+s.slice(1):'';\n"
++"}\n"
++"function zet(d,s){d=String(d||'').slice(0,10);if(!/^\\d{4}-\\d\\d-\\d\\d$/.test(d)||d<VAN||d>TOT)return;s=soort(s);if(!s)return;s=s.split('+');for(var i=0;i<s.length;i++)UIT.push(d+' '+s[i]);}\n"
++"function haal(m,u,b,h){var x=new XMLHttpRequest();x.open(m,u,false);h=h||{};for(var k in h)x.setRequestHeader(k,h[k]);x.send(b||'');if(x.status!==200||!x.responseText)return '';return x.responseText;}\n"
++"function js(t){try{return JSON.parse(t);}catch(e){return null;}}\n"
++"function E(s){return encodeURIComponent(s);}\n"
++"function opzet(host,a){\n"
++"  var u='https://'+host+'/rest/adressen/',L=js(haal('GET',u+a.pc+'-'+a.nr)),i,j,b='';if(!L||!L.length)return;\n"
++"  for(i=0;i<L.length&&!b;i++){var t=String(L[i].huisletter||'')+String(L[i].huisnummerToevoeging||'');if(t.toUpperCase()===a.tv)b=L[i].bagId;}\n"
++"  b=b||L[0].bagId;if(!b)return;var S=js(haal('GET',u+b+'/afvalstromen'));if(!S||!S.length)return;var N={};\n"
++"  for(i=0;i<S.length;i++){N[S[i].id]=S[i].menu_title||S[i].title;if(S[i].ophaaldatum)zet(S[i].ophaaldatum,N[S[i].id]);}\n"
++"  for(j=0;j<(NU.getMonth()>10?2:1);j++){var K=js(haal('GET',u+b+'/kalender/'+(JR+j)));if(K&&K.length)for(i=0;i<K.length;i++)zet(K[i].ophaaldatum,N[K[i].afvalstroom_id]);}\n"
++"}\n"
++"function ximmio(id,a){\n"
++"  var h='https://'+(XP[id]?'wasteprod2api':'wasteapi')+'.ximmio.com/api/',c='companyCode='+XI[id],q='postCode='+a.pc+'&houseNumber='+a.nr+'&'+c,r=null;\n"
++"  if(a.tv)r=js(haal('POST',h+'FetchAdress',q+'&HouseLetter='+E(a.tv)));\n"
++"  if(!r||!(r.dataList||[]).length)r=js(haal('POST',h+'FetchAdress',q));\n"
++"  var L=r&&r.dataList||[];if(!L.length||!L[0].UniqueId)return;\n"
++"  r=js(haal('POST',h+'GetCalendar',c+'&startDate='+VAN+'&endDate='+TOT+'&community='+E(L[0].Community||'')+'&uniqueAddressID='+E(L[0].UniqueId)));L=r&&r.dataList||[];\n"
++"  for(var i=0;i<L.length;i++){var P=L[i].pickupDates||[];for(var j=0;j<P.length;j++)zet(P[j],L[i]._pickupTypeText||L[i].description);}\n"
++"}\n"
++"function ics(t){var L=String(t||'').replace(/\\r/g,'').split('\\n'),d='',s='';for(var i=0;i<L.length;i++){var m=/^DTSTART[^:]*:(\\d{4})(\\d\\d)(\\d\\d)/.exec(L[i]);if(m)d=m[1]+'-'+m[2]+'-'+m[3];m=/^SUMMARY[^:]*:(.*)/.exec(L[i]);if(m)s=m[1];if(L[i].indexOf('END:VEVENT')===0){zet(d,s);d=s='';}}}\n"
++"var BRON={\n"
++"  wijzer:function(a){var MN='januari februari maart april mei juni juli augustus september oktober november december'.split(' '),h=haal('GET','https://www.mijnafvalwijzer.nl/nl/'+a.pc+'/'+a.nr+(a.tv?'/'+E(a.tv):'')),re=/id=\"jaar-(\\d{4})\"|#waste-([^\"]+)\"|span-line-break\">\\s*([^<]+)</g,m,y=0,s='';while((m=re.exec(h))){if(m[1])y=+m[1];else if(m[2])s=m[2];else if(y&&s){var d=/(\\d+) ([a-z]+)( \\d{4})?/.exec(m[3]),q=d?MN.indexOf(d[2]):-1;if(q>=0)zet((d[3]?+d[3]:y)+'-'+p2(q+1)+'-'+p2(+d[1]),s.replace(/&amp;/g,'&'));}}},\n"
++"  dapp:function(a){var R=haal('GET','https://dataservice.deafvalapp.nl/dataservice/DataServiceServlet?service=OPHAALSCHEMA&land=NL&postcode='+a.pc+'&straatId=0&huisnr='+a.nr+'&huisnrtoev='+E(a.tv)).split('\\n');for(var i=0;i<R.length;i++){var P=R[i].split(';');for(var j=1;j<P.length;j++){var m=/(\\d\\d)-(\\d\\d)-(\\d{4})/.exec(P[j]);if(m)zet(m[3]+'-'+m[2]+'-'+m[1],P[0]);}}},\n"
++"  rova:function(a){var L=js(haal('GET','https://www.rova.nl/api/waste-calendar/upcoming?houseNumber='+a.nr+'&addition='+E(a.tv)+'&postalcode='+a.pc+'&take=60'))||[];for(var i=0;i<L.length;i++)zet(L[i].date,L[i].wasteType&&(L[i].wasteType.title||L[i].wasteType.code));},\n"
++"  rd4:function(a){for(var y=0;y<(NU.getMonth()>10?2:1);y++){var r=js(haal('GET','https://data.rd4.nl/api/v1/waste-calendar?postal_code='+a.pc.slice(0,4)+'+'+a.pc.slice(4)+'&house_number='+a.nr+'&house_number_extension='+E(a.tv)+'&year='+(JR+y))),L=r&&r.data&&r.data.items&&r.data.items[0]||[];for(var i=0;i<L.length;i++)zet(L[i].date,L[i].type);}},\n"
++"  irado:function(a){var r=js(haal('GET','https://www.irado.nl/wp-json/wsa/v1/location/address/calendar/pickups?zipcode='+a.pc+'&number='+a.nr+'&extention='+E(a.tv))),P=r&&r.valid&&r.calendar_data&&r.calendar_data.pickups||{};for(var y in P)for(var m in P[y])for(var d in P[y][m]){var L=P[y][m][d];for(var i=0;i<(L.length||0);i++){var q=/(\\d\\d)\\/(\\d\\d)\\/(\\d{4})/.exec(L[i].date);if(q)zet(q[3]+'-'+q[2]+'-'+q[1],L[i].type);}}},\n"
++"  infolijn:function(a){function T(c,i){var r=js(haal('POST','https://api.afvalinfolijn.nl',JSON.stringify({Request:{cmd:c,info:i}})));return r&&r.response&&r.response.ResponseCode==='00'?r:null;}var r=T(1,{adr_postcode:a.pc,adr_huisnr:(a.nr+' '+a.tv).replace(/ $/,'')}),L=r&&r.adressen||[];if(!L.length)return;var q={adm_id:L[0].adm_id,adr_id:L[0].adr_id},s=T(3,q),d=T(4,q),N={},i;L=s&&s.afvalstromen||[];for(i=0;i<L.length;i++)N[L[i].fra_id]=L[i].fra_name;L=d&&d.inzameldagen||[];for(i=0;i<L.length;i++)zet(L[i].rtd_datum,N[L[i].fra_id]);},\n"
++"  drimmel:function(a){var r=js(haal('POST','https://drimmelen.api.straatbeeld.online/v1/waste-calendar',JSON.stringify({postal_code:a.pc,house_number:a.nr,house_letter:a.tv}),{'Content-Type':'application/json',Accept:'application/json'})),C=r&&r.collections||{};for(var y in C)for(var m in C[y]){var L=C[y][m];for(var i=0;i<(L.length||0);i++){var D=L[i].data||[];for(var j=0;j<D.length;j++)zet(L[i].date&&L[i].date.formatted,D[j].name);}}},\n"
++"  amsterdam:function(a){\n"
++"    var r=js(haal('GET','https://api.data.amsterdam.nl/v1/afvalwijzer/afvalwijzer/?postcode='+a.pc+'&huisnummer='+a.nr+(a.tv?'&huisletter='+E(a.tv):''))),L=r&&(r._embedded&&r._embedded.afvalwijzer||r)||[],W={maandag:1,dinsdag:2,woensdag:3,donderdag:4,vrijdag:5,zaterdag:6,zondag:0};\n"
++"    for(var i=0;i<(L.length||0);i++){var f=String(L[i].afvalwijzerAfvalkalenderFrequentie||'').toLowerCase(),D=String(L[i].afvalwijzerOphaaldagen||'').toLowerCase().replace(/ /g,'').split(','),c=L[i].afvalwijzerFractieCode;if(c==='GA')c='Grofvuil';if(!c||(!f&&String(L[i].afvalwijzerWaar||'').indexOf('stoep')<0))continue;\n"
++"      var X=f.match(/\\d\\d?-\\d\\d?(-\\d{2,4})?/g);if(X){for(var x=0;x<X.length;x++){var m=X[x].split('-'),y=m[2]?(+m[2]<100?2000+ +m[2]:+m[2]):JR;zet(y+'-'+p2(+m[1])+'-'+p2(+m[0]),c);}continue;}\n"
++"      for(var k=0;k<200;k++){var t=new Date(NU.getFullYear(),NU.getMonth(),NU.getDate()+k),ok=0;for(var j=0;j<D.length;j++)if(W[D[j]]===t.getDay())ok=1;if(!ok)continue;\n"
++"        if(/even/.test(f)){var q=new Date(t.getTime());q.setDate(q.getDate()+4-(q.getDay()||7));var w=Math.ceil(((q-new Date(q.getFullYear(),0,1))/864e5+1)/7);if((w%2===1)!==/oneven/.test(f))continue;}else if(/van de maand/.test(f)&&t.getDate()>7)continue;zet(dag(t),c);}}},\n"
++"  borsele:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://afvalkalender.borsele.nl/afval/afvalkalender/'+(JR+y)+'/'+a.pc+'-'+a.nr+a.tv+'.ics'));},\n"
++"  goes:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://afvalkalender.goes.nl/'+(JR+y)+'/'+a.pc+'-'+a.nr+a.tv+'.ics'));},\n"
++"  edam:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://www.edam-volendam.nl/trash-calendar/download/'+a.pc+'/'+a.nr+'/'+E(a.tv)+'?year='+(JR+y)));},\n"
++"  kliko454:function(a){kliko(a,'oudeijsselstreek','454');},kliko505:function(a){kliko(a,'maassluis','505');}\n"
++"};\n"
++"function kliko(a,n,i){var r=js(haal('GET','https://cp-'+n+'.klikocontainermanager.com/MyKliko/wasteCalendarJSON/'+i+'/'+a.pc+'/'+a.nr)),C=r&&r.calendar||{};for(var d in C){var L=C[d]||{};for(var j in L)zet(d,typeof L[j]==='string'?L[j]:j);}}\n"
++"function vraag(id,a){UIT=[];try{if(OZ[id])opzet(OZ[id],a);else if(XI[id])ximmio(id,a);else if(BRON[id])BRON[id](a);}catch(e){}return UIT.length;}\n"
++"/*TABEL*/var GEM={},GT={geen:\"Achtkarspelen|Albrandswaard|Ameland|Apeldoorn|Assen|Baarn|Barendrecht|Breda|Bronckhorst|Brummen|Bunnik|Deventer|Doesburg|Duiven|Eemsdelta|Elburg|Epe|Ermelo|Goirle|Haaksbergen|Harderwijk|Harlingen|Heerenveen|Het Hogeland|IJsselstein|Leeuwarden|Lochem|Moerdijk|Montferland|Nieuwegein|Nijkerk|Nissewaard|Nunspeet|Oldebroek|Ooststellingwerf|Opsterland|Pekela|Rheden|Ridderkerk|Rozendaal|Schiermonnikoog|Soest|Terschelling|Tilburg|Tytsjerksteradiel|Vlieland|Voorne aan Zee|Voorst|Waadhoeke|Weert|Westervoort|Westerwolde|Weststellingwerf|Zeist|Zutphen\",a3xb:\"Etten-Leur\",acv:\"Ede|Renkum|Renswoude|Scherpenzeel|Veenendaal|Wageningen|Wijk bij Duurstede\",almere:\"Almere\",alphen:\"Alphen aan den Rijn\",amsterdam:\"Amsterdam\",area:\"Borger-Odoorn|Coevorden|De Wolden|Emmen|Hoogeveen\",asd:\"'s-Hertogenbosch|Bernheze|Heusden|Oisterwijk|Vught\",avalex:\"Delft|Leidschendam-Voorburg|Midden-Delfland|Pijnacker-Nootdorp|Rijswijk|Wassenaar\",avri:\"Buren|Culemborg|Maasdriel|Neder-Betuwe|Tiel|West Betuwe|West Maas en Waal|Zaltbommel\",blink:\"Asten|Deurne|Gemert-Bakel|Heeze-Leende|Helmond|Laarbeek|Nuenen, Gerwen en Nederwetten|Someren|Son en Breugel\",borsele:\"Borsele\",cranen:\"Cranendonck\",cyclus:\"Bodegraven-Reeuwijk|Gouda|Kaag en Braassem|Krimpen aan den IJssel|Krimpenerwaard|Montfoort|Nieuwkoop|Ouder-Amstel|Oudewater|Uithoorn|Waddinxveen|Zuidplas\",dapp:\"Boekel|Land van Cuijk|Maashorst\",dar:\"Berg en Dal|Beuningen|Druten|Gennep|Heumen|Mook en Middelaar|Nijmegen|Overbetuwe|Wijchen\",drimmel:\"Drimmelen\",edam:\"Edam-Volendam\",fryske:\"De Fryske Marren\",gad:\"Blaricum|Eemnes|Gooise Meren|Hilversum|Huizen|Laren|Wijdemeren\",geertr:\"Geertruidenberg\",goes:\"Goes\",haag:\"'s-Gravenhage\",hellen:\"Hellendoorn\",hvc:\"Alblasserdam|Alkmaar|Beverwijk|Den Helder|Dordrecht|Drechterland|Enkhuizen|Heemskerk|Hendrik-Ido-Ambacht|Hollands Kroon|Hoorn|Koggenland|Lelystad|Medemblik|Noordoostpolder|Opmeer|Papendrecht|Schagen|Stede Broec|Velsen|Waterland|Westland|Wormerland|Zaanstad|Zeewolde|Zwijndrecht\",infolijn:\"Bergen (L)|Landsmeer|Texel\",irado:\"Capelle aan den IJssel|Schiedam|Vlaardingen\",kliko454:\"Oude IJsselstreek\",kliko505:\"Maassluis\",linge:\"Lingewaard\",meerl:\"Aalsmeer|Bloemendaal|Diemen|Haarlemmermeer|Heemstede|Hillegom|Lisse|Noordwijk\",midvli:\"Middelburg|Vlissingen\",mijnaz:\"Bergen (NH)|Castricum|Heiloo|Uitgeest\",offal:\"Dantumadiel|Noardeast-Fryslân\",oostz:\"Oostzaan\",peel:\"Peel en Maas\",prezero:\"Arnhem|Teylingen\",purmer:\"Purmerend\",rad:\"Goeree-Overflakkee|Hoeksche Waard\",rd4:\"Beekdaelen|Brunssum|Eijsden-Margraten|Gulpen-Wittem|Heerlen|Kerkrade|Landgraaf|Maastricht|Meerssen|Simpelveld|Vaals|Valkenburg aan de Geul|Voerendaal\",rova:\"Aalten|Amersfoort|Bunschoten|Dalfsen|Dinkelland|Hardenberg|Hattem|Heerde|Olst-Wijhe|Ommen|Oost Gelre|Raalte|Staphorst|Steenwijkerland|Tubbergen|Twenterand|Urk|Westerveld|Winterswijk|Woudenberg|Zwartewaterland|Zwolle\",rwm:\"Beek|Echt-Susteren|Sittard-Geleen|Stein\",saver:\"Bergen op Zoom|Halderberge|Roosendaal|Rucphen|Steenbergen|Woensdrecht|Zundert\",schouw:\"Schouwen-Duiveland\",slied:\"Sliedrecht\",spaarne:\"Haarlem|Zandvoort\",sudwest:\"Súdwest-Fryslân\",twente:\"Almelo|Berkelland|Borne|Enschede|Hengelo (O)|Hof van Twente|Losser|Oldenzaal|Wierden\",venlo:\"Venlo\",venray:\"Venray\",voorsch:\"Voorschoten\",waalre:\"Waalre\",waardl:\"Gorinchem|Hardinxveld-Giessendam|Molenlanden|Vijfheerenlanden\",wijzer:\"Aa en Hunze|Alphen-Chaam|Altena|Amstelveen|Baarle-Nassau|Barneveld|Beesel|Bergeijk|Best|Bladel|Boxtel|De Bilt|De Ronde Venen|Dijk en Waard|Doetinchem|Dongen|Dronten|Eersel|Eindhoven|Geldrop-Mierlo|Gilze en Rijen|Groningen|Hilvarenbeek|Horst aan de Maas|Houten|Kampen|Katwijk|Lansingerland|Leiden|Leiderdorp|Leudal|Leusden|Loon op Zand|Lopik|Maasgouw|Meierijstad|Meppel|Midden-Drenthe|Midden-Groningen|Nederweert|Noordenveld|Oegstgeest|Oirschot|Oldambt|Oosterhout|Oss|Putten|Reusel-De Mierden|Rhenen|Rijssen-Holten|Roerdalen|Roermond|Rotterdam|Sint-Michielsgestel|Smallingerland|Stadskanaal|Stichtse Vecht|Tynaarlo|Utrecht|Utrechtse Heuvelrug|Valkenswaard|Veendam|Veldhoven|Waalwijk|Westerkwartier|Zevenaar|Zoetermeer|Zoeterwoude\",woerden:\"Woerden\",zrd:\"Hulst|Kapelle|Noord-Beveland|Reimerswaal|Sluis|Terneuzen|Tholen|Veere\"};for(var gk in GT)GT[gk].split(\"|\").forEach(function(g){GEM[g]=gk===\"geen\"?[\"wijzer\"]:[gk];});\n"
++"function gemeente(a){var r=js(haal('GET','https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=*:*&fq=type:adres&fq=postcode:'+a.pc+'&fq=huisnummer:'+a.nr+'&rows=1&fl=gemeentenaam')),D=r&&r.response&&r.response.docs||[];return D.length?D[0].gemeentenaam:'';}\n"
++"function readCalendar(zip,nr,x,c,wil){\n"
++"  var m=/^\\s*(\\d+)\\s*[- ]?\\s*([A-Za-z0-9]*)/.exec(nr)||['','',''],a={pc:String(zip).replace(/ /g,'').toUpperCase(),nr:m[1],tv:m[2].toUpperCase()},L=[],i,k,sl='uz'+a.pc+a.nr+a.tv;if(!/^\\d{4}[A-Z]{2}$/.test(a.pc)||!a.nr)return;\n"
++"  if(wil)L=[wil];else{var v=__kv_get(sl);if(v)L.push(v);var g=gemeente(a);if(GEM[g])L=L.concat(GEM[g]);L=L.concat(['wijzer','dapp']);if(!GEM[g]){for(k in OZ)L.push(k);for(k in XI)L.push(k);for(k in BRON)L.push(k);}}\n"
++"  var Z={},ok='';for(i=0;i<L.length;i++){if(Z[L[i]])continue;Z[L[i]]=1;if(vraag(L[i],a)){ok=L[i];break;}}\n"
++"  if(!ok)return;if(!wil)__kv_set(sl,ok);\n"
++"  UIT.sort();var o='BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nX-UZ-BRON:'+ok+'\\r\\n',l='';for(i=0;i<UIT.length;i++){if(UIT[i]===l)continue;l=UIT[i];o+='BEGIN:VEVENT\\r\\nDTSTART;VALUE=DATE:'+l.slice(0,10).replace(/-/g,'')+'\\r\\nSUMMARY:'+l.slice(11)+'\\r\\nEND:VEVENT\\r\\n';}\n"
++"  __file_put('file:///wasteDates.ics',o+'END:VCALENDAR\\r\\n');\n"
++"}\n"
++;
++static const char UZ_CIRC[] =
++"#!/bin/sh\n"
++"# uzcirc.sh <postcode> <huisnummer> <toevoeging> <uit.ics>: Circulus (Apeldoorn, Deventer, Zutphen en omgeving). Vraagt op hun openbare pagina de kalender van een adres op,\n"
++"# net als een bezoeker; dat gaat met een sessie en dus niet in wastefetch.\n"
++"umask 077; U=https://mijn.circulus.nl; J=$4.koek; N=$2${3:+ $3}; rm -f \"$J\"; C=\"curl -s --max-time 25 --connect-timeout 8 -b $J -c $J\"\n"
++"$C -o /dev/null \"$U/\" || exit 1; T=$(sed -n 's/.*__AT=\\([^&]*\\)&.*/\\1/p' \"$J\" | head -n 1)\n"
++"A=$($C --data-urlencode \"authenticityToken=$T\" --data-urlencode \"zipCode=$1\" --data-urlencode \"number=$2\" \"$U/register/zipcode.json\"); case \"$A\" in *'\"success\":true'*) ;; *) rm -f \"$J\"; exit 1 ;; esac\n"
++"L=$(printf '%s' \"$A\" | sed -e 's/\\\\u003[dD]/=/g' -e 's/\\\\u0026/\\&/g' | awk -v RS='{' -v n=\"$(printf '%s' \"$N\" | tr 'A-Z' 'a-z')\" '/\"authenticationUrl\"/ { a = u = $0; sub(/.*\"address\":\"/, \"\", a); sub(/,.*/, \"\", a); sub(/.*\"authenticationUrl\":\"/, \"\", u); sub(/\".*/, \"\", u); if (!f) f = u; k = length(a) - length(n); if (k > 0 && tolower(substr(a, k)) == \" \" n) g = u } END { print g ? g : f }')\n"
++"case \"$L\" in '') ;; /*) $C -L -o /dev/null \"$U$L\" ;; esac\n"
++"V=$(date +%Y-%m-%d); M=$(date +%m); Y=$(date +%Y); M=$((${M#0} + 6)); [ $M -le 12 ] || { M=$((M - 12)); Y=$((Y + 1)); }; [ $M -gt 9 ] || M=0$M\n"
++"$C \"$U/afvalkalender.json?from=$V&till=$Y-$M-01\" | tr -d ' \\n\\r' | awk -v RS='{' 'BEGIN { printf \"BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nX-UZ-BRON:circulus\\r\\n\" } /\"dates\":\\[/ { c = $0; if (!sub(/.*\"code\":\"/, \"\", c)) next; sub(/\".*/, \"\", c); d = $0; sub(/.*\"dates\":\\[/, \"\", d); sub(/\\].*/, \"\", d); s = c == \"GFT\" ? \"GFT\" : c == \"PMD\" || c == \"ZAK_PMD\" ? \"PMD\" : c == \"PAP\" || c == \"DROCO\" ? \"Papier\" : c == \"REST\" || c == \"ZWAKRA\" ? \"Restafval\" : c ~ /BEST|GROF/ ? \"Grofvuil\" : c ~ /KERST/ ? \"Kerstbomen\" : c; n = split(d, q, \",\"); for (i = 1; i <= n; i++) { gsub(/[^0-9]/, \"\", q[i]); if (length(q[i]) >= 8) printf \"BEGIN:VEVENT\\r\\nDTSTART;VALUE=DATE:%s\\r\\nSUMMARY:%s\\r\\nEND:VEVENT\\r\\n\", substr(q[i], 1, 8), s } } END { printf \"END:VCALENDAR\\r\\n\" }' > \"$4\"\n"
++"rm -f \"$J\"; grep -q VEVENT \"$4\"\n"
++;
 diff --git a/lvgl_ui_recovered/src/uz_maak.sh b/lvgl_ui_recovered/src/uz_maak.sh
 new file mode 100644
-index 0000000..436d619
+index 0000000..36063f0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_maak.sh
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,6 @@
 +#!/bin/sh
 +# uz_maak.sh: zet uzbij.sh en de openbare sleutel in uz_script.h
 +cd "$(dirname "$0")"; c() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/.*/"&\\n"/' "$1"; }
 +{ echo "/* gemaakt door uz_maak.sh, niet met de hand wijzigen */"; echo "static const char UZ_SCRIPT[] ="; c uzbij.sh; echo ";"; echo "static const char UZ_SLEUTEL[] ="; c "${1:-uitzicht.pub}"; echo ";"; } > uz_script.h
++# de afvalzoeker, zonder uitleg en in stukken (een C-tekst mag niet te lang zijn)
++{ echo "/* gemaakt door uz_maak.sh uit uzafval.js */"; echo "static const char UZ_AFVAL[] ="; sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/.*/"&\\n"/' uzafval.js; echo ";"; echo "static const char UZ_CIRC[] ="; c uzcirc.sh; echo ";"; } > uz_afval.h
 diff --git a/lvgl_ui_recovered/src/uz_math.h b/lvgl_ui_recovered/src/uz_math.h
 new file mode 100644
 index 0000000..f503330
@@ -230877,12 +231308,96 @@ index 0000000..0f90cf4
 +;
 diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
 new file mode 100644
-index 0000000..acffd65
+index 0000000..097f075
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_versie.h
 @@ -0,0 +1,2 @@
 +/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
-+#define UZ_VERSIE 2
++#define UZ_VERSIE 3
+diff --git a/lvgl_ui_recovered/src/uzafval.js b/lvgl_ui_recovered/src/uzafval.js
+new file mode 100644
+index 0000000..c2af085
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uzafval.js
+@@ -0,0 +1,78 @@
++/* uzafval.js: afval voor heel Nederland, met alleen postcode en huisnummer. Draait in wastefetch (FreeToon).
++ * De adressen van de inzamelaars komen uit het project homeassistant-afvalwijzer (MIT, xirixiz en anderen). */
++var OZ={hvc:'inzamelkalender.hvcgroep.nl',alphen:'afvalkalender.alphenaandenrijn.nl',a3xb:'afval3xbeter.nl',asd:'afvalstoffendienst.nl',berkel:'afvalkalender.gemeenteberkelland.nl',cranen:'afvalkalender.cranendonck.nl',cyclus:'cyclusnv.nl',dar:'afvalkalender.dar.nl',fryske:'afvalkalender.defryskemarren.nl',haag:'huisvuilkalender.denhaag.nl',gad:'inzamelkalender.gad.nl',geertr:'afval.geertruidenberg.nl',linge:'afvalwijzer.lingewaard.nl',midvli:'afvalwijzer.middelburgvlissingen.nl',mijnaz:'mijnafvalzaken.nl',offal:'www.offalkalinder.nl',peel:'afvalkalender.peelenmaas.nl',prezero:'inzamelwijzer.prezero.nl',purmer:'afvalkalender.purmerend.nl',rwm:'rwm.nl',saver:'saver.nl',schouw:'afvalkalender.schouwen-duiveland.nl',slied:'afvalkalender.sliedrecht.nl',spaarne:'afvalwijzer.spaarnelanden.nl',sudwest:'afvalkalender.sudwestfryslan.nl',venray:'afvalkalender.venray.nl',voorsch:'afvalkalender.voorschoten.nl',waalre:'afvalkalender.waalre.nl',zrd:'www.zrd.nl',swerk:'inzamelkalender.stadswerk072.nl'};
++var XI={acv:'f8e2844a-095e-48f9-9f98-71fceb51d2c3',almere:'53d8db94-7945-42fd-9742-9bbc71dbe4c1',area:'adc418da-d19b-11e5-ab30-625662870761',avalex:'f7a74ad1-fdbf-4a43-9f91-44644f4d4222',avri:'78cd4156-394b-413d-8936-d407e334559a',blink:'252d30d0-2e74-469c-8f1e-c0e2e434eb58',hellen:'24434f5b-7244-412b-9306-3a2bd1e22bc1',meerl:'800bf8d7-6dd1-4490-ba9d-b419d6dc8a45',oostz:'6eb81e8f-ca5a-4bad-af0a-667650325511',rad:'13a2cad9-36d0-4b01-b877-efcb421a864d',twente:'8d97bb56-5afd-4cbc-a651-b4f7314264b4',venlo:'280affe9-1428-443b-895a-b90431b8ca31',waardl:'942abcf6-3775-400d-ae5d-7380d728b23c',westl:'6fc75608-126a-4a50-9241-a002ce8c8a6c',woerden:'06856f74-6826-4c6a-aabf-69bc9d20b5a6'};
++var XP={avalex:1,blink:1,meerl:1,oostz:1,rad:1,woerden:1};
++var UIT=[], NU=new Date(), JR=NU.getFullYear();
++function p2(n){return (n<10?'0':'')+n;}
++function dag(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
++var VAN=dag(new Date(NU.getTime()-864e5)), TOT=dag(new Date(NU.getTime()+365*864e5));
++function soort(s){
++  s=String(s||'').toLowerCase();
++  if(!s||/reinig|spoel|transferpoint|milieubus|milieubak|citybin|repair|recyclewagen|milieustraat|kringloop|bigbag|containerpark/.test(s))return '';
++  if(/kerst|tree/.test(s))return 'Kerstbomen';
++  if(/rest[^a-z]*(&|en)?[^a-z]*gft/.test(s))return 'Restafval+GFT';if(/papier\W*pmd|^dhm$/.test(s))return 'Papier+PMD';
++  if(/pmd[^a-z]*(en|\+|-|\/)?[^a-z]*rest|plastic.*rest/.test(s))return 'PMD+Restafval';
++  if(/papier|karton|^opk|^pap|paper|cardboard|^ka$/.test(s))return 'Papier';
++  if(/gft|green|keukenafval|compost|groente|gfe|^gf|bio|etens|organic|^groen|^bad$/.test(s))return 'GFT';
++  if(/plastic|pmd|pbd|pbp|^pd$|^plas|verpakking|drank|kunststof|^kras|packag|^zakafv/.test(s))return 'PMD';
++  if(/textiel|kleding|textile/.test(s))return 'Textiel';
++  if(/glas/.test(s))return 'Glas';
++  if(/snoei|tak|blad|tuin|branch/.test(s))return 'Snoeiafval';
++  if(/grof|bulk|^gro|meubel/.test(s))return 'Grofvuil';
++  if(/kca|kga|chemi|chemo/.test(s))return 'KCA';
++  if(/luier/.test(s))return 'Luiers';
++  if(/rest|grey|gray|huisvuil|grijs|grijze|^rst|huishoud|residual|duo|zwart|^ha$|zakken/.test(s))return 'Restafval';
++  return /^[a-z][a-z \/+-]{4,27}$/.test(s)?s.charAt(0).toUpperCase()+s.slice(1):'';
++}
++function zet(d,s){d=String(d||'').slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(d)||d<VAN||d>TOT)return;s=soort(s);if(!s)return;s=s.split('+');for(var i=0;i<s.length;i++)UIT.push(d+' '+s[i]);}
++function haal(m,u,b,h){var x=new XMLHttpRequest();x.open(m,u,false);h=h||{};for(var k in h)x.setRequestHeader(k,h[k]);x.send(b||'');if(x.status!==200||!x.responseText)return '';return x.responseText;}
++function js(t){try{return JSON.parse(t);}catch(e){return null;}}
++function E(s){return encodeURIComponent(s);}
++function opzet(host,a){
++  var u='https://'+host+'/rest/adressen/',L=js(haal('GET',u+a.pc+'-'+a.nr)),i,j,b='';if(!L||!L.length)return;
++  for(i=0;i<L.length&&!b;i++){var t=String(L[i].huisletter||'')+String(L[i].huisnummerToevoeging||'');if(t.toUpperCase()===a.tv)b=L[i].bagId;}
++  b=b||L[0].bagId;if(!b)return;var S=js(haal('GET',u+b+'/afvalstromen'));if(!S||!S.length)return;var N={};
++  for(i=0;i<S.length;i++){N[S[i].id]=S[i].menu_title||S[i].title;if(S[i].ophaaldatum)zet(S[i].ophaaldatum,N[S[i].id]);}
++  for(j=0;j<(NU.getMonth()>10?2:1);j++){var K=js(haal('GET',u+b+'/kalender/'+(JR+j)));if(K&&K.length)for(i=0;i<K.length;i++)zet(K[i].ophaaldatum,N[K[i].afvalstroom_id]);}
++}
++function ximmio(id,a){
++  var h='https://'+(XP[id]?'wasteprod2api':'wasteapi')+'.ximmio.com/api/',c='companyCode='+XI[id],q='postCode='+a.pc+'&houseNumber='+a.nr+'&'+c,r=null;
++  if(a.tv)r=js(haal('POST',h+'FetchAdress',q+'&HouseLetter='+E(a.tv)));
++  if(!r||!(r.dataList||[]).length)r=js(haal('POST',h+'FetchAdress',q));
++  var L=r&&r.dataList||[];if(!L.length||!L[0].UniqueId)return;
++  r=js(haal('POST',h+'GetCalendar',c+'&startDate='+VAN+'&endDate='+TOT+'&community='+E(L[0].Community||'')+'&uniqueAddressID='+E(L[0].UniqueId)));L=r&&r.dataList||[];
++  for(var i=0;i<L.length;i++){var P=L[i].pickupDates||[];for(var j=0;j<P.length;j++)zet(P[j],L[i]._pickupTypeText||L[i].description);}
++}
++function ics(t){var L=String(t||'').replace(/\r/g,'').split('\n'),d='',s='';for(var i=0;i<L.length;i++){var m=/^DTSTART[^:]*:(\d{4})(\d\d)(\d\d)/.exec(L[i]);if(m)d=m[1]+'-'+m[2]+'-'+m[3];m=/^SUMMARY[^:]*:(.*)/.exec(L[i]);if(m)s=m[1];if(L[i].indexOf('END:VEVENT')===0){zet(d,s);d=s='';}}}
++var BRON={
++  wijzer:function(a){var MN='januari februari maart april mei juni juli augustus september oktober november december'.split(' '),h=haal('GET','https://www.mijnafvalwijzer.nl/nl/'+a.pc+'/'+a.nr+(a.tv?'/'+E(a.tv):'')),re=/id="jaar-(\d{4})"|#waste-([^"]+)"|span-line-break">\s*([^<]+)</g,m,y=0,s='';while((m=re.exec(h))){if(m[1])y=+m[1];else if(m[2])s=m[2];else if(y&&s){var d=/(\d+) ([a-z]+)( \d{4})?/.exec(m[3]),q=d?MN.indexOf(d[2]):-1;if(q>=0)zet((d[3]?+d[3]:y)+'-'+p2(q+1)+'-'+p2(+d[1]),s.replace(/&amp;/g,'&'));}}},
++  dapp:function(a){var R=haal('GET','https://dataservice.deafvalapp.nl/dataservice/DataServiceServlet?service=OPHAALSCHEMA&land=NL&postcode='+a.pc+'&straatId=0&huisnr='+a.nr+'&huisnrtoev='+E(a.tv)).split('\n');for(var i=0;i<R.length;i++){var P=R[i].split(';');for(var j=1;j<P.length;j++){var m=/(\d\d)-(\d\d)-(\d{4})/.exec(P[j]);if(m)zet(m[3]+'-'+m[2]+'-'+m[1],P[0]);}}},
++  rova:function(a){var L=js(haal('GET','https://www.rova.nl/api/waste-calendar/upcoming?houseNumber='+a.nr+'&addition='+E(a.tv)+'&postalcode='+a.pc+'&take=60'))||[];for(var i=0;i<L.length;i++)zet(L[i].date,L[i].wasteType&&(L[i].wasteType.title||L[i].wasteType.code));},
++  rd4:function(a){for(var y=0;y<(NU.getMonth()>10?2:1);y++){var r=js(haal('GET','https://data.rd4.nl/api/v1/waste-calendar?postal_code='+a.pc.slice(0,4)+'+'+a.pc.slice(4)+'&house_number='+a.nr+'&house_number_extension='+E(a.tv)+'&year='+(JR+y))),L=r&&r.data&&r.data.items&&r.data.items[0]||[];for(var i=0;i<L.length;i++)zet(L[i].date,L[i].type);}},
++  irado:function(a){var r=js(haal('GET','https://www.irado.nl/wp-json/wsa/v1/location/address/calendar/pickups?zipcode='+a.pc+'&number='+a.nr+'&extention='+E(a.tv))),P=r&&r.valid&&r.calendar_data&&r.calendar_data.pickups||{};for(var y in P)for(var m in P[y])for(var d in P[y][m]){var L=P[y][m][d];for(var i=0;i<(L.length||0);i++){var q=/(\d\d)\/(\d\d)\/(\d{4})/.exec(L[i].date);if(q)zet(q[3]+'-'+q[2]+'-'+q[1],L[i].type);}}},
++  infolijn:function(a){function T(c,i){var r=js(haal('POST','https://api.afvalinfolijn.nl',JSON.stringify({Request:{cmd:c,info:i}})));return r&&r.response&&r.response.ResponseCode==='00'?r:null;}var r=T(1,{adr_postcode:a.pc,adr_huisnr:(a.nr+' '+a.tv).replace(/ $/,'')}),L=r&&r.adressen||[];if(!L.length)return;var q={adm_id:L[0].adm_id,adr_id:L[0].adr_id},s=T(3,q),d=T(4,q),N={},i;L=s&&s.afvalstromen||[];for(i=0;i<L.length;i++)N[L[i].fra_id]=L[i].fra_name;L=d&&d.inzameldagen||[];for(i=0;i<L.length;i++)zet(L[i].rtd_datum,N[L[i].fra_id]);},
++  drimmel:function(a){var r=js(haal('POST','https://drimmelen.api.straatbeeld.online/v1/waste-calendar',JSON.stringify({postal_code:a.pc,house_number:a.nr,house_letter:a.tv}),{'Content-Type':'application/json',Accept:'application/json'})),C=r&&r.collections||{};for(var y in C)for(var m in C[y]){var L=C[y][m];for(var i=0;i<(L.length||0);i++){var D=L[i].data||[];for(var j=0;j<D.length;j++)zet(L[i].date&&L[i].date.formatted,D[j].name);}}},
++  amsterdam:function(a){
++    var r=js(haal('GET','https://api.data.amsterdam.nl/v1/afvalwijzer/afvalwijzer/?postcode='+a.pc+'&huisnummer='+a.nr+(a.tv?'&huisletter='+E(a.tv):''))),L=r&&(r._embedded&&r._embedded.afvalwijzer||r)||[],W={maandag:1,dinsdag:2,woensdag:3,donderdag:4,vrijdag:5,zaterdag:6,zondag:0};
++    for(var i=0;i<(L.length||0);i++){var f=String(L[i].afvalwijzerAfvalkalenderFrequentie||'').toLowerCase(),D=String(L[i].afvalwijzerOphaaldagen||'').toLowerCase().replace(/ /g,'').split(','),c=L[i].afvalwijzerFractieCode;if(c==='GA')c='Grofvuil';if(!c||(!f&&String(L[i].afvalwijzerWaar||'').indexOf('stoep')<0))continue;
++      var X=f.match(/\d\d?-\d\d?(-\d{2,4})?/g);if(X){for(var x=0;x<X.length;x++){var m=X[x].split('-'),y=m[2]?(+m[2]<100?2000+ +m[2]:+m[2]):JR;zet(y+'-'+p2(+m[1])+'-'+p2(+m[0]),c);}continue;}
++      for(var k=0;k<200;k++){var t=new Date(NU.getFullYear(),NU.getMonth(),NU.getDate()+k),ok=0;for(var j=0;j<D.length;j++)if(W[D[j]]===t.getDay())ok=1;if(!ok)continue;
++        if(/even/.test(f)){var q=new Date(t.getTime());q.setDate(q.getDate()+4-(q.getDay()||7));var w=Math.ceil(((q-new Date(q.getFullYear(),0,1))/864e5+1)/7);if((w%2===1)!==/oneven/.test(f))continue;}else if(/van de maand/.test(f)&&t.getDate()>7)continue;zet(dag(t),c);}}},
++  borsele:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://afvalkalender.borsele.nl/afval/afvalkalender/'+(JR+y)+'/'+a.pc+'-'+a.nr+a.tv+'.ics'));},
++  goes:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://afvalkalender.goes.nl/'+(JR+y)+'/'+a.pc+'-'+a.nr+a.tv+'.ics'));},
++  edam:function(a){for(var y=0;y<2;y++)ics(haal('GET','https://www.edam-volendam.nl/trash-calendar/download/'+a.pc+'/'+a.nr+'/'+E(a.tv)+'?year='+(JR+y)));},
++  kliko454:function(a){kliko(a,'oudeijsselstreek','454');},kliko505:function(a){kliko(a,'maassluis','505');}
++};
++function kliko(a,n,i){var r=js(haal('GET','https://cp-'+n+'.klikocontainermanager.com/MyKliko/wasteCalendarJSON/'+i+'/'+a.pc+'/'+a.nr)),C=r&&r.calendar||{};for(var d in C){var L=C[d]||{};for(var j in L)zet(d,typeof L[j]==='string'?L[j]:j);}}
++function vraag(id,a){UIT=[];try{if(OZ[id])opzet(OZ[id],a);else if(XI[id])ximmio(id,a);else if(BRON[id])BRON[id](a);}catch(e){}return UIT.length;}
++/*TABEL*/var GEM={},GT={geen:"Achtkarspelen|Albrandswaard|Ameland|Apeldoorn|Assen|Baarn|Barendrecht|Breda|Bronckhorst|Brummen|Bunnik|Deventer|Doesburg|Duiven|Eemsdelta|Elburg|Epe|Ermelo|Goirle|Haaksbergen|Harderwijk|Harlingen|Heerenveen|Het Hogeland|IJsselstein|Leeuwarden|Lochem|Moerdijk|Montferland|Nieuwegein|Nijkerk|Nissewaard|Nunspeet|Oldebroek|Ooststellingwerf|Opsterland|Pekela|Rheden|Ridderkerk|Rozendaal|Schiermonnikoog|Soest|Terschelling|Tilburg|Tytsjerksteradiel|Vlieland|Voorne aan Zee|Voorst|Waadhoeke|Weert|Westervoort|Westerwolde|Weststellingwerf|Zeist|Zutphen",a3xb:"Etten-Leur",acv:"Ede|Renkum|Renswoude|Scherpenzeel|Veenendaal|Wageningen|Wijk bij Duurstede",almere:"Almere",alphen:"Alphen aan den Rijn",amsterdam:"Amsterdam",area:"Borger-Odoorn|Coevorden|De Wolden|Emmen|Hoogeveen",asd:"'s-Hertogenbosch|Bernheze|Heusden|Oisterwijk|Vught",avalex:"Delft|Leidschendam-Voorburg|Midden-Delfland|Pijnacker-Nootdorp|Rijswijk|Wassenaar",avri:"Buren|Culemborg|Maasdriel|Neder-Betuwe|Tiel|West Betuwe|West Maas en Waal|Zaltbommel",blink:"Asten|Deurne|Gemert-Bakel|Heeze-Leende|Helmond|Laarbeek|Nuenen, Gerwen en Nederwetten|Someren|Son en Breugel",borsele:"Borsele",cranen:"Cranendonck",cyclus:"Bodegraven-Reeuwijk|Gouda|Kaag en Braassem|Krimpen aan den IJssel|Krimpenerwaard|Montfoort|Nieuwkoop|Ouder-Amstel|Oudewater|Uithoorn|Waddinxveen|Zuidplas",dapp:"Boekel|Land van Cuijk|Maashorst",dar:"Berg en Dal|Beuningen|Druten|Gennep|Heumen|Mook en Middelaar|Nijmegen|Overbetuwe|Wijchen",drimmel:"Drimmelen",edam:"Edam-Volendam",fryske:"De Fryske Marren",gad:"Blaricum|Eemnes|Gooise Meren|Hilversum|Huizen|Laren|Wijdemeren",geertr:"Geertruidenberg",goes:"Goes",haag:"'s-Gravenhage",hellen:"Hellendoorn",hvc:"Alblasserdam|Alkmaar|Beverwijk|Den Helder|Dordrecht|Drechterland|Enkhuizen|Heemskerk|Hendrik-Ido-Ambacht|Hollands Kroon|Hoorn|Koggenland|Lelystad|Medemblik|Noordoostpolder|Opmeer|Papendrecht|Schagen|Stede Broec|Velsen|Waterland|Westland|Wormerland|Zaanstad|Zeewolde|Zwijndrecht",infolijn:"Bergen (L)|Landsmeer|Texel",irado:"Capelle aan den IJssel|Schiedam|Vlaardingen",kliko454:"Oude IJsselstreek",kliko505:"Maassluis",linge:"Lingewaard",meerl:"Aalsmeer|Bloemendaal|Diemen|Haarlemmermeer|Heemstede|Hillegom|Lisse|Noordwijk",midvli:"Middelburg|Vlissingen",mijnaz:"Bergen (NH)|Castricum|Heiloo|Uitgeest",offal:"Dantumadiel|Noardeast-Fryslân",oostz:"Oostzaan",peel:"Peel en Maas",prezero:"Arnhem|Teylingen",purmer:"Purmerend",rad:"Goeree-Overflakkee|Hoeksche Waard",rd4:"Beekdaelen|Brunssum|Eijsden-Margraten|Gulpen-Wittem|Heerlen|Kerkrade|Landgraaf|Maastricht|Meerssen|Simpelveld|Vaals|Valkenburg aan de Geul|Voerendaal",rova:"Aalten|Amersfoort|Bunschoten|Dalfsen|Dinkelland|Hardenberg|Hattem|Heerde|Olst-Wijhe|Ommen|Oost Gelre|Raalte|Staphorst|Steenwijkerland|Tubbergen|Twenterand|Urk|Westerveld|Winterswijk|Woudenberg|Zwartewaterland|Zwolle",rwm:"Beek|Echt-Susteren|Sittard-Geleen|Stein",saver:"Bergen op Zoom|Halderberge|Roosendaal|Rucphen|Steenbergen|Woensdrecht|Zundert",schouw:"Schouwen-Duiveland",slied:"Sliedrecht",spaarne:"Haarlem|Zandvoort",sudwest:"Súdwest-Fryslân",twente:"Almelo|Berkelland|Borne|Enschede|Hengelo (O)|Hof van Twente|Losser|Oldenzaal|Wierden",venlo:"Venlo",venray:"Venray",voorsch:"Voorschoten",waalre:"Waalre",waardl:"Gorinchem|Hardinxveld-Giessendam|Molenlanden|Vijfheerenlanden",wijzer:"Aa en Hunze|Alphen-Chaam|Altena|Amstelveen|Baarle-Nassau|Barneveld|Beesel|Bergeijk|Best|Bladel|Boxtel|De Bilt|De Ronde Venen|Dijk en Waard|Doetinchem|Dongen|Dronten|Eersel|Eindhoven|Geldrop-Mierlo|Gilze en Rijen|Groningen|Hilvarenbeek|Horst aan de Maas|Houten|Kampen|Katwijk|Lansingerland|Leiden|Leiderdorp|Leudal|Leusden|Loon op Zand|Lopik|Maasgouw|Meierijstad|Meppel|Midden-Drenthe|Midden-Groningen|Nederweert|Noordenveld|Oegstgeest|Oirschot|Oldambt|Oosterhout|Oss|Putten|Reusel-De Mierden|Rhenen|Rijssen-Holten|Roerdalen|Roermond|Rotterdam|Sint-Michielsgestel|Smallingerland|Stadskanaal|Stichtse Vecht|Tynaarlo|Utrecht|Utrechtse Heuvelrug|Valkenswaard|Veendam|Veldhoven|Waalwijk|Westerkwartier|Zevenaar|Zoetermeer|Zoeterwoude",woerden:"Woerden",zrd:"Hulst|Kapelle|Noord-Beveland|Reimerswaal|Sluis|Terneuzen|Tholen|Veere"};for(var gk in GT)GT[gk].split("|").forEach(function(g){GEM[g]=gk==="geen"?["wijzer"]:[gk];});
++function gemeente(a){var r=js(haal('GET','https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=*:*&fq=type:adres&fq=postcode:'+a.pc+'&fq=huisnummer:'+a.nr+'&rows=1&fl=gemeentenaam')),D=r&&r.response&&r.response.docs||[];return D.length?D[0].gemeentenaam:'';}
++function readCalendar(zip,nr,x,c,wil){
++  var m=/^\s*(\d+)\s*[- ]?\s*([A-Za-z0-9]*)/.exec(nr)||['','',''],a={pc:String(zip).replace(/ /g,'').toUpperCase(),nr:m[1],tv:m[2].toUpperCase()},L=[],i,k,sl='uz'+a.pc+a.nr+a.tv;if(!/^\d{4}[A-Z]{2}$/.test(a.pc)||!a.nr)return;
++  if(wil)L=[wil];else{var v=__kv_get(sl);if(v)L.push(v);var g=gemeente(a);if(GEM[g])L=L.concat(GEM[g]);L=L.concat(['wijzer','dapp']);if(!GEM[g]){for(k in OZ)L.push(k);for(k in XI)L.push(k);for(k in BRON)L.push(k);}}
++  var Z={},ok='';for(i=0;i<L.length;i++){if(Z[L[i]])continue;Z[L[i]]=1;if(vraag(L[i],a)){ok=L[i];break;}}
++  if(!ok)return;if(!wil)__kv_set(sl,ok);
++  UIT.sort();var o='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-UZ-BRON:'+ok+'\r\n',l='';for(i=0;i<UIT.length;i++){if(UIT[i]===l)continue;l=UIT[i];o+='BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:'+l.slice(0,10).replace(/-/g,'')+'\r\nSUMMARY:'+l.slice(11)+'\r\nEND:VEVENT\r\n';}
++  __file_put('file:///wasteDates.ics',o+'END:VCALENDAR\r\n');
++}
 diff --git a/lvgl_ui_recovered/src/uzbij.sh b/lvgl_ui_recovered/src/uzbij.sh
 new file mode 100644
 index 0000000..e0a71d3
@@ -230922,6 +231437,23 @@ index 0000000..e0a71d3
 +  # Toon 1 heeft weinig ruimte: draait hij tien minuten later nog steeds, dan mag de vorige versie weg
 +  if [ "$M" = 1 ]; then p=$oud; sleep ${UZ_RUIM:-600}; [ -d "/proc/$p" ] && [ "$(cat "$D/toonui.tag")" = "uitzicht-$V" ] && rm -f "$D/toonui.prev"; sync; fi ;;
 +esac
+diff --git a/lvgl_ui_recovered/src/uzcirc.sh b/lvgl_ui_recovered/src/uzcirc.sh
+new file mode 100644
+index 0000000..0b7269b
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uzcirc.sh
+@@ -0,0 +1,11 @@
++#!/bin/sh
++# uzcirc.sh <postcode> <huisnummer> <toevoeging> <uit.ics>: Circulus (Apeldoorn, Deventer, Zutphen en omgeving). Vraagt op hun openbare pagina de kalender van een adres op,
++# net als een bezoeker; dat gaat met een sessie en dus niet in wastefetch.
++umask 077; U=https://mijn.circulus.nl; J=$4.koek; N=$2${3:+ $3}; rm -f "$J"; C="curl -s --max-time 25 --connect-timeout 8 -b $J -c $J"
++$C -o /dev/null "$U/" || exit 1; T=$(sed -n 's/.*__AT=\([^&]*\)&.*/\1/p' "$J" | head -n 1)
++A=$($C --data-urlencode "authenticityToken=$T" --data-urlencode "zipCode=$1" --data-urlencode "number=$2" "$U/register/zipcode.json"); case "$A" in *'"success":true'*) ;; *) rm -f "$J"; exit 1 ;; esac
++L=$(printf '%s' "$A" | sed -e 's/\\u003[dD]/=/g' -e 's/\\u0026/\&/g' | awk -v RS='{' -v n="$(printf '%s' "$N" | tr 'A-Z' 'a-z')" '/"authenticationUrl"/ { a = u = $0; sub(/.*"address":"/, "", a); sub(/,.*/, "", a); sub(/.*"authenticationUrl":"/, "", u); sub(/".*/, "", u); if (!f) f = u; k = length(a) - length(n); if (k > 0 && tolower(substr(a, k)) == " " n) g = u } END { print g ? g : f }')
++case "$L" in '') ;; /*) $C -L -o /dev/null "$U$L" ;; esac
++V=$(date +%Y-%m-%d); M=$(date +%m); Y=$(date +%Y); M=$((${M#0} + 6)); [ $M -le 12 ] || { M=$((M - 12)); Y=$((Y + 1)); }; [ $M -gt 9 ] || M=0$M
++$C "$U/afvalkalender.json?from=$V&till=$Y-$M-01" | tr -d ' \n\r' | awk -v RS='{' 'BEGIN { printf "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-UZ-BRON:circulus\r\n" } /"dates":\[/ { c = $0; if (!sub(/.*"code":"/, "", c)) next; sub(/".*/, "", c); d = $0; sub(/.*"dates":\[/, "", d); sub(/\].*/, "", d); s = c == "GFT" ? "GFT" : c == "PMD" || c == "ZAK_PMD" ? "PMD" : c == "PAP" || c == "DROCO" ? "Papier" : c == "REST" || c == "ZWAKRA" ? "Restafval" : c ~ /BEST|GROF/ ? "Grofvuil" : c ~ /KERST/ ? "Kerstbomen" : c; n = split(d, q, ","); for (i = 1; i <= n; i++) { gsub(/[^0-9]/, "", q[i]); if (length(q[i]) >= 8) printf "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\n", substr(q[i], 1, 8), s } } END { printf "END:VCALENDAR\r\n" }' > "$4"
++rm -f "$J"; grep -q VEVENT "$4"
 diff --git a/lvgl_ui_recovered/src/uzup.inc b/lvgl_ui_recovered/src/uzup.inc
 new file mode 100644
 index 0000000..2fc98ce
@@ -231024,6 +231556,127 @@ index f5e7faf..b27d2de 100644
  
  #include <stdio.h>
  #include <stdlib.h>
+diff --git a/lvgl_ui_recovered/src/waste_providers.c b/lvgl_ui_recovered/src/waste_providers.c
+index 6dba186..c6eeb7f 100644
+--- a/lvgl_ui_recovered/src/waste_providers.c
++++ b/lvgl_ui_recovered/src/waste_providers.c
+@@ -30,7 +30,7 @@ static const char * json_str(const char * p, char * out, size_t n) {
+     return *p == '"' ? p + 1 : NULL;
+ }
+ 
+-static int group_of(const waste_prov_t * x) { return !strcmp(x->id, "33") ? 0 : !strcmp(x->id, "0") ? 2 : 1; }
++static int group_of(const waste_prov_t * x) { return !strcmp(x->id, "uz") ? -1 : !strcmp(x->id, "33") ? 0 : !strcmp(x->id, "0") ? 2 : 1; }
+ 
+ static int by_name(const void * a, const void * b) {
+     const waste_prov_t * x = (const waste_prov_t *)a, * y = (const waste_prov_t *)b;
+@@ -43,6 +43,14 @@ static int parse_into(const char * json, waste_prov_t * arr, int max) {
+     int n = 0;
+     if (!json) return 0;
+     const char * p = json;
++    if (max > 1) {                                            /* our own: finds the collector by itself (uzafval.js) */
++        waste_prov_t * w = &arr[n++];
++        memset(w, 0, sizeof *w);
++        snprintf(w->id, sizeof w->id, "uz");
++        snprintf(w->name, sizeof w->name, "Automatisch, heel Nederland");
++        snprintf(w->info, sizeof w->info, "Vul je postcode en huisnummer in. De Toon zoekt zelf welke inzamelaar bij je adres hoort.");
++        w->flags = WPF_ZIP;
++    }
+     while (n < max) {
+         const char * fn = strstr(p, "\"friendlyName\"");
+         if (!fn) break;
+@@ -95,7 +103,7 @@ int waste_prov_init(void) {
+     if (g_inited) return g_n;
+     g_inited = 1;
+     FILE * f = fopen(WASTE_PROV_CACHE, "r");
+-    if (!f) return g_n;
++    if (!f) return g_n = parse_into("", g_prov, WASTE_PROV_MAX);
+     struct stat sb;
+     if (stat(WASTE_PROV_CACHE, &sb) == 0) g_last_good = (long)sb.st_mtime;     /* how old the copy is */
+     static char body[24576];                                  /* only the UI thread (and the web page, rarely) gets here */
+@@ -132,7 +140,7 @@ static void * refresh_thread(void * arg) {
+ void waste_prov_refresh_async(int force) {
+     if (getenv("WASTE_PROV_NO_NET")) return;
+     if (g_busy) return;
+-    if (!force && g_n > 0 && g_last_good && (long)time(NULL) - g_last_good < WASTE_PROV_MAX_AGE) return;
++    if (!force && g_n > 1 && g_last_good && (long)time(NULL) - g_last_good < WASTE_PROV_MAX_AGE) return;
+     g_busy = 1;
+     pthread_t th;
+     if (pthread_create(&th, NULL, refresh_thread, NULL) != 0) { g_busy = 0; return; }
+diff --git a/lvgl_ui_recovered/src/wastecollection.c b/lvgl_ui_recovered/src/wastecollection.c
+index 09ff428..f1735b2 100644
+--- a/lvgl_ui_recovered/src/wastecollection.c
++++ b/lvgl_ui_recovered/src/wastecollection.c
+@@ -650,6 +650,8 @@ int waste_own_dates(void) { return g_own_dates; }
+ #define WASTE_ICS      "/mnt/data/wastedates.ics"
+ #define WASTE_ICS_NEW  "/mnt/data/wastedates.ics.new"
+ static char g_ics_body[300 * 1024];
++#include "uz_afval.h"
++#define UZA_DIR "/var/volatile/tmp/uza"
+ 
+ /* Provider-plugin path: run the wastefetch helper (embedded QuickJS runs the
+  * real ToonSoftwareCollective provider script) → normalized ICS → parse_ics.
+@@ -670,12 +672,41 @@ static int fetch_plugin(void) {
+     char q[7][300];
+     for (int i = 0; i < 7; i++)
+         if (!sh_quote(q[i], sizeof q[i], argv_src[i])) return -1;
+-    char cmd[2400];
++    /* "uz": our own script, that finds the collector with only the postcode and house number (uzafval.js) */
++    const int uz = !strcmp(settings.waste_plugin, "uz");
++    if (uz) {
++        if (bg_system("umask 077; mkdir -p " UZA_DIR "/kv") != 0) return -1;
++        FILE * w = fopen(UZA_DIR "/wastecollectionProvider_uz.js", "w");
++        if (!w) return -1;
++        int wok = fputs(UZ_AFVAL, w) >= 0;
++        if (fclose(w) != 0 || !wok) return -1;
++        q[3][0] = 0; strcpy(q[3], "''");                      /* no calendar number: that would force one collector */
++    }
++    char cmd[2500];
+     snprintf(cmd, sizeof cmd,
+-        "/mnt/data/wastefetch %s %s %s %s %s %s %s "
++        "%s/mnt/data/wastefetch %s %s %s %s %s %s %s "
+         WASTE_ICS_NEW " >/tmp/wastefetch.log 2>&1",
+-        q[0], q[1], q[2], q[3], q[4], q[5], q[6]);
++        uz ? "WASTEFETCH_PLUGIN_DIR=" UZA_DIR " " : "", q[0], q[1], q[2], q[3], q[4], q[5], q[6]);
+     int rc = bg_system(cmd);
++    /* Circulus works with a session on its web page, which wastefetch cannot do: a small script of our own (uzcirc.sh) */
++    if (uz && rc != 0) {
++        const char * z = settings.waste_postcode, * h = settings.waste_housenr;
++        const int a2 = (z[0] - '0') * 10 + (z[1] - '0');
++        char nr[8] = "", tv[8] = "", pc[8] = ""; int k = 0;
++        for (; *z && k < 6; z++) { const char c = *z >= 'a' && *z <= 'z' ? (char)(*z - 32) : *z; if (isalnum((unsigned char)c)) pc[k++] = c; }
++        for (k = 0; isdigit((unsigned char)*h) && k < 6; h++) nr[k++] = *h;
++        for (k = 0; *h && k < 6; h++) if (isalnum((unsigned char)*h)) tv[k++] = *h;
++        if (((a2 >= 69 && a2 <= 74) || a2 == 80 || a2 == 81) && nr[0]) {
++            FILE * w = fopen(UZA_DIR "/uzcirc.sh", "w");
++            if (w) {
++                int wok = fputs(UZ_CIRC, w) >= 0;
++                if (fclose(w) == 0 && wok) {
++                    snprintf(cmd, sizeof cmd, "sh " UZA_DIR "/uzcirc.sh %s %s '%s' " WASTE_ICS_NEW " >/tmp/wastefetch.log 2>&1", pc, nr, tv);
++                    rc = bg_system(cmd);
++                }
++            }
++        }
++    }
+     /* Log the output so the one-shot fetch can be debugged on-device without recompiling */
+     FILE * f = fopen("/tmp/wastefetch.log", "r");
+     if (f) {
+@@ -795,6 +826,7 @@ static void * waste_thread(void * arg) {
+         if (!ok && is_waste_configured()) {             /* retry on the fetch itself, also with old dates shown */
+             fail_wait = fail_wait ? fail_wait * 2 : 10;
+             if (fail_wait > 30 * 60) fail_wait = 30 * 60;
++            if (!strcmp(settings.waste_plugin, "uz") && fail_wait > 120) fail_wait = 6 * 3600;      /* no calendar for this address: do not keep asking */
+             for (int s = 0; s < fail_wait && !waste_state.wake_fetch; s++)
+                 sleep(1);
+             if (waste_state.wake_fetch) fail_wait = 0;
+@@ -804,7 +836,7 @@ static void * waste_thread(void * arg) {
+         fail_wait = 0;
+ 
+         /* Sleep in 10 s steps so a settings-save wake_fetch arrives quickly. */
+-        for (int s = 0; s < 4 * 60 * 60 && !waste_state.wake_fetch; s += 10)
++        for (int s = 0; s < (strcmp(settings.waste_plugin, "uz") ? 4 : 20) * 60 * 60 && !waste_state.wake_fetch; s += 10)      /* ours once a day is plenty */
+             sleep(10);
+         waste_state.wake_fetch = 0;
+     }
 diff --git a/lvgl_ui_recovered/src/wat.inc b/lvgl_ui_recovered/src/wat.inc
 new file mode 100644
 index 0000000..d870e6c
@@ -232624,10 +233277,10 @@ index 0000000..6e26bc4
 +#define JD_FASTDECODE 2
 diff --git a/lvgl_ui_recovered/src/wxbg.c b/lvgl_ui_recovered/src/wxbg.c
 new file mode 100644
-index 0000000..7ada97d
+index 0000000..bf48f93
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.c
-@@ -0,0 +1,1327 @@
+@@ -0,0 +1,1329 @@
 +/*
 + * wxbg.c: the moving weather background.
 + *
@@ -232671,6 +233324,8 @@ index 0000000..7ada97d
 +int wxbg_web_post(const char * k, const char * v) { (void)k; (void)v; return 0; }
 +int wxbg_pair_open(void) { return 0; }
 +int wxbg_auto_open(void) { return 0; }
++int wxbg_zon_open(void) { return 0; }
++void wxbg_zon(const char * c, const char * k, char * o, size_t n) { (void)c; (void)k; snprintf(o, n, "{\"ok\":0}"); }
 +void wxbg_update_open(void) { }
 +void wxbg_auto(const char * c, const char * i, const char * s, const char * u, char * o, size_t n) { (void)c; (void)i; (void)s; (void)u; if (n) o[0] = 0; }
 +int wxbg_pair(const char * c, const char * u, char * o, size_t n) { (void)c; (void)u; if (n) o[0] = 0; return 0; }
@@ -233957,10 +234612,10 @@ index 0000000..7ada97d
 +#endif
 diff --git a/lvgl_ui_recovered/src/wxbg.h b/lvgl_ui_recovered/src/wxbg.h
 new file mode 100644
-index 0000000..b7fb335
+index 0000000..1514bce
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.h
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,41 @@
 +/* wxbg: a moving weather landscape behind the tiles of the home and the dim screen.
 + * Follows the current Buienradar icon, the wind, the temperature, the season and the sun. */
 +#ifndef WXBG_H
@@ -233980,6 +234635,8 @@ index 0000000..b7fb335
 +int  wxbg_web_json(char * out, size_t n);         /* for the page /thuis on a phone (pwa_server.c) */
 +int  wxbg_web_post(const char * k, const char * v);
 +void wxbg_update_open(void);                      /* the page with the version of Uitzicht itself */
++int  wxbg_zon_open(void);                         /* the page /omvormer: is the Toon showing a code? */
++void wxbg_zon(const char * code, const char * key, char * o, size_t n);
 +int  wxbg_auto_open(void);                        /* the page /auto: is the Toon showing a code for the car? */
 +void wxbg_auto(const char * code, const char * id, const char * sec, const char * url, char * out, size_t n);
 +int  wxbg_pair_open(void);                        /* the page /koppel: is the Toon showing a code right now? */
@@ -234074,3 +234731,128 @@ index 0000000..5dd0858
 +}
 +static void zo_line(const char * l) { char n[24]; if (sscanf(l, "startapp=%23s", n) != 1) return; for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && !g_ap_weg[i]) { for (int k = 0; k < 4; k++) if (g_zo[k] == i) return; else if (g_zo[k] < 0) { g_zo[k] = i; return; } } }
 +static void zo_write(FILE * f) { for (int k = 0; k < 4; k++) if (g_zo[k] >= 0) fprintf(f, "startapp=%s\n", AP[g_zo[k]].f); }
+diff --git a/lvgl_ui_recovered/src/zon.inc b/lvgl_ui_recovered/src/zon.inc
+new file mode 100644
+index 0000000..ed02566
+--- /dev/null
++++ b/lvgl_ui_recovered/src/zon.inc
+@@ -0,0 +1,106 @@
++/* zon.inc (part of wxbg.c): the solar panels, read straight from the inverter in the own network (omvormer.c). At most two at the same time.
++ * What is read goes into FreeToon's own solar input (solar_app.h), so its charts and tiles count along. It only reads; nothing is ever set on an inverter. */
++#include "omvormer.h"
++#include "solar_app.h"
++#define ZO_CFG DATA_DIR "/pano_zon.cfg"
++#define ZO_DAY DATA_DIR "/pano_zondag.txt"
++enum { ZO_Q = 96, ZO_D = 32 };
++typedef struct { long d; double wh; } zdag_t;
++static pthread_mutex_t g_zxm = PTHREAD_MUTEX_INITIALIZER;
++static omv_t g_om[2]; static omv_val_t g_omv[2]; static int g_omn, g_omok[2], g_omfout[2]; static long g_omt[2];      /* under g_zxm */
++static struct { short q[ZO_Q]; long dag; double wh, som, nul[2], piek; zdag_t h[ZO_D]; int n; long t; } g_zd;             /* q: mean watts of every quarter, -1 = not seen; also under g_zxm */
++static int g_zxnaan, g_zxv;
++static struct { omv_t l[8]; int n, st; volatile int pct, stop; } g_zz;                                                  /* the search: st 1 busy, 2 done */
++static void zx_cfg_save(void) { int fd = open(ZO_CFG ".new", O_WRONLY | O_CREAT | O_TRUNC, 0600); if (fd < 0) return; FILE * f = fdopen(fd, "w"); if (!f) { close(fd); return; } for (int i = 0; i < g_omn; i++) fprintf(f, "omvormer=%s %d %d %u %s\nwie=%s\nsleutel=%s\n", OMV[g_om[i].kind].sleutel, g_om[i].port, g_om[i].unit, g_om[i].sn, g_om[i].ip, g_om[i].wie, g_om[i].key); if (fclose(f) == 0) rename(ZO_CFG ".new", ZO_CFG); }
++static void zx_cfg_load(void) { static int ld; if (ld) return; ld = 1; for (int i = 0; i < ZO_Q; i++) g_zd.q[i] = -1; char l[1500], k[24]; omv_t o; FILE * f = fopen(ZO_CFG, "r"); if (f) { while (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; memset(&o, 0, sizeof o); if (sscanf(l, "omvormer=%23s %d %d %u %15s", k, &o.port, &o.unit, &o.sn, o.ip) == 5 && g_omn < 2) { for (int i = 1; i < OV_N; i++) if (!strcmp(k, OMV[i].sleutel)) o.kind = i; if (o.kind) g_om[g_omn++] = o; } else if (!strncmp(l, "wie=", 4) && g_omn) snprintf(g_om[g_omn - 1].wie, sizeof g_om[0].wie, "%.39s", l + 4); else if (!strncmp(l, "sleutel=", 8) && g_omn) snprintf(g_om[g_omn - 1].key, sizeof g_om[0].key, "%.1399s", l + 8); } fclose(f); }
++    memset(l, 0, sizeof l); f = fopen(ZO_DAY, "r"); if (f) { long d; double w; while (fgets(l, sizeof l, f)) { if (sscanf(l, "nu %ld %lf %lf %lf %lf", &d, &g_zd.wh, &g_zd.nul[0], &g_zd.nul[1], &g_zd.piek) == 5) g_zd.dag = d; else if (!strncmp(l, "q ", 2)) { char * p = l + 2; for (int i = 0; i < ZO_Q; i++) { char * e; long v = strtol(p, &e, 10); if (e == p) break; g_zd.q[i] = (short)v; p = e; } } else if (sscanf(l, "%ld %lf", &d, &w) == 2 && g_zd.n < ZO_D) { g_zd.h[g_zd.n].d = d; g_zd.h[g_zd.n++].wh = w; } } fclose(f); } }
++static void zx_day_save(void) { FILE * f = fopen(ZO_DAY ".new", "w"); if (!f) return; fprintf(f, "nu %ld %.0f %.0f %.0f %.0f\nq", g_zd.dag, g_zd.wh, g_zd.nul[0], g_zd.nul[1], g_zd.piek); for (int i = 0; i < ZO_Q; i++) fprintf(f, " %d", g_zd.q[i]); fprintf(f, "\n"); for (int i = 0; i < g_zd.n; i++) fprintf(f, "%ld %.0f\n", g_zd.h[i].d, g_zd.h[i].wh); if (fclose(f) == 0) rename(ZO_DAY ".new", ZO_DAY); }
++/* one round of readings is in. g_zxm held */
++static void zx_tel(void) {
++    long t = (long)time(NULL), td = today_no(); if (t < 1700000000) return; static double sq; static int nq, qi = -1; struct tm m; time_t q = t; localtime_r(&q, &m); int k = m.tm_hour * 4 + m.tm_min / 15;
++    if (g_zd.dag != td) { if (g_zd.dag && g_zd.wh > 0) { if (g_zd.n == ZO_D) memmove(g_zd.h, g_zd.h + 1, sizeof g_zd.h[0] * (ZO_D - 1)), g_zd.n--; g_zd.h[g_zd.n].d = g_zd.dag; g_zd.h[g_zd.n++].wh = g_zd.wh; } g_zd.dag = td; g_zd.wh = g_zd.som = g_zd.piek = 0; g_zd.nul[0] = g_zd.nul[1] = 0; for (int i = 0; i < ZO_Q; i++) g_zd.q[i] = -1; qi = -1; }
++    double w = 0, d = 0; int alle = 1, een = 0; for (int i = 0; i < g_omn; i++) { if (g_omok[i]) { w += g_omv[i].w; een = 1; } double tot = g_omv[i].tot; if (g_omt[i] && g_omv[i].dag >= 0) d += g_omv[i].dag; else if (g_omt[i] && tot > 0) { if (g_zd.nul[i] <= 0 || g_zd.nul[i] > tot) g_zd.nul[i] = tot; d += tot - g_zd.nul[i]; } else alle = 0; }
++    if (g_zd.t && t > g_zd.t && t - g_zd.t < 900 && een) g_zd.som += w * (double)(t - g_zd.t) / 3600; if (een) g_zd.t = t; if (!alle || d > 2e6) d = g_zd.som; if (d > g_zd.wh) g_zd.wh = d;      /* an inverter that still tells yesterday's total in the morning: it drops by itself when the sun comes up */
++    if (een && m.tm_hour < 5 && w < 5) { g_zd.wh = 0; } if (w > g_zd.piek) g_zd.piek = w; if (k != qi) { qi = k; sq = 0; nq = 0; } if (een) { sq += w; nq++; g_zd.q[k] = (short)(sq / nq > 32000 ? 32000 : sq / nq); } static int sv; if (sv != m.tm_hour && m.tm_min > 2) { sv = m.tm_hour; zx_day_save(); } g_zxv++;
++}
++static void * zx_thread(void * u) {
++    (void)u; bg_thread_begin(BG_PRIO_WASTE); static omv_t o; char js[420]; for (;;) { int wait = 30; for (int i = 0; i < 2; i++) { pthread_mutex_lock(&g_zxm); int go = i < g_omn; if (go) o = g_om[i]; pthread_mutex_unlock(&g_zxm); if (!go) continue; omv_val_t v; int port = o.port, unit = o.unit; unsigned sn = o.sn; int ok = omv_read(&o, &v);
++            pthread_mutex_lock(&g_zxm); if (i < g_omn && !strcmp(g_om[i].ip, o.ip) && g_om[i].kind == o.kind) { g_omok[i] = ok; if (ok) { g_omv[i] = v; g_omt[i] = (long)time(NULL); g_omfout[i] = 0; if (port != o.port || unit != o.unit || sn != o.sn) { g_om[i].port = o.port; g_om[i].unit = o.unit; g_om[i].sn = o.sn; zx_cfg_save(); } } else g_omfout[i]++; if (g_omfout[i] > 10) wait = 180; } pthread_mutex_unlock(&g_zxm);
++            snprintf(js, sizeof js, "{\"app\":\"uitzicht\",\"slot\":%d,\"brand\":\"%s\",\"ok\":%d,\"power_w\":%.0f,\"today_wh\":%.0f,\"total_wh\":%.0f,\"msg\":\"%s\"}", i + 1, OMV[o.kind].sleutel, ok, v.w, v.dag, v.tot, ok ? "" : "geen antwoord, slaapt misschien"); solar_app_post(js); }
++        memset(&o, 0, sizeof o); pthread_mutex_lock(&g_zxm); int n = g_omn; if (n) zx_tel(); pthread_mutex_unlock(&g_zxm); if (!n) wait = 20; for (int s = 0; s < wait; s++) { sleep(1); if (g_omn && !g_omt[0] && !g_omfout[0]) break; } } return NULL;
++}
++static void * zx_zoek(void * u) { (void)u; char ip[40] = ""; ft_lan_ip(ip, sizeof ip); int n = ip[0] ? omv_find(ip, g_zz.l, 8, &g_zz.pct, &g_zz.stop) : 0; g_zz.n = n; __atomic_store_n(&g_zz.st, 2, __ATOMIC_RELEASE); return NULL; }
++static int zx_draad(void * (*f)(void *)) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 192 * 1024); int ok = pthread_create(&t, &a, f, NULL) == 0; if (ok) pthread_detach(t); pthread_attr_destroy(&a); return ok; }
++static void zx_run(void) { static int up;
++#ifdef SIM
++    const char * s = getenv("SIM_ZON"); if (up || !s) return; up = 1; if (s[0] == '1' || s[0] == '6') { g_omn = s[0] == '6' ? 2 : 1; g_om[0].kind = OV_GOODWE; snprintf(g_om[0].wie, 40, "GoodWe"); snprintf(g_om[0].ip, 16, "192.168.1.40"); g_om[1] = g_om[0]; g_om[1].kind = OV_ENPHASE; snprintf(g_om[1].wie, 40, "Enphase"); time_t q = time(NULL); struct tm m; localtime_r(&q, &m); int nu = m.tm_hour * 4 + m.tm_min / 15; for (int i = 0; i < ZO_Q; i++) { float x = (i / 4.0f - 13.4f) / 4.1f; g_zd.q[i] = i > nu || fabsf(x) > 1.6f ? -1 : (short)(3300 * expf(-x * x * 1.9f) * (i % 9 == 4 ? 0.55f : i % 7 == 2 ? 0.8f : 1)); if (g_zd.q[i] > 0) g_zd.wh += g_zd.q[i] / 4.0; } g_omv[0].w = g_zd.q[nu] > 0 ? g_zd.q[nu] : 0; g_omv[0].dag = g_zd.wh; g_omv[0].tot = 18432000; g_omv[1] = g_omv[0]; g_omok[0] = g_omok[1] = 1; g_omt[0] = g_omt[1] = time(NULL); g_zd.dag = today_no(); static const float P[13] = { 14.2f, 9.1f, 18.8f, 21.5f, 6.4f, 12.9f, 19.7f, 22.3f, 16.1f, 4.8f, 11.2f, 20.6f, 17.9f }; for (int i = 0; i < 13; i++) { g_zd.h[i].d = today_no() - 13 + i; g_zd.h[i].wh = P[i] * 1000; } g_zd.n = 13; g_zd.piek = 3280; }
++    if (s[0] == '2') { g_zz.st = 1; g_zz.pct = 46; } if (s[0] == '3') { g_zz.st = 2; g_zz.n = 3; static const int K[3] = { OV_SUNSPEC, OV_ENPHASE, OV_HOMEWIZ }; static const char * const W3[3] = { "SolarEdge SE5000H", "Enphase, vraagt een sleutel", "HomeWizard" }; for (int i = 0; i < 3; i++) { g_zz.l[i].kind = K[i]; snprintf(g_zz.l[i].wie, 40, "%s", W3[i]); snprintf(g_zz.l[i].ip, 16, "192.168.1.%d", 31 + i * 9); } } if (s[0] == '4') g_zz.st = 2; (void)zx_thread; (void)zx_zoek; (void)zx_draad;
++#else
++    if (up || !g_omn) return; up = zx_draad(zx_thread);
++#endif
++}
++static int zx_nacht(const struct tm * m) { int a = 7, b = 0, c = 20, d = 0; weather_lock(); if (weather_ext_count > 0) { sscanf((const char *)weather_ext[0].sunrise, "%d:%d", &a, &b); sscanf((const char *)weather_ext[0].sunset, "%d:%d", &c, &d); } weather_unlock(); int n = m->tm_hour * 60 + m->tm_min; return n < a * 60 + b || n > c * 60 + d; }
++static double zx_w(void) { double w = 0; pthread_mutex_lock(&g_zxm); for (int i = 0; i < g_omn; i++) if (g_omok[i]) w += g_omv[i].w; pthread_mutex_unlock(&g_zxm); return w; }
++static void zx_kw(double w, char * o, size_t n) { if (w < 1000) snprintf(o, n, "%.0f W", w); else snprintf(o, n, "%.1f kW", w / 1000); comma(o); }
++static void zon_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col) { *ic = I_SUN; *col = 0xffd98a; double w = zx_w(); if (!g_omn) { snprintf(v, n, "Zonnepanelen"); snprintf(t, m, "zoek je omvormer in de app"); return; } zx_kw(w, v, n); snprintf(t, m, "%.1f kWh van de zon", g_zd.wh / 1000); comma(t); }
++
++static int ap_zon(void) { static int k = -1; if (k < 0) for (k = 0; k < APN - 1 && AP[k].go != zon_open; k++); return k; }
++
++/* ---------- the screens ---------- */
++enum { ZP_NU, ZP_KEUS, ZP_HULP };
++static struct { lv_obj_t * r, * box, * bar, * pc, * nu, * zin; lv_timer_t * tm; lv_img_dsc_t im; int pg, soort, seen, zst; } g_zp; static void zx_fill(void); static char g_zxmis[90];
++static void zx_go(lv_event_t * e) { g_zp.pg = (int)(intptr_t)lv_event_get_user_data(e); g_zxmis[0] = 0; A11_ASYNC(zx_fill); }
++static void zx_find(lv_event_t * e) { (void)e; if (g_zz.st == 1) return; g_zp.pg = ZP_NU; memset(g_zz.l, 0, sizeof g_zz.l); g_zz.n = 0; g_zz.pct = g_zz.stop = 0; g_zz.st = 1;
++#ifndef SIM
++    if (!zx_draad(zx_zoek)) g_zz.st = 0;
++#endif
++    A11_ASYNC(zx_fill); }
++static int zx_in(const omv_t * o) { for (int i = 0; i < g_omn; i++) if (!strcmp(g_om[i].ip, o->ip) && g_om[i].kind == o->kind) return i; return -1; }
++static void zx_weg(int i) { if (i == 0) { g_om[0] = g_om[1]; g_omv[0] = g_omv[1]; g_omok[0] = g_omok[1]; g_omt[0] = g_omt[1]; g_omfout[0] = g_omfout[1]; g_zd.nul[0] = g_zd.nul[1]; } g_omn--; g_omok[1] = 0; g_omt[1] = 0; g_omfout[1] = 0; g_zd.nul[1] = 0; memset(&g_om[1], 0, sizeof g_om[1]); }
++static int zx_zet(const omv_t * o) { pthread_mutex_lock(&g_zxm); int i = zx_in(o), ok = 1; if (i >= 0) zx_weg(i); else if (g_omn < 2) { g_om[g_omn] = *o; g_omok[g_omn] = 0; g_omt[g_omn] = 0; g_omfout[g_omn] = 0; g_omn++; } else ok = 0; zx_cfg_save(); pthread_mutex_unlock(&g_zxm); if (g_omn && !g_zxnaan) { g_zxnaan = 1; g_ap_off[ap_zon()] = 0; cfg_save(); } zx_run(); return ok; }
++static void zx_kies(lv_event_t * e) { int i = (int)(intptr_t)lv_event_get_user_data(e); if (i < g_zz.n && !zx_zet(&g_zz.l[i])) snprintf(g_zxmis, sizeof g_zxmis, "Twee tegelijk is het meeste. Zet er eerst een uit."); else g_zxmis[0] = 0; A11_ASYNC(zx_fill); }
++static void zx_klaar(lv_event_t * e) { (void)e; g_zz.st = 0; g_zp.pg = ZP_NU; A11_ASYNC(zx_fill); }
++static void zx_stop(lv_event_t * e) { (void)e; pthread_mutex_lock(&g_zxm); while (g_omn) zx_weg(0); zx_cfg_save(); pthread_mutex_unlock(&g_zxm); g_zz.st = 0; A11_ASYNC(zx_fill); }
++static void zx_soort(lv_event_t * e) { g_zp.soort = (int)(intptr_t)lv_event_get_user_data(e); g_zp.pg = ZP_HULP; A11_ASYNC(zx_fill); }
++static void zx_adres(const char * t) { int a, b, c, d; char x; if (sscanf(t, " %d.%d.%d.%d %c", &a, &b, &c, &d, &x) != 4 || a < 1 || a > 254 || (unsigned)b > 255 || (unsigned)c > 255 || d < 1 || d > 254) { snprintf(g_zxmis, sizeof g_zxmis, "Dat is geen adres. Schrijf het zo: 192.168.1.40"); zx_fill(); return; } static omv_t o; memset(&o, 0, sizeof o); o.kind = g_zp.soort; snprintf(o.ip, sizeof o.ip, "%d.%d.%d.%d", a & 255, b & 255, c & 255, d & 255); g_zxmis[0] = 0; if (zx_in(&o) < 0 && !zx_zet(&o)) snprintf(g_zxmis, sizeof g_zxmis, "Twee tegelijk is het meeste. Zet er eerst een uit."); else { g_zz.st = 0; g_zp.pg = ZP_NU; } zx_fill(); }
++static void zx_kb(lv_event_t * e) { (void)e; g_kbn = "Bijvoorbeeld 192.168.1.40"; kb_open("Adres van je omvormer", zx_adres); }
++
++/* the key of an Enphase, pasted on a phone: http://<toon>:10081/omvormer */
++static struct { char code[8]; long until; int bad, st; } g_zk2; static pthread_mutex_t g_zkm = PTHREAD_MUTEX_INITIALIZER;
++static int zk_live(void) { return g_zk2.code[0] && (long)time(NULL) < g_zk2.until && g_zk2.bad < 8; }
++int wxbg_zon_open(void) { pthread_mutex_lock(&g_zkm); int r = zk_live(); pthread_mutex_unlock(&g_zkm); return r; }
++void wxbg_zon(const char * code, const char * key, char * o, size_t n) {
++    pthread_mutex_lock(&g_zkm); int live = zk_live(), right = live && !strcmp(code, g_zk2.code); if (live && !right) g_zk2.bad++; pthread_mutex_unlock(&g_zkm); size_t k = strlen(key); int ok = k > 40 && k < sizeof g_om[0].key; for (const char * p = key; *p; p++) if (!isalnum((unsigned char)*p) && !strchr("._-=", *p)) ok = 0;
++    if (!live || !right || !ok) { snprintf(o, n, "{\"ok\":0,\"tekst\":\"%s\"}", !live ? "De code is verlopen. Tik op de Toon opnieuw op Sleutel plakken." : !right ? "Die cijfers kloppen niet. Kijk op het scherm van de Toon." : "Dit lijkt geen sleutel. Kopieer hem helemaal, zonder spaties."); return; }
++    int g = 0; pthread_mutex_lock(&g_zxm); for (int i = 0; i < g_omn; i++) if (g_om[i].kind == OV_ENPHASE) { snprintf(g_om[i].key, sizeof g_om[i].key, "%s", key); g_omfout[i] = 0; g_omt[i] = 0; g = 1; } if (g) zx_cfg_save(); pthread_mutex_unlock(&g_zxm); pthread_mutex_lock(&g_zkm); if (g) { g_zk2.code[0] = 0; g_zk2.st = 1; } pthread_mutex_unlock(&g_zkm); snprintf(o, n, g ? "{\"ok\":1}" : "{\"ok\":0,\"tekst\":\"Kies op de Toon eerst de Enphase.\"}");
++}
++static void zx_plak(lv_event_t * e) { (void)e; unsigned v = 0; FILE * f = fopen("/dev/urandom", "r"); if (f) { if (fread(&v, sizeof v, 1, f) != 1) v = 0; fclose(f); } if (!v) return; pthread_mutex_lock(&g_zkm); snprintf(g_zk2.code, sizeof g_zk2.code, "%06u", v % 1000000); g_zk2.until = (long)time(NULL) + 900; g_zk2.bad = g_zk2.st = 0; pthread_mutex_unlock(&g_zkm); A11_ASYNC(zx_fill); }
++
++static void zx_line(lv_obj_t * o, int y, const char * a, const char * b, int x, int w) { lv_obj_t * l = app_txt(o, &pn_text, PC_SOFT, x, y, w, 0); lv_label_set_text(l, a); l = app_txt(o, &pn_title, PC_TXT, x, y + 26, w, 0); lv_label_set_text(l, b); }
++static void zx_fill(void) {
++    if (!g_zp.r) return; lv_obj_t * o = a11_box(g_zp.r, &g_zp.box), * l, * z; g_zp.bar = g_zp.pc = g_zp.nu = g_zp.zin = NULL; char b[160], c[80]; pthread_mutex_lock(&g_zxm); const int n = g_omn; static omv_t om[2]; om[0] = g_om[0]; om[1] = g_om[1]; int ok = g_omok[0] || g_omok[1], fout = n && (g_omfout[0] || (n > 1 && g_omfout[1])), ooit = g_omt[0] || g_omt[1]; double tot = 0; for (int i = 0; i < n; i++) if (g_omv[i].tot > 0) tot += g_omv[i].tot; typeof(g_zd) d = g_zd; g_zp.seen = g_zxv; pthread_mutex_unlock(&g_zxm); g_zp.zst = g_zz.st;
++    int sleutel = 0; for (int i = 0; i < n; i++) if (om[i].kind == OV_ENPHASE && !om[i].key[0] && !g_omt[i]) sleutel = 1; if (!g_zp.im.data) pic_get(&g_zp.im, "gr_zon", 300);
++    if (g_zp.pg == ZP_KEUS) { pn_lbl(o, &pn_text, PC_SOFT, 48, 2, "Welk merk staat erop? Dan vertelt de Toon wat je moet doen."); for (int i = 1, k = 0; i < OV_N; i++, k++) pill(o, 46 + (k % 3) * 314, 38 + (k / 3) * 62, 304, 52, OMV[i].naam, zx_soort, i); pill(o, 46, 474, 180, 48, "Terug", zx_go, ZP_NU); return; }
++    if (g_zp.pg == ZP_HULP) { pn_lbl(o, &pn_big, PC_TXT, 46, 10, OMV[g_zp.soort].naam); a11_wrap(o, &pn_title, PC_SOFT, 48, 84, 900, OMV[g_zp.soort].hulp); a11_wrap(o, &pn_text, PC_SOFT, 48, 236, 900, "Het adres staat in de app van je router, bij de aangesloten apparaten. Geef de omvormer daar een vast adres, dan blijft het werken."); chip_on(pill(o, 46, 326, 300, 60, "Vul het adres in", zx_kb, 0), 1); if (g_zxmis[0]) pn_lbl(o, &pn_text, 0xffb27a, 370, 344, g_zxmis); pill(o, 46, 474, 180, 48, "Terug", zx_go, ZP_KEUS); return; }
++    if (g_zz.st == 1) { pn_lbl(o, &pn_big, PC_TXT, 46, 60, "Even rondkijken in je netwerk"); a11_wrap(o, &pn_title, PC_SOFT, 48, 130, 880, "De Toon vraagt elk apparaat of het een omvormer is. Dat duurt een minuut of twee. Overdag vindt hij het meest: veel omvormers slapen in het donker."); card(o, 48, 262, 928, 16, 8, 0xffffff, 40); g_zp.bar = card(o, 48, 262, 16, 16, 8, C_ACC, 255); g_zp.pc = app_txt(o, &pn_text, PC_SOFT, 48, 294, 400, 0); return; }
++    if (g_zz.st == 2) { snprintf(b, sizeof b, g_zz.n == 1 ? "Eentje gevonden" : g_zz.n ? "%d gevonden" : "Niets gevonden", g_zz.n); pn_lbl(o, &pn_big, PC_TXT, 46, 0, b);
++        if (!g_zz.n) { a11_wrap(o, &pn_title, PC_SOFT, 48, 74, 900, "Is het donker? Probeer het dan overdag nog eens. Bij sommige merken moet je eerst iets aanzetten; kies je merk, dan zie je wat."); chip_on(pill(o, 46, 226, 280, 60, "Kies je merk", zx_go, ZP_KEUS), 1); pill(o, 346, 226, 240, 60, "Nog eens zoeken", zx_find, 0); pill(o, 606, 226, 160, 60, "Terug", zx_klaar, 0); return; }
++        l = pn_lbl(o, &pn_text, PC_SOFT, 48, 58, g_zxmis[0] ? g_zxmis : "Tik aan wat bij je zonnepanelen hoort. Het mogen er twee zijn."); if (g_zxmis[0]) lv_obj_set_style_text_color(l, lv_color_hex(0xffb27a), 0);
++        for (int i = 0; i < g_zz.n && i < 6; i++) { int on = zx_in(&g_zz.l[i]) >= 0; z = a11_tap(o, 46 + (i % 2) * 470, 96 + (i / 2) * 104, 458, 92, on ? 70 : 24, zx_kies, i); if (on) { lv_obj_set_style_border_width(z, 2, 0); lv_obj_set_style_border_color(z, lv_color_hex(C_ACC), 0); } l = app_txt(z, &pn_title, PC_TXT, 24, 12, 350, 0); lv_label_set_text(l, g_zz.l[i].wie[0] ? g_zz.l[i].wie : OMV[g_zz.l[i].kind].naam); l = app_txt(z, &pn_text, PC_SOFT, 25, 50, 350, 0); lv_label_set_text(l, g_zz.l[i].ip); z = card(z, 396, 28, 36, 36, 18, on ? C_ACC : 0xffffff, on ? 255 : 40); if (on) lv_obj_center(pn_lbl(z, &pn_ic24, 0x15233a, 0, 0, "\xEE\x86\x82")); }
++        chip_on(pill(o, 46, 440, 200, 60, "Klaar", zx_klaar, 0), 1); pill(o, 262, 440, 260, 60, "Staat er niet bij", zx_go, ZP_KEUS); return; }
++    if (!n) { if (g_zp.im.data) { z = lv_img_create(o); lv_img_set_src(z, &g_zp.im); lv_obj_set_pos(z, 668, 60); } pn_lbl(o, &pn_big, PC_TXT, 46, 30, "Wat doet de zon voor je?"); a11_wrap(o, &pn_title, PC_SOFT, 48, 106, 590, "De Toon leest je omvormer rechtstreeks uit, in je eigen netwerk. Geen account, geen wolk ertussen, en hij kijkt alleen mee."); chip_on(pill(o, 46, 286, 330, 66, "Zoek mijn omvormer", zx_find, 0), 1); pill(o, 392, 286, 230, 66, "Kies je merk", zx_go, ZP_KEUS); a11_wrap(o, &pn_text, PC_SOFT, 48, 390, 900, "SolarEdge, GoodWe, SMA, Huawei, Sungrow, Fronius, Enphase, Solis, Deye, Sofar, Omnik, Zeversolar, APsystems, Hoymiles, Kostal, Growatt, Solax en Victron. Of een HomeWizard- of Shelly-meter: daarmee werkt elk merk."); return; }
++    if (sleutel) { const int live = wxbg_zon_open(); char ip[40]; ft_lan_ip(ip, sizeof ip); pn_lbl(o, &pn_big, PC_TXT, 46, 20, "Je Enphase vraagt een sleutel"); a11_wrap(o, &pn_title, PC_SOFT, 48, 92, 900, "Nieuwere Envoys laten zich alleen met een sleutel uitlezen. Die maak je gratis bij Enphase, met het account van je zonnepanelen. Hij blijft een jaar geldig en staat alleen op deze Toon."); if (live) { snprintf(b, sizeof b, "Open op je telefoon:  %s:10081/omvormer", ip); pn_lbl(o, &pn_title, PC_TXT, 48, 250, b); pn_lbl(o, &pn_text, PC_SOFT, 48, 304, "En typ deze cijfers:"); pn_lbl(o, &pn_big, C_ACC, 46, 332, g_zk2.code); } else chip_on(pill(o, 46, 260, 300, 60, "Sleutel plakken", zx_plak, 0), 1); pill(o, 46, 462, 300, 50, "Andere omvormer", zx_stop, 0); return; }
++    /* the sun at work */
++    double w = 0; for (int i = 0; i < n; i++) if (g_omok[i]) w += g_omv[i].w; if (w < 1000) snprintf(b, sizeof b, "%.0f", w); else snprintf(b, sizeof b, "%.2f", w / 1000); comma(b); if (!ooit) snprintf(b, sizeof b, "0"); g_zp.nu = pn_lbl(o, &pn_temp, PC_TXT, 44, 6, b); lv_obj_update_layout(g_zp.nu); pn_lbl(o, &pn_big, C_ACC, 58 + lv_obj_get_width(g_zp.nu), 28, w < 1000 ? "W" : "kW");
++    { time_t q = time(NULL); struct tm m; localtime_r(&q, &m); int nacht = zx_nacht(&m); snprintf(b, sizeof b, "%s", !ooit ? fout ? "Je omvormer antwoordt nog niet. In het donker slaapt hij." : "De eerste meting komt eraan" : !ok || w < 5 ? nacht ? "De zon slaapt, je panelen ook" : "Even geen antwoord van je omvormer" : w > 0.85 * d.piek && w > 600 ? "Dit is het beste moment van vandaag" : w > 1500 ? "De zon doet goed haar best" : w > 300 ? "Er komt mooi wat binnen" : "Een beetje licht is ook licht"); l = app_txt(o, &pn_title, PC_SOFT, 48, 112, 560, 0); lv_label_set_text(l, b); }
++    snprintf(b, sizeof b, "%.1f kWh", d.wh / 1000); comma(b); zx_line(o, 12, "Vandaag", b, 640, 160); if (tot > 0) { if (tot >= 1e7) snprintf(b, sizeof b, "%.1f MWh", tot / 1e6); else snprintf(b, sizeof b, "%.0f kWh", tot / 1000); comma(b); zx_line(o, 12, "Sinds het begin", b, 820, 180); } zx_kw(d.piek, c, sizeof c); zx_line(o, 88, "Hoogste vandaag", c, 640, 170); snprintf(b, sizeof b, "%.0f km", d.wh / 1000 * 6); zx_line(o, 88, "Goed voor", b, 820, 90); pn_lbl(o, &pn_small, PC_SOFT, 916, 118, "elektrisch");
++    /* today, quarter by quarter, from five to ten */
++    const int X = 48, Y = 178, WW = 604, HH = 214; double mx = 500; for (int i = 0; i < ZO_Q; i++) if (d.q[i] > mx) mx = d.q[i]; gcard(o, X - 14, Y - 12, WW + 28, HH + 58); for (int i = 20; i < 88; i++) if (d.q[i] > 0) { int h = (int)(d.q[i] / mx * (HH - 20)) + 3, x = X + (i - 20) * WW / 68; z = card(o, x, Y + HH - h, 7, h, 3, 0xffe08a, 255); lv_obj_set_style_bg_grad_color(z, lv_color_hex(0xff8a3c), 0); lv_obj_set_style_bg_grad_dir(z, LV_GRAD_DIR_VER, 0); } card(o, X, Y + HH + 2, WW, 1, 0, 0xffffff, 70); for (int u = 6; u <= 21; u += 3) { snprintf(b, sizeof b, "%d uur", u); l = app_txt(o, &pn_small, PC_SOFT, X + (u - 5) * WW / 17 - 30, Y + HH + 10, 60, 2); lv_label_set_text(l, b); }
++    if (d.wh < 1 && !ok) { l = app_txt(o, &pn_text, PC_SOFT, X, Y + 90, WW, 2); lv_label_set_text(l, "Hier groeit straks de dag"); }
++    /* the last seven days */
++    gcard(o, 686, Y - 12, 304, HH + 58); double mw = d.wh > 1000 ? d.wh : 1000; for (int i = 0; i < d.n; i++) if (d.h[i].d > d.dag - 7 && d.h[i].wh > mw) mw = d.h[i].wh; static const char * const WD7[7] = { "zo", "ma", "di", "wo", "do", "vr", "za" }; for (int i = 0; i < 7; i++) { long q = today_no() - 6 + i; double v = i == 6 ? d.wh : -1; for (int k = 0; k < d.n; k++) if (d.h[k].d == q) v = d.h[k].wh; int x = 704 + i * 39; if (v > 0) { int h = (int)(v / mw * (HH - 44)) + 4; z = card(o, x, Y + HH - h, 28, h, 8, i == 6 ? C_ACC : 0xffffff, i == 6 ? 255 : 110); snprintf(b, sizeof b, v < 9950 ? "%.1f" : "%.0f", v / 1000); comma(b); l = app_txt(o, &pn_small, i == 6 ? C_ACC : PC_SOFT, x - 8, Y + HH - h - 22, 44, 2); lv_label_set_text(l, b); } else card(o, x, Y + HH - 4, 28, 4, 2, 0xffffff, 40); l = app_txt(o, &pn_small, i == 6 ? PC_TXT : PC_SOFT, x - 8, Y + HH + 10, 44, 2); lv_label_set_text(l, WD7[(int)((q + 4) % 7)]); }
++    snprintf(b, sizeof b, "%s%s%s, rechtstreeks uit je eigen netwerk", om[0].wie[0] ? om[0].wie : OMV[om[0].kind].naam, n > 1 ? " en " : "", n > 1 ? om[1].wie[0] ? om[1].wie : OMV[om[1].kind].naam : ""); l = app_txt(o, &pn_small, PC_SOFT, 48, 482, 640, 0); lv_label_set_text(l, b); pill(o, 700, 466, 290, 48, n > 1 ? "Omvormers wijzigen" : "Omvormer wijzigen", zx_find, 0);
++}
++static void zx_step(lv_timer_t * t) { (void)t; if (!g_zp.r) return; if (g_zz.st == 1) { ui_mark_activity(); if (g_zp.bar) { int p = g_zz.pct, w = 16 + p * 912 / 100; if (lv_obj_get_width(g_zp.bar) != w) lv_obj_set_width(g_zp.bar, w); char b[24]; snprintf(b, sizeof b, "%d%%", p); ui_label_set_text(g_zp.pc, b); } } if (g_zz.st != g_zp.zst || (g_zp.pg == ZP_NU && !g_zz.st && g_zxv != g_zp.seen)) zx_fill(); }
++static void zx_del(lv_event_t * e) { (void)e; if (g_zp.tm) lv_timer_del(g_zp.tm); a11_free(&g_zp.im); if (g_zz.st == 2) g_zz.st = 0; g_zz.stop = 1; memset(&g_zp, 0, sizeof g_zp); }
++static void zon_open(void) { if (g_zp.r) return; zx_run(); g_zp.r = app_scr("Zonnepanelen", zx_del); zx_fill(); g_zp.tm = lv_timer_create(zx_step, 700, NULL); ui_push_owned(g_zp.r); }
+diff --git a/lvgl_ui_recovered/src/zon_page.h b/lvgl_ui_recovered/src/zon_page.h
+new file mode 100644
+index 0000000..e929e5b
+--- /dev/null
++++ b/lvgl_ui_recovered/src/zon_page.h
+@@ -0,0 +1,7 @@
++/* http://<toon>:10081/omvormer : pasting the key of an Enphase. Only open while the Toon shows six digits. */
++static const char ZON_PAGE[] =
++"<!doctype html><html lang=nl><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=referrer content=no-referrer><title>Omvormer op de Toon</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:18px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;background:radial-gradient(90% 60% at 100% 0,#c4761f 0,transparent 70%),radial-gradient(90% 60% at 0 100%,#2a3f86 0,transparent 70%),#0d1430;background-attachment:fixed}main{max-width:640px;margin:auto;padding:34px 20px 70px}h1{font-weight:200;font-size:36px;line-height:1.15;margin:0 0 12px}p,li{color:#dbe5ff}ol{padding-left:22px}a{color:#ffe08a}input,textarea{width:100%;font:inherit;background:#0006;color:#fff;border:1px solid #ffffff50;border-radius:18px;padding:14px 16px;margin:6px 0 16px}textarea{height:150px;font-size:14px;word-break:break-all}button{font:inherit;border:0;border-radius:20px;padding:15px 26px;background:#fff;color:#15233a}#m{margin-top:18px;min-height:28px}</style></head><body><main>"
++"<h1>De sleutel van je Enphase</h1><ol><li>Open <a href='https://entrez.enphaseenergy.com' target=_blank rel=noopener>entrez.enphaseenergy.com</a> en log in met het account van je zonnepanelen.</li><li>Kies je systeem en je Gateway, en tik op <b>Create access token</b>.</li><li>Kopieer de lange tekst en plak hem hier.</li></ol>"
++"<form id=f><label>De zes cijfers op de Toon<input id=c inputmode=numeric maxlength=6 autocomplete=off required></label><label>De sleutel<textarea id=k autocomplete=off spellcheck=false required></textarea></label><button>Naar de Toon</button></form><div id=m role=status></div><p>De sleutel gaat rechtstreeks naar je eigen Toon en nergens anders heen.</p></main>"
++"<script>f.onsubmit=async e=>{e.preventDefault();m.textContent='Even geduld';try{let r=await fetch('/omvormer',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'c='+encodeURIComponent(c.value.trim())+'&k='+encodeURIComponent(k.value.replace(/\\s/g,''))}),j=await r.json();if(j.ok){f.hidden=true;m.textContent='Gelukt. Kijk maar op de Toon.'}else m.textContent=j.tekst}catch(x){m.textContent='Geen verbinding met de Toon.'}}</script></body></html>";
++static const char ZON_DICHT[] = "<!doctype html><html lang=nl><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Omvormer op de Toon</title><body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1430;color:#fff;font:20px/1.5 system-ui,sans-serif'><div style='max-width:460px;padding:30px'><h1 style='font-weight:200'>Deze pagina is dicht</h1><p>Open op de Toon de app Zonnepanelen en tik op Sleutel plakken.</p></div>";
