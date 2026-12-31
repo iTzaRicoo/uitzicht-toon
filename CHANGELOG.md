@@ -1,5 +1,25 @@
 # Wat is er veranderd
 
+## 9, 31 december 2026
+
+### Nieuw
+- **Maandbudget**: een bedrag voor stroom en een voor gas. Je ziet waar de maand op uitkomt en hoeveel je per dag nog hebt, en krijgt een seintje als het niet gaat lukken, als vier vijfde op is en als het op is.
+- **Vorig jaar**: dit jaar naast vorig jaar. Het gas is gecorrigeerd voor het weer, met de temperaturen van het KNMI-station bij jou in de buurt.
+- **Isolatierapport**: hoe traag je huis 's nachts afkoelt, en hoeveel gas er bij komt voor elke graad dat het kouder is. Schrijf op wat je aan je huis deed, dan zie je of het helpt. Pas als een verschil te groot is voor toeval, zegt de Toon dat het er is.
+- **Pakketjes**: wat er onderweg is en wanneer het komt. Vanzelf met de integraties voor PostNL, DHL, DPD en andere in Home Assistant, of zelf ingevoerd.
+- **Een kleur per gezinslid in de agenda**: per agenda, of vanzelf als de naam in de afspraak staat. Met een knop per persoon om alleen die te zien.
+- **Samen slim, laadpaal en thuisbatterij**: laden in de goedkoopste uren en op tijd klaar. Voor een batterij kies je drie scripts uit Home Assistant. Kies je ze niet, dan bestaan ze niet en gebeurt er niets.
+- **Lukt bijwerken niet?** Dan staat er in gewone woorden wat er misging en wat je kunt doen, ook na een herstart.
+
+### Verbeterd
+- Regels breken niet meer af midden in een getal.
+- Bij het installeren kun je nu alle apps weglaten, ook die van na versie 0.5.
+
+### Goed om te weten
+- Het isolatierapport vergelijkt je huis met zichzelf. Het is geen energielabel. Voor een oordeel over een verbouwing zijn minstens tien bruikbare nachten ervoor en erna nodig, en vaak meer.
+- Vorig jaar heeft een jaar gasmetingen op je Toon nodig. De berekening is uitgebreid nagerekend, maar nog niet gezien in een huis met jaren aan metingen.
+- Laadpaal en batterij zijn getest met een proefhuis in Home Assistant, niet met een echte laadpaal of batterij. De Toon telt de tijd dat er geladen wordt, niet wat er echt in gaat.
+
 ## 8, 31 december 2026
 
 Een uitgave zonder nieuwe apps. Alles van 7 is nog een keer nagelezen en op een echte Toon nagelopen, en wat niet klopte is hersteld.

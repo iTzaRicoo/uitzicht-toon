@@ -14,6 +14,20 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 9
+
+![Maandbudget, vorig jaar, isolatierapport, pakketjes en de agenda met kleuren](beelden/nieuw9.jpg)
+
+- **Maandbudget** voor stroom en gas, met een seintje op tijd
+- **Isolatierapport:** hoe goed houdt je huis zijn warmte vast, en helpt dat nieuwe glas?
+- **Vorig jaar:** gebruik je minder gas, of was het gewoon minder koud?
+- **Pakketjes:** wat er vandaag komt, met Home Assistant of zelf ingevoerd
+- **Een kleur per gezinslid** in de agenda
+- **Samen slim** kent nu ook een laadpaal en een thuisbatterij, als je die hebt en kiest
+- **Lukt bijwerken niet?** Dan staat er waarom, en wat je kunt doen
+
+[Alles wat er veranderd is](CHANGELOG.md)
+
 ## Nieuw in 8
 
 Geen nieuwe apps, wel een grondige controle: alles van 7 is nagelezen en op een echte Toon nagelopen. Het slot van het kinderscherm, alarmen over een open bericht, codes, Samen slim en meer zijn verbeterd. [De hele lijst](CHANGELOG.md).
@@ -66,6 +80,8 @@ Wat kost stroom vandaag, wanneer schijnt de zon op je panelen, wie is er thuis? 
 - niemand thuis: de verwarming naar Weg, en terug zodra de eerste thuiskomt
 - een raam open: de verwarming wacht even
 - een apparaat op het goedkoopste moment aan, en daarna weer uit
+- je auto laden in de goedkoopste uren, en op tijd klaar
+- een thuisbatterij laden als stroom goedkoop is, en laten leveren als hij duur is
 
 Alles staat uit tot jij het aanzet, en koos je zelf een temperatuur, dan blijft hij ervan af.
 

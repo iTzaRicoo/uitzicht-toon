@@ -11,6 +11,8 @@ Verbruik, temperaturen, boodschappen, briefjes, klusjes, foto's, tekeningen, age
 |---|---|---|
 | Weer en regen | Buienradar | je plaats, als coordinaat |
 | App Buiten: lucht, pollen, zonkracht | Open-Meteo | je plaats, afgerond |
+| Isolatierapport: hoe koud het de afgelopen nachten was | Open-Meteo | je plaats, afgerond |
+| Vorig jaar en Isolatierapport: temperaturen per dag | de server van FreeToon (cijfers van het KNMI) | alleen het nummer van het weerstation, niet je plaats |
 | Afvalkalender | adressenregister van het Kadaster en je afvalinzamelaar | postcode en huisnummer |
 | Stroomprijzen | EnergyZero of easyEnergy | niets persoonlijks |
 | Weercodes | MeteoAlarm | niets |

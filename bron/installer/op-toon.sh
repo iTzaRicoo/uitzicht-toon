@@ -679,5 +679,5 @@ hoofd() {
   start_werk; if [ -z "$WAT" ]; then status; case "$MODEL" in 1|2) ;; *) exit 1 ;; esac; WAT=install; fi
   case "$WAT" in install|update|herstel) installeer ;; terug|verwijder) terug ;; status) status ;; diagnose) diagnose ;; pwa) alleen_pwa ;; esac; exit 0
 }
-APPS="vandaag weer radar agenda aftel vertrek boodschap timer herinner brief nieuws klus ballon reken eten verwarming ketel energie sluip kosten week klimaat slim onderhoud baby code wifi voetbal formule routine beurt dier teken foto memory vier tafels score dobbel sterren rust woord"
+APPS="vandaag weer radar agenda aftel vertrek boodschap timer herinner brief nieuws klus ballon reken eten verwarming ketel energie sluip kosten week klimaat slim onderhoud baby code wifi voetbal formule routine beurt dier teken foto memory vier tafels score dobbel sterren rust woord buiten files ovstoring water pakket stroom slimplan budget vorigjaar isolatie kamers zonnepaneel dagboek kind telefoon"
 hoofd "$@"

@@ -7,6 +7,8 @@ Alles gecontroleerd op 30-12-2026 met losse leesverzoeken voor een algemene plaa
 | Open-Meteo weer, `api.open-meteo.com/v1/forecast` | temperatuur, dauwpunt, gevoel, regen, wind, UV, grondtemperatuur per uur | hooguit 1x per uur, alleen als er iemand kijkt | gratis voor niet-commercieel gebruik (apps zonder abonnement of reclame), minder dan 10.000 verzoeken per dag, CC BY 4.0: bron noemen met verwijzing (open-meteo.com/en/terms en /licence) |
 | Open-Meteo lucht, `air-quality-api.open-meteo.com/v1/air-quality` | luchtindex, PM2,5, pollen (els, berk, gras, bijvoet, ambrosia) | direct na het weer | als hierboven, en CAMS (Copernicus) noemen. Pollen alleen in Europa en in het seizoen |
 | Open-Meteo dagen, `daily=precipitation_sum,et0_fao_evapotranspiration` | tuin water geven | 1x per 12 uur, april t/m september | als hierboven |
+| Open-Meteo uren terug, `hourly=temperature_2m&past_days=31` | Isolatierapport: buiten in de afgelopen nachten | 1x per dag, hooguit 1x per uur als het niet lukt | als hierboven |
+| KNMI-dagtemperaturen, via de server van FreeToon | Vorig jaar, Isolatierapport | hooguit 1x per uur, alleen als er iemand kijkt | KNMI |
 | Rijksoverheid, `opendata.rijksoverheid.nl/v1/infotypes/schoolholidays` | schoolvakanties t/m 2029-2030 | niet door de Toon: de tabel staat in `vrij_hart.h` | CC0 1.0 (veld `license` in het antwoord). Het adres met `/v1/sources/rijksoverheid/...` geeft nu 404 |
 | MeteoSwiss, "Threshold values for pollen load classes" (PDF, 10-01-2024) | indeling weinig / matig / veel per plant | alleen de grenswaarden, staan in `buiten_hart.h` | openbare publicatie, bron staat op het scherm |
 | Buienradar (bestond al) | regen de komende uren, kleding, weer morgen | ongewijzigd | ongewijzigd |
