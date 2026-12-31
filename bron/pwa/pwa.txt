@@ -1,6 +1,6 @@
-# gemaakt door pwa/maak.sh; bron: github.com/iTzaRicoo/pwa/releases/tag/v3.7.1, toon-op-afstand-v3.7.1.tgz ongewijzigd
-pwaversie=v3.7.1
-pwasom=337fcf45043955f45c19e40a927742687f873def3f8d69a3f0c55fc8d4bc8c09
-pwamaat=2741229
-pwakb=6492
-pwahttpdkb=5188
+# gemaakt door pwa/maak.sh; bron: github.com/iTzaRicoo/pwa/releases/tag/v3.8.0, toon-op-afstand-v3.8.0.tgz ongewijzigd
+pwaversie=v3.8.0
+pwasom=708d0f34c76b9d53468b035161514e53766386af5f27e142a1ddbfa9b54cd023
+pwamaat=577975
+pwakb=1336
+pwahttpdkb=17

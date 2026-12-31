@@ -1,5 +1,23 @@
 # Wat is er veranderd
 
+## 6, 31 december 2026
+
+### Nieuw
+- **Telefoon**: de app Toon op Afstand openen met een code, zien of hij werkt, en hem met een tik op je Toon zetten of bijwerken. Versie 3.8.0 is vijf keer zo klein en past nu ook op een Toon 1, waar hij voorrang heeft op uitzichten van andere steden.
+- **Files** (NDW), **OV-storingen** (OVapi) en **Waterstanden** (Rijkswaterstaat), en een kaart op het hoofdscherm als jouw weg of lijn geraakt wordt.
+- **Kinderen**: een eigen scherm met gekozen apps, speeltijd per dag en een slot.
+- **De Bollenstreek**, een nieuw 3D-landschap.
+- **FreeToon**: een kwartier proberen, voorgoed terug, of FreeToon bijwerken. Na een update van FreeToon komt Uitzicht vanzelf terug, zolang je voor Uitzicht hebt gekozen.
+
+### Anders
+- Gebouwd op FreeToon 1.0.52 (was 1.0.47).
+- Dagboek en Rekenen staan nu onder Gezin.
+- Naar buiten en vanbinnen heet deze versie weer hetzelfde: 6.
+
+### Goed om te weten
+- Files en OV-storingen vertellen wat er gemeld is; losse vertragingen per trein zitten er niet bij.
+- De tabellen met wegen, stations en meetpunten zijn van december 2026.
+
 ## 0.5 (bouw 5), 31 december 2026
 
 ### Sneller en zuiniger

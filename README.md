@@ -2,7 +2,7 @@
 
 ![Toon 2 aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
-**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En vijftig apps voor het hele gezin, zonder abonnement en zonder reclame.
+**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En bijna zestig apps voor het hele gezin, zonder abonnement en zonder reclame.
 
 Voor een geroote **Toon 1** of **Toon 2**. Nog niet geroot? [Dat doe ik voor je](https://toonrootentwente.nl). Gratis, open source, gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl).
 
@@ -14,26 +14,49 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
-## Nieuw in 0.5
+## Nieuw in 6
 
-**Sneller en zuiniger.** Een Toon 1 in rust heeft 18,6% in plaats van 42,9% van zijn processor nodig, een Toon 2 12,3% in plaats van 21,5%. Gemeten op twee echte Toons, een kwartier lang. [Alle metingen](PERFORMANCE.md).
+![Files, OV-storingen, Waterstanden, Kinderen, Telefoon en FreeToon](beelden/nieuw6.jpg)
 
-![Energiestroom, Buiten, Vakanties en Systeem](beelden/nieuw05.jpg)
-
-- **Slimme kaart:** een ding tegelijk dat er nu toe doet. 's Ochtends wat je aantrekt en welke container, 's avonds het weer van morgen
-- **Energiestroom:** zie waar je stroom vandaan komt en heen gaat, wat de maand gaat kosten, en wat het einde van salderen voor jou betekent
-- **Buiten:** hoe lang blijft het droog, pollen, zonkracht, schone lucht, en het beste uur om te wandelen of te fietsen
-- **Vakanties, vier kookwekkers, een avondrondje** en op tijd de deur uit
-- **Zonnepanelen van 48 merken**, tot vier omvormers tegelijk. [Welke, en hoe getest](OMVORMERS.md)
-- **Levende landschappen:** de lucht volgt de echte zon, lampen gaan een voor een aan, maan en heldere sterren staan op hun plek, en elke dag loopt er iets anders langs. Met bijzondere dagen, van Koningsdag tot 4 mei
-
-![Zes bijzondere dagen](beelden/dagen05.jpg)
-
-- **Systeem:** hoe gaat het met je Toon, en hoeveel mag hij tekenen: Eco, Gebalanceerd, Premium of vanzelf
-- **De telefoon-app [Toon op Afstand](https://github.com/iTzaRicoo/pwa) zit erbij**
-- **Installeren kan nu ook op de Toon zelf**, zonder computer
+- **Je telefoon als afstandsbediening:** de app Toon op Afstand zit er nu echt in, ook op een Toon 1. Scan de code op het scherm en klaar
+- **Files, OV-storingen en Waterstanden,** met echte gegevens van NDW, de vervoerders en Rijkswaterstaat
+- **Een kinderprofiel:** hun eigen scherm met alleen wat jij goed vindt, een speeltijd per dag, en een slot op de thermostaat
+- **Een nieuw 3D-landschap:** de Bollenstreek
+- **FreeToon bijwerken kan nu ook,** en Uitzicht komt daarna vanzelf terug
+- **Altijd terug:** probeer een kwartier de gewone FreeToon, of ga voorgoed terug, met een tik
+- **Gebouwd op FreeToon 1.0.52,** met alle verbeteringen van de makers
 
 [Alles wat er veranderd is](CHANGELOG.md)
+
+## Bedien je Toon met je telefoon
+
+![Toon op Afstand: bedienen, grafieken, uurprijzen, slim schakelen, stekkers en meldingen](beelden/telefoon-app.jpg)
+
+De app **[Toon op Afstand](https://github.com/iTzaRicoo/pwa)** staat op je Toon zelf. Geen account, geen winkel: open op je Toon Apps, Toon, Telefoon en scan de code. Zet de pagina op je beginscherm en het is een app.
+
+- Thermostaat, weekprogramma, vakantie en boost
+- Grafieken van stroom, gas en water, en wat het kost
+- Uurprijzen, en stekkers die vanzelf aangaan op goedkope uren of eigen zonnestroom
+- Een melding bij rook, ketelstoring, een lage waterdruk of kou in huis
+- Ook onderweg, veilig via Tailscale, zonder iets open te zetten in je router
+
+Hij is 1,4 MB en heeft op een Toon 1 voorrang: is er te weinig ruimte, dan gaat er een uitzicht van een andere stad af.
+
+## Een scherm voor de kinderen
+
+![Het kinderscherm](beelden/kinderen.jpg)
+
+Tafels, memory, tekenen, sterren kijken: jij kiest wat mag en hoe lang. De thermostaat en de instellingen zijn dan niet te bereiken. NL-Alert en wekkers komen er wel door. Eruit? Hou het slot drie tellen vast, en als je wilt los je ook nog een rekensom op.
+
+## Snel en zuinig
+
+Sinds 0.5 heeft een Toon 1 in rust 18,6% in plaats van 42,9% van zijn processor nodig, een Toon 2 12,3% in plaats van 21,5%. Gemeten op twee echte Toons. [Alle metingen](PERFORMANCE.md)
+
+## Nieuw landschap: de Bollenstreek
+
+![De Bollenstreek in lente, zomer, herfst en winter](beelden/bollen.jpg)
+
+Tulpen in de lente, graan in de zomer, geploegde velden in de herfst en schaatsijs in de winter. Op een Toon 2 komt hij vanzelf mee. Op een Toon 1 haal je hem met twee tikken op in Mijn Toon, Uitzicht, als er ruimte is.
 
 ## Kijk hoe een dag voorbijkomt
 
@@ -53,12 +76,16 @@ Rotterdam, Utrecht, Den Haag, Groningen, Maastricht, Eindhoven, Nijmegen, Amster
 
 ![Alle apps](beelden/apps.jpg)
 
+![Energiestroom, Buiten en Systeem](beelden/nieuw05.jpg)
+
 ![Weer, zonnepanelen, energie en binnenklimaat](beelden/schermen.jpg)
 
+- **Onderweg:** files op jouw wegen, storingen op jouw lijn of station, en de bus bij jou voor de deur
+- **Buiten:** hoe lang blijft het droog, pollen, zonkracht, schone lucht en waterstanden
 - **Weer en Buienradar:** veertien dagen vooruit, en wanneer het droog is
 - **Afval:** vul je postcode in, de Toon vindt zelf je inzamelaar
 - **Zonnepanelen:** leest je omvormer rechtstreeks uit, zonder cloud
-- **Energie en ketel:** wat kost het nu, en wat gebruikt er stiekem stroom
+- **Energie en ketel:** waar komt je stroom vandaan, wat gaat de maand kosten, en wat gebruikt er stiekem stroom
 - **Gezin:** agenda van Google, iPhone of Outlook, boodschappen, klusjes, briefjes, wat eten we
 - **Kinderen:** tafels oefenen, memory, tekenen, en een ochtendlijstje met plaatjes
 - **En meer:** foto's, sterrenhemel, voetbal, timer, slaapritme van de baby
@@ -100,6 +127,18 @@ Beide manieren maken eerst een reservekopie, controleren de handtekening van de 
 
 ![De startvragen](beelden/startvragen.jpg)
 
+## Terug naar FreeToon
+
+![De app FreeToon](beelden/freetoon.jpg)
+
+Uitzicht is een laag over FreeToon heen. In Apps, Toon, FreeToon kun je:
+
+- **een kwartier gewoon FreeToon bekijken.** Daarna komt Uitzicht vanzelf terug, ook als je de stekker eruit haalt
+- **voorgoed terug.** Dat kan zonder internet, en je instellingen, briefjes en foto's blijven bewaard. Bedenk je je, dan is het in de shell een regel: `sh /mnt/data/uitzicht-terug.sh`
+- **FreeToon bijwerken.** Uitzicht zet zichzelf er daarna weer bovenop, met alles zoals het was
+
+Dat laatste gebeurt ook als je FreeToon op een andere manier bijwerkt. Heb je voor FreeToon gekozen, dan blijft Uitzicht weg.
+
 ## Verschil tussen Toon 1 en Toon 2
 
 | | Toon 1 | Toon 2 |
@@ -107,7 +146,7 @@ Beide manieren maken eerst een reservekopie, controleren de handtekening van de 
 | Alle apps | ja | ja |
 | Bewegend water, overgangen | stil water, geen overgangen | ja |
 | Landschappen | zoveel als er past | alle |
-| Telefoon-app erbij | alleen met genoeg vrije ruimte | ja |
+| Telefoon-app erbij | ja, gaat voor op uitzichten van andere steden | ja |
 
 ## Bijwerken met een tik
 
@@ -131,7 +170,7 @@ Geen account, geen reclame en geen meetgegevens naar ons. [Precies welke adresse
 
 **Blijft mijn verwarming gewoon werken?** Ja. De regeling van de Toon zelf blijft zoals hij is; Uitzicht is het scherm ervoor.
 
-**Waarom meldt mijn Toon "versie 5"?** Dat is 0.5. Vanbinnen telt hij in hele getallen door, zodat oudere versies hem herkennen.
+**Mag ik FreeToon gewoon bijwerken?** Ja. Uitzicht komt daarna vanzelf terug.
 
 **Kan ik terug?** Ja, met `--terug`. Je instellingen blijven bewaard.
 
@@ -139,7 +178,7 @@ Geen account, geen reclame en geen meetgegevens naar ons. [Precies welke adresse
 
 ## Bron
 
-- `bron/uitzicht-op-freetoon-1.0.47.patch`: alle wijzigingen, tegen FreeToon tag 1.0.47
+- `bron/uitzicht-op-freetoon-1.0.52.patch`: alle wijzigingen, tegen FreeToon tag 1.0.52
 - `bron/installer`: beide installatiescripts en hun test
 - `bron/pwa`: de telefoon-app, vaste versie
 - `bench`: de meetsoftware. Zelf bouwen: [BUILD.md](BUILD.md)

@@ -27,13 +27,24 @@ Begin altijd hiermee, op de Toon: `sh /mnt/data/op-toon.sh --status`. Beschadigd
 
 ## De telefoon-app
 
-- **"Past niet"**: de app heeft ongeveer 12 MB nodig. Op een Toon 1 is dat er zelden. `--install --pwa` probeert het toch en laat dan nieuwe landschappen voor.
+- **"Past niet"**: de app heeft 1,4 MB nodig, en er moet 1 MB vrij blijven. Op een Toon 1 maken uitzichten van andere streken er plaats voor. Lukt het dan nog niet, haal dan apps uit de App-winkel van FreeToon weg.
 - **"Werkte niet op deze Toon en is weer weggehaald"**: de zelftest van de app mislukte. Uitzicht heeft daar geen last van.
 - **Pagina opent niet**: staat je telefoon op hetzelfde netwerk? `sh /mnt/data/toon-pwa/app/selftest.sh` vertelt wat er mis is.
 
+## FreeToon en Uitzicht
+
+- **Na een update van FreeToon zie ik gewoon FreeToon**: wacht vijf minuten, dan komt Uitzicht vanzelf terug. Gebeurt dat niet, dan had je voor FreeToon gekozen, of er was geen plaats om Uitzicht te bewaren: `sh /mnt/data/op-toon.sh --install` zet hem er weer op, met je instellingen.
+- **Uitzicht wil niet op een nieuwe FreeToon**: dan blijft FreeToon staan. Kijk of er een nieuwe Uitzicht is.
+- **"De Toon is zelf al bezig"**: hij is aan het bijwerken of wisselen. Wacht tien minuten.
+
+## Het kinderscherm
+
+- **Hoe kom ik eruit?** Hou het slot rechtsboven drie tellen vast. Zette je de rekensom aan, dan komt die daarna.
+- **De Toon start steeds weer in het kinderscherm**: dat hoort zo, tot je het slot opent.
+
 ## Terug naar hoe het was
 
-- Naar gewoon FreeToon: `sh /mnt/data/op-toon.sh --terug`
+- Naar gewoon FreeToon: Apps, Toon, FreeToon. Of in de shell: `sh /mnt/data/op-toon.sh --terug`
 - Naar het oude Eneco-scherm: herstart de Toon en kies dat in het keuzemenu
 - Instellingen: bij elke wijziging komt er een back-up in `/mnt/data/uz_backup`; de laatste drie blijven. Terugzetten: `cd /mnt/data && gzip -dc uz_backup/instellingen-DATUM.tgz | tar xf -` en daarna de Toon herstarten
 

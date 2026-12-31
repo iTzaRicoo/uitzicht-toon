@@ -15,7 +15,10 @@ Verbruik, temperaturen, boodschappen, briefjes, klusjes, foto's, tekeningen, age
 | Stroomprijzen | EnergyZero of easyEnergy | niets persoonlijks |
 | Weercodes | MeteoAlarm | niets |
 | Nieuws | de nieuwsbron die je kiest | niets |
-| Bustijden | OVapi | de halte die je kiest |
+| Bustijden en OV-storingen | OVapi | de halte die je kiest; storingen: niets |
+| Files | NDW | niets, je wegen blijven op de Toon |
+| Waterstanden | Rijkswaterstaat | het meetpunt dat je bekijkt |
+| Is er een nieuwe FreeToon? | GitHub, als je de app FreeToon opent | niets |
 | Agenda | de link die jij zelf koppelt | die link |
 | Nieuwe versie | GitHub, eens per dag | niets |
 | Kaart en plaatsnaam bij de buienradar | OpenStreetMap | je plaats |

@@ -70,6 +70,10 @@ Een voorlaatste bouw van 0.5 draaide twee uur zonder ingreep, 's nachts. Geen va
 - Het streven was 20% minder werkgeheugen. Dat is niet gehaald: 0.5 bewaart juist drie achtergronden en de pictogrammen, zodat apps vlotter openen. Zakt het vrije geheugen onder 36 MB, dan doet hij dat niet.
 - Nieuwe landschappen inladen kost op beide Toons een korte piek, net als in versie 4.
 
+## Versie 6
+
+De voorlaatste bouw van versie 6 is op een Toon 1 acht minuten in rust gemeten: mediaan 15,0% processor (0.5: 15,3%), gemiddeld 19,3% (0.5: 18,6%), en Uitzicht zelf 2,5% (0.5: 3,3%). Dat verschil valt binnen de ruis: versie 6 is even zuinig. Op een Toon 2 is versie 6 niet opnieuw gemeten.
+
 ## Niet gemeten
 - Reactietijd vanaf de vinger tot het beeld, en opstarttijd na het aanzetten.
 - Temperatuur op Toon 1: dat model heeft geen meter die uit te lezen is.

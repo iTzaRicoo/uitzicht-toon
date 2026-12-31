@@ -18,6 +18,7 @@
 #    --ja                   geen vragen
 #    --plaats Utrecht       woonplaats voor het weer en de zon
 #    --zonder formule,vertrek   deze apps helemaal weglaten (--zonder geen: alles weer terug)
+#    --alleen-pwa           alleen de telefoon-app erbij zetten of bijwerken
 #    --pwa | --zonder-pwa   de telefoon-app Toon op Afstand wel of niet; zonder keuze: als er genoeg ruimte is
 #    --minder-uitzichten    op een volle Toon: alleen jouw uitzicht, dat van je streek en het dorp houden
 #    --offline MAP          alles uit een map halen in plaats van internet
@@ -31,7 +32,7 @@ BRON_VAST=https://github.com/iTzaRicoo/uitzicht-toon/releases/latest/download; B
 BUIEN=${UZ_BUIEN:-https://location.buienradar.nl/1.1/location/search}
 LOG=$R/uz-op-toon.log
 WAT=""; JA=0; DROOG=0; WPLAATS=""; WZONDER=""; PWA=vanzelf; OFF=""; MINDER=0; HMAP=""; HTOON=""
-FASE=begin; CA=""; SLOT=""; MELD=""; BEWAAR_OUD=0; WERKMAP=$W
+FASE=begin; CA=""; SLOT=""; SLOT2=""; MELD=""; BEWAAR_OUD=0; WERKMAP=$W
 
 # ---------- praten ----------
 log() { [ -n "$SLOT" ] && echo "$(date '+%F %T') $*" >> "$LOG"; return 0; }
@@ -72,7 +73,8 @@ fs_van() { [ -n "${UZ_FS:-}" ] && { echo "$UZ_FS"; return; }; awk -v p="$D" '$2 
 geheugen() { [ -n "${UZ_GEHEUGEN:-}" ] && { echo "$UZ_GEHEUGEN"; return; }; awk '/^MemAvailable:/ { a = $2 } /^(MemFree|Buffers|Cached):/ { s += $2 } END { print int(a ? a : s) }' /proc/meminfo 2>/dev/null; }
 in_lijst() { zoek=$1; shift; for y in "$@"; do [ "$zoek" = "$y" ] && return 0; done; return 1; }
 sleutel() {                                      # sleutel <bestand> <naam> <waarde>: een regel vervangen of toevoegen
-  K=$2 V=$3 awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; n = 0 } { if (index($0, k "=") == 1) { if (!n) print k "=" v; n = 1 } else print } END { if (!n) print k "=" v }' "$1" > "$1.uz" && [ -s "$1.uz" ] && cat "$1.uz" > "$1"; rm -f "${1:?}.uz"
+  [ -f "$1" ] || : > "$1"; r=$(($(grep -vc "^$2=" "$1") + 1))      # eerst een heel nieuw bestand, dan pas wisselen: een volle opslag kan je instellingen niet leegmaken
+  K=$2 V=$3 awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; n = 0 } { if (index($0, k "=") == 1) { if (!n) print k "=" v; n = 1 } else print } END { if (!n) print k "=" v }' "$1" > "$1.uz" 2>/dev/null; [ $(($(wc -l < "$1.uz"))) = $r ] && chmod 600 "$1.uz" && mv -f "$1.uz" "$1" && return 0; rm -f "${1:?}.uz"
 }
 cfg() { sed -n "s/^$1=//p" "$D/toonui.cfg" 2>/dev/null | head -n 1; }
 pcfg() { sed -n "s/^$1=//p" "$D/pano.cfg" 2>/dev/null | head -n 1; }
@@ -353,8 +355,8 @@ noordholland() {                                 # Amsterdam is er alleen voor w
 }
 streek() {                                       # hetzelfde lijstje als in het programma
   [ -n "$LAT" ] && [ -n "$LON" ] || { echo dorp; return; }
-  if noordholland; then awk -v a="$LAT" -v o="$LON" 'BEGIN { n = split("53.07 4.80 15 52.96 4.76 6 52.37 4.52 5 52.62 4.62 4 52.67 4.64 3 52.80 4.68 5 52.46 4.58 3", t, " "); r = "amsterdam"; for (i = 1; i < n; i += 3) { x = (o - t[i+1]) * 68; y = (a - t[i]) * 111.2; if (sqrt(x*x + y*y) < t[i+2]) r = "kust" } print r }'; return; fi
-  awk -v a="$LAT" -v o="$LON" 'BEGIN { n = split("51.92 4.48 30 rotterdam 52.08 4.31 28 denhaag 52.09 5.12 27 utrecht 52.29 6.75 27 twente 53.22 6.57 22 groningen 53.32 6.86 24 groningen 53.12 7.03 17 groningen 50.87 5.80 36 maastricht 51.20 5.98 18 maastricht 51.38 6.15 15 maastricht 51.44 5.48 26 eindhoven 51.69 5.30 14 eindhoven 51.57 5.07 17 eindhoven 51.58 4.78 15 eindhoven 51.84 5.86 21 nijmegen 51.98 5.91 19 nijmegen 51.50 3.61 34 kust 51.67 3.92 15 kust 52.24 4.43 7 kust 53.42 5.40 27 kust 53.46 6.05 20 kust", t, " "); b = 1; w = "dorp"; for (i = 1; i < n; i += 4) { x = (o - t[i+1]) * 68; y = (a - t[i]) * 111.2; d = sqrt(x*x + y*y) / t[i+2]; if (d < b) { b = d; w = t[i+3] } } print w }'
+  if noordholland; then awk -v a="$LAT" -v o="$LON" 'BEGIN { n = split("53.07 4.80 15 52.96 4.76 6 52.37 4.52 5 52.62 4.62 4 52.67 4.64 3 52.80 4.68 5 52.46 4.58 3", t, " "); r = "amsterdam"; for (i = 1; i < n; i += 3) { x = (o - t[i+1]) * 68; y = (a - t[i]) * 111.2; if (sqrt(x*x + y*y) < t[i+2]) r = "kust" } if (r == "amsterdam") { n = split("52.86 4.83 9 52.73 4.93 7", t, " "); for (i = 1; i < n; i += 3) { x = (o - t[i+1]) * 68; y = (a - t[i]) * 111.2; if (sqrt(x*x + y*y) < t[i+2]) r = "bollen" } } print r }'; return; fi
+  awk -v a="$LAT" -v o="$LON" 'BEGIN { n = split("51.92 4.48 30 rotterdam 52.08 4.31 28 denhaag 52.09 5.12 27 utrecht 52.29 6.75 27 twente 53.22 6.57 22 groningen 53.32 6.86 24 groningen 53.12 7.03 17 groningen 50.87 5.80 36 maastricht 51.20 5.98 18 maastricht 51.38 6.15 15 maastricht 51.44 5.48 26 eindhoven 51.69 5.30 14 eindhoven 51.57 5.07 17 eindhoven 51.58 4.78 15 eindhoven 51.84 5.86 21 nijmegen 51.98 5.91 19 nijmegen 51.50 3.61 34 kust 51.67 3.92 15 kust 52.24 4.43 7 kust 53.42 5.40 27 kust 53.46 6.05 20 kust 52.257 4.557 9 bollen 52.30 4.58 6 bollen 52.71 5.75 17 bollen 52.52 5.72 14 bollen", t, " "); b = 1; w = "dorp"; for (i = 1; i < n; i += 4) { x = (o - t[i+1]) * 68; y = (a - t[i]) * 111.2; d = sqrt(x*x + y*y) / t[i+2]; if (d < b) { b = d; w = t[i+3] } } print w }'
 }
 zoek_plaats() {                                  # woonplaats -> nummer en plek op de kaart, zoals FreeToon het zelf ook doet
   q=$(printf '%s' "$1" | tr -d '"\\&#?%\r\n' | sed "s/ /%20/g; s/'/%27/g"); [ -n "$q" ] || return 1
@@ -364,7 +366,7 @@ zoek_plaats() {                                  # woonplaats -> nummer en plek 
 }
 
 # ---------- welke beelden ontbreken er, en wat past er ----------
-WERELD="dorp rotterdam twente utrecht denhaag groningen maastricht eindhoven nijmegen kust amsterdam"
+WERELD="dorp rotterdam twente utrecht denhaag groningen maastricht eindhoven nijmegen bollen kust amsterdam"
 is_pers() { case "$FS" in ubifs|jffs2|yaffs*) return 0 ;; esac; return 1; }      # deze bestandssystemen persen zelf samen
 kb_van() { is_pers && c=1 || c=0; awk -v s="$1" -v c=$c '$3 == s { n = $2; if (c && $4 ~ /\.(txt|bin)$/) n = n / 2; t += n + 600 } END { print int(t / 1024) + (t > 0) }' "$W/anders"; }      # opslag (kB) die een set nog vraagt
 set_veld() { sed -n "s/^set$MODEL=//p" "$W/pakket.txt" | awk -F'|' -v s="$1" -v k="$2" '$1 == s { print $k; exit }'; }      # naam|bestand|bytes|sha256
@@ -377,6 +379,9 @@ vergelijk() {                                    # $W/inhoud -> $W/wil (alles be
   awk -v ef="$W/er" -v ff="$W/fout" 'BEGIN { while ((getline l < ef) > 0) er[l] = 1; while ((getline l < ff) > 0) fo[l] = 1 } !($4 in er) || ($4 in fo)' "$W/wil" > "$W/anders"
   HEEFT=$(awk '{ print $3 }' "$W/nakijken" | sort -u | tr '\n' ' '); ALLE=$(awk '{ print $3 }' "$W/inhoud" | sort -u | tr '\n' ' ')
 }
+maak_plaats() {                                  # maak_plaats <kB>: laat uitzichten van andere streken weg (WEGSETS) tot er zoveel is, of tot alleen het dorp, het gekozen uitzicht en dat van de streek over zijn
+  for s in $HEEFT; do [ "$PLEK" -lt "$1" ] || return 0; in_lijst $s basis dorp "$KEUZE" "$STREEK" $WEGSETS && continue; WEGSETS="$WEGSETS $s"; PWAWEG="$PWAWEG $s"; n=$(awk -v s=$s '$3 == s { t += $2 } END { print int(t / 1024) }' "$W/nakijken"); PLEK=$((PLEK + n)); done; [ "$PLEK" -ge "$1" ]
+}
 plan() {                                         # rekent uit wat er moet gebeuren en of het past; stopt voordat er iets veranderd is
   LAT=${LAT:-$(cfg weather_lat)}; LON=${LON:-$(cfg weather_lon)}; KEUZE=$(pcfg uitzicht); STREEK=$(streek); vergelijk
   DOEL=$(v "echt$MODEL"); PROG=0; [ "$(som "$D/toonui")" = "$DOEL" ] || PROG=1
@@ -386,7 +391,9 @@ plan() {                                         # rekent uit wat er moet gebeur
   PLEK=$VRIJ; progkb=0; if [ $PROG = 1 ]; then n=$(set_veld programma 3); progkb=$((${n:-6000000} / 1024)); is_pers && progkb=$((progkb * 6 / 10))
     [ -f "$D/toonui.prev" ] && [ "$(ls -l "$D/toonui.prev" | awk '{ print $2 }')" = 1 ] && { n=$(($(maat "$D/toonui.prev") / 1024)); is_pers && n=$((n / 2)); PLEK=$((PLEK + n)); }; fi      # de versie daarvoor mag weg
   WEGSETS=""; if [ $MINDER = 1 ]; then for s in $HEEFT; do in_lijst $s basis dorp "$KEUZE" "$STREEK" || { WEGSETS="$WEGSETS $s"; n=$(awk -v s=$s '$3 == s { t += $2 } END { print int(t / 1024) }' "$W/nakijken"); PLEK=$((PLEK + n)); }; done; fi
-  PLEK=$((PLEK - progkb)); PWAKB=0; [ "$PWA" != wil ] || { pwa_nodig; [ -n "$PWANU" ] && ! nieuwer "$PWAV" "$PWANU" || PWAKB=$PWAPLEK; PLEK=$((PLEK - PWAKB)); }
+  PWAKB=0; PWAWEG=""; if [ "$MODEL" = 1 ] && [ "$PWA" != niet ]; then pwa_nodig; if [ -n "$PWAV" ] && { [ -z "$PWANU" ] || nieuwer "$PWAV" "$PWANU"; }; then      # op een Toon 1 gaat de telefoon-app voor op uitzichten van andere streken
+    n=$(awk -v h=" $HEEFT basis " 'index(h, " " $3 " ") { t += $2 } END { print int(t / 1024) + 1 }' "$W/anders"); maak_plaats $((PWAPLEK + progkb + n + KRAP + 1000)); fi; fi
+  PLEK=$((PLEK - progkb)); [ "$PWA" != wil ] && [ -z "$PWAWEG" ] || { pwa_nodig; [ -n "$PWANU" ] && ! nieuwer "$PWAV" "$PWANU" || PWAKB=$PWAPLEK; PLEK=$((PLEK - PWAKB)); }
   MEE=""; LAAT=""; BIJ=0; for s in $(for x in basis $HEEFT; do echo $x; done | sort -u); do in_lijst $s $WEGSETS && continue; n=$(kb_van $s); [ $n = 0 ] || { MEE="$MEE $s"; BIJ=$((BIJ + n)); }; done
   # eerst wat er al staat gezond maken; past het naast de oude beelden, dan kunnen die bij een fout terug
   if [ $((PLEK - BIJ)) -ge $KRAP ]; then BEWAAR_OUD=1; PLEK=$((PLEK - BIJ)); else BEWAAR_OUD=0      # krap: dan tellen de nieuwe bestanden, en van de vervangen bestanden de grootste set
@@ -403,7 +410,7 @@ pwa_plan() {                                     # pwa_plan <kB vrij> -> PWAWAT:
   PWAWAT=nee; pwa_nodig; [ "$PWA" != niet ] || { PWAZEG="overgeslagen (--zonder-pwa)"; return; }
   [ -n "$PWAV" ] || { PWAZEG="zit niet in deze uitgave"; return; }
   if [ -n "$PWANU" ] && ! nieuwer "$PWAV" "$PWANU"; then PWAZEG="$PWANU staat er al, die blijft zoals hij is"; return; fi
-  marge=$KRAP; [ "$PWA" = wil ] || marge=$EXTRA
+  marge=$KRAP; [ "$PWA" = wil ] || [ "$MODEL" = 1 ] || marge=$EXTRA      # op een Toon 1 gaat hij voor
   if [ $(($1 - PWAPLEK)) -ge $marge ]; then PWAWAT=ja; PWAZEG="$PWAV komt erbij${PWANU:+ (nu $PWANU)}"
   else PWAZEG="past niet: $(mb $PWAPLEK) MB nodig en daarna nog $(mb $marge) MB vrij, er is $(mb "$1") MB"; fi
 }
@@ -420,7 +427,7 @@ toon_plan() {
 iets_te_doen() { [ $PROG = 1 ] || [ -n "$MEE" ] || [ $ZET = 1 ] || [ -n "$WEGSETS" ]; }
 
 # ---------- back-up en terugdraaien ----------
-EIGEN="toonui.cfg toonui_layout.cfg toonui_dim_layout.cfg toonui.tag pano.cfg uz_nieuw.txt uz_inhoud.gz"
+EIGEN="uz_keuze toonui.cfg toonui_layout.cfg toonui_dim_layout.cfg toonui.tag pano.cfg uz_nieuw.txt uz_inhoud.gz"
 backup() {                                       # de instellingen, briefjes en lijstjes, in een klein bestand; de laatste drie blijven
   mkdir -p "$D/uz_backup" || return 1; chmod 700 "$D/uz_backup"; b="$D/uz_backup/instellingen-$(date +%Y%m%d-%H%M%S).tgz"
   ( cd "$D" && L=""; for f in toonui.cfg toonui_layout.cfg toonui_dim_layout.cfg toonui.tag ui_choice pano*.cfg pano*.txt pano*.bin uz_nieuw.txt integrations/*/*.conf; do [ -f "$f" ] && L="$L $f"; done; [ -z "$L" ] || tar cf - $L ) | gzip -c > "$b.deel"
@@ -454,18 +461,28 @@ terugdraaien() {
     for f in $ORIG; do rm -f "${D:?}/${f:?}"; done
     [ $UIT = 0 ] || [ "$V" = 0 ] || echo "terug $V" > "$D/uz_klaar.txt"; fi
   if [ $FASE = wissel ] || [ $UIT = 1 ]; then beelden_terug; else let_op "Beelden die al binnen en goed zijn blijven staan; de volgende keer gaat het daar verder."; fi
-  sync; [ $FASE != wissel ] || { herstart; loopt && echo "  De Toon draait weer zoals daarvoor." || echo "  Het scherm start nog niet. Herstart de Toon via de shell met: reboot"; }
+  sync; [ $FASE != wissel ] || { herstart; loopt && echo "  De Toon draait weer zoals daarvoor." || echo "  Het scherm start nog niet. Herstart de Toon via de shell met: /sbin/reboot"; }
 }
 einde() {
   rc=$?; trap '' HUP INT TERM; trap - EXIT
   [ $rc = 0 ] || case $FASE in beelden|wissel) terugdraaien ;; esac
+  [ -z "${SLOT2:-}" ] || rm -rf "${SLOT2:?}"
   [ -z "$SLOT" ] || { [ $FASE = begin ] || rm -rf "${T:?}"; rm -rf "${W:?}" "${SLOT:?}"; }; [ -z "$HMAP" ] || rm -rf "${W:?}"
   exit $rc
+}
+bezet_slot() {                                   # hetzelfde slot als de Toon zelf gebruikt (uzbij.sh en de wachter): nooit twee tegelijk
+  [ -z "${UZ_SLOT:-}" ] || return 0; s=$R/uz-bezig; if ! mkdir "$s" 2>/dev/null; then o=$(cat "$s/pid" 2>/dev/null)
+    if [ -n "$o" ]; then tr '\0' ' ' < "/proc/$o/cmdline" 2>/dev/null | grep -q sh && return 1; else [ -n "$(find "$s" -maxdepth 0 -mmin +1 2>/dev/null)" ] || return 1; fi; rm -rf "${s:?}"; mkdir "$s" || return 1; fi; echo $$ > "$s/pid"; SLOT2=$s
+}
+wachter_weg() {                                  # FreeToon gekozen: niets zet Uitzicht nog vanzelf terug
+  echo freetoon > "$D/uz_keuze"; [ ! -x "$D/inittab_edit.sh" ] || "$D/inittab_edit.sh" drop uzwa > /dev/null 2>&1; rm -f "${D:?}/uz-wacht.sh" "${D:?}/uzbij.sh" "${D:?}/toonui.uitzicht" "${D:?}/uitzicht-terug.sh" "${D:?}/uz_tag"; rm -rf "${D:?}/uz_bewaard"
 }
 start_werk() {                                   # een tegelijk, en opruimen wat een vorige keer (stroom eraf) bleef liggen
   mkdir -p "$R"; s=$R/uz-op-toon.slot; if ! mkdir "$s" 2>/dev/null; then x=$(cat "$s/pid" 2>/dev/null); [ -n "$x" ] && kill -0 "$x" 2>/dev/null && mis "Dit script is al bezig (proces $x)."; rm -rf "${s:?}"; mkdir "$s" || mis "Kan niet beginnen in $R."; fi
   echo $$ > "$s/pid"; SLOT=$s; rm -rf "${W:?}"; mkdir -p "$W" || mis "Kan $W niet maken."; chmod 700 "$W"; : >> "$LOG"
-  ps w 2>/dev/null | grep -v grep | grep -q 'uzbij.sh zet' && mis "De Toon is zelf al aan het bijwerken. Wacht tot dat klaar is."; return 0
+  { [ $FASE != begin ] || [ $DROOG = 1 ]; } || bezet_slot || mis "De Toon is zelf al bezig (bijwerken of wisselen). Wacht tot dat klaar is."
+  ! grep -q " $D/toonui " /proc/mounts 2>/dev/null || mis "De Toon laat nu een kwartier FreeToon zien. Wacht tot Uitzicht terug is, of haal hem even van de stroom."
+  ps w 2>/dev/null | grep -v grep > "$W/ps"; grep -q 'uzbij.sh zet' "$W/ps" && ! grep -q "sleep ${UZ_RUIM:-600}" "$W/ps" && mis "De Toon is zelf al aan het bijwerken. Wacht tot dat klaar is."; return 0      # versies voor 6 kennen het slot niet; slaapt hij, dan is hij klaar
 }
 vorige_keer() {
   [ -d "$T" ] || return 0; [ $DROOG = 0 ] || { let_op "Een vorige keer is halverwege gestopt; dat wordt eerst opgeruimd."; return 0; }
@@ -523,25 +540,34 @@ instellen() {                                    # je eigen keuzes blijven; alle
   if [ ! -s "$q" ]; then { echo uitzicht=vanzelf; echo dim=0; echo regio=0; echo dorp=1; echo zuinig=0; echo dier=kat; echo indeling=1; echo start=1; echo auto=0; echo dieraan=1; echo agendaaan=0; echo ketelaan=0; echo regel=stroom; [ "$MODEL" = 1 ] && echo regel=kosten || echo regel=lucht; echo regel=belangrijk; echo appuit=geen; echo appweg=geen; } > "$q"; fi
   if [ -n "$WZONDER" ]; then in_lijst vertrek $WZONDER && x='^\(appweg=.*\|regel=bus\)$' || x='^appweg='; { grep -v "$x" "$q"; for y in $WZONDER; do echo "appweg=$y"; done; } > "$q.uz" && mv -f "$q.uz" "$q"; fi
 }
+indeling() {                                     # stond Uitzicht er eerder, dan jouw indeling van toen; anders die van een nieuwe Uitzicht
+  if [ -s "$D/pano.cfg" ] && [ -f "$D/uz_bewaard/toonui_layout.cfg" ]; then for f in toonui_layout.cfg toonui_dim_layout.cfg; do [ ! -f "$D/uz_bewaard/$f" ] || cp -p "$D/uz_bewaard/$f" "$D/$f"; done
+  elif [ -s "$D/pano.cfg" ] && [ -s "$D/toonui_layout.cfg" ] && [ "$(cat "$D/uz_keuze" 2>/dev/null)" = uitzicht ]; then :      # FreeToon is er buiten Uitzicht om overheen gezet
+  else p layout | tr '~' '\n' > "$D/toonui_layout.cfg"; p dimlayout | tr '~' '\n' > "$D/toonui_dim_layout.cfg"; fi
+}
 weglaten() {                                     # de plaatjes en gegevens van weggelaten apps
   while IFS= read -r x; do for f in "ico_$x.jpg" "ico_${x}_a.jpg" "kam_$x.jpg" "gr_$x.jpg" "gr_${x}_a.jpg"; do rm -f "${D:?}/wxart/${f:?}"; done; case $x in vertrek) rm -f "${D:?}/wxart/haltes.txt" ;; formule) rm -f "${D:?}/wxart/kam_formule1.jpg" ;; esac; done < "$W/weg"
 }
 bewaar_origineel() {                             # de gewone FreeToon; dezelfde namen als de installatie vanaf een computer, dus --terug werkt van beide kanten
+  ! is_uitzicht "$D/toonui" || return 1
   ORIG=toonui.origineel; rm -f "${D:?}/toonui.origineel"; ln "$D/toonui" "$D/toonui.origineel" 2>/dev/null || cp -p "$D/toonui" "$D/toonui.origineel" || return 1
   for f in toonui.cfg toonui_layout.cfg toonui_dim_layout.cfg toonui.tag; do [ -f "$D/$f" ] && [ ! -f "$D/$f.origineel" ] || continue; cp -p "$D/$f" "$D/$f.origineel" || return 1; ORIG="$ORIG $f.origineel"; done
 }
 programma() {
   kop "Overstappen"; zeg "Het scherm gaat even uit en start opnieuw. De verwarming werkt gewoon door."
-  if [ $PROG = 1 ]; then rm -f "${D:?}/toonui.prev" "${D:?}/toonui.nw"; gzip -dc "$PROGGZ" > "$D/toonui.nw" 2>/dev/null; sync; [ "$(som "$D/toonui.nw")" = "$DOEL" ] || mis "Het programma past niet op de opslag."; chmod 755 "$D/toonui.nw"; chown 0:0 "$D/toonui.nw" 2>/dev/null; klaar_met "$PROGGZ"; fi
+  x=0; ! is_uitzicht "$D/toonui" || x=1; [ $x = $UIT ] || mis "De Toon is intussen zelf gewisseld. Er is niets veranderd; begin opnieuw."
+  if [ $PROG = 1 ]; then rm -f "${D:?}/toonui.prev" "${D:?}/toonui.nw"; gzip -dc "$PROGGZ" > "$D/toonui.nw" 2>/dev/null; sync
+    if [ "$(som "$D/toonui.nw")" != "$DOEL" ] && [ $UIT = 0 ] && [ -f "$D/toonui.uitzicht" ]; then rm -f "${D:?}/toonui.uitzicht" "${D:?}/uitzicht-terug.sh" "${D:?}/toonui.nw"; sync; sleep "${UZ_WACHT:-4}"; gzip -dc "$PROGGZ" > "$D/toonui.nw" 2>/dev/null; sync; fi      # de bewaarde vorige Uitzicht pas opgeven als het anders niet past
+    [ "$(som "$D/toonui.nw")" = "$DOEL" ] || mis "Het programma past niet op de opslag."; chmod 755 "$D/toonui.nw"; chown 0:0 "$D/toonui.nw" 2>/dev/null; klaar_met "$PROGGZ"; fi
   zet_vast || mis "De instellingen veiligstellen lukte niet."; trap '' HUP INT TERM PIPE; echo wissel > "$T/fase"; FASE=wissel; ORIG=""      # vanaf hier niet meer halverwege stoppen, ook niet als de verbinding wegvalt
   if [ $PROG = 1 ]; then ln "$D/toonui" "$D/toonui.prev" 2>/dev/null || cp -p "$D/toonui" "$D/toonui.prev" || mis "Te weinig ruimte om de vorige versie te bewaren."; fi
-  if [ $UIT = 0 ]; then bewaar_origineel || mis "De gewone FreeToon bewaren lukte niet."; p layout | tr '~' '\n' > "$D/toonui_layout.cfg"; p dimlayout | tr '~' '\n' > "$D/toonui_dim_layout.cfg"; fi
+  if [ $UIT = 0 ]; then bewaar_origineel || mis "De gewone FreeToon bewaren lukte niet."; indeling; fi
   if [ $PROG = 1 ]; then mv -f "$D/toonui.nw" "$D/toonui" || mis "Het programma neerzetten lukte niet."; rm -f "${D:?}/toonui.good"; fi
-  echo "uitzicht-$V" > "$D/toonui.tag"; cp "$W/versie.txt" "$D/uz_nieuw.txt"; cp "$W/inhoud.gz" "$D/uz_inhoud.gz" 2>/dev/null; sync
+  echo uitzicht > "$D/uz_keuze"; echo "uitzicht-$V" > "$D/toonui.tag"; cp "$W/versie.txt" "$D/uz_nieuw.txt"; cp "$W/inhoud.gz" "$D/uz_inhoud.gz" 2>/dev/null; sync
   if [ $ZET = 1 ]; then [ $PROG = 0 ] || { herstart; sleep "${UZ_WACHT:-4}"; }; instellen || mis "De instellingen schrijven lukte niet."; weglaten; sync; fi
   herstart; zeg "Ik kijk of het goed blijft draaien (ongeveer een minuut)."
   loopt "$([ $PROG = 0 ] || echo nieuw)" || mis "Het nieuwe scherm bleef niet draaien."
-  FASE=klaar; [ $UIT = 0 ] || [ $PROG = 0 ] || echo "ok $V" > "$D/uz_klaar.txt"; rm -rf "${T:?}"; sync; trap 'exit 130' HUP INT TERM; goed "Uitzicht versie $VN draait"
+  FASE=klaar; rm -f "${D:?}/toonui.uitzicht" "${D:?}/uitzicht-terug.sh"; rm -rf "${D:?}/uz_bewaard"; [ $UIT = 0 ] || [ $PROG = 0 ] || echo "ok $V" > "$D/uz_klaar.txt"; rm -rf "${T:?}"; sync; trap 'exit 130' HUP INT TERM; goed "Uitzicht versie $VN draait"
   if [ $PROG = 1 ]; then if [ $UIT = 0 ]; then rm -f "${D:?}/toonui.prev"; elif [ "$MODEL" = 1 ]; then      # Toon 1 is klein: draait hij straks nog, dan mag de vorige versie weg
     nohup sh -c 'sleep "$1"; [ -d "/proc/$2" ] && [ "$(cat "$3/toonui.tag")" = "$4" ] && rm -f "${3:?}/toonui.prev"; sync' uz "${UZ_RUIM:-600}" "$oud" "$D" "uitzicht-$V" > /dev/null 2>&1 < /dev/null & fi; fi
 }
@@ -574,11 +600,13 @@ installeer() {
   vraag_jn "Zo doen?" || { echo "  Er is niets veranderd."; return 0; }
   kop "Voorbereiden"; backup && goed "Back-up van je instellingen: $BACKUP" || mis "De back-up maken lukte niet. Er is niets veranderd."
   PROGGZ=""; if [ $PROG = 1 ]; then haal_of_mis "$(v "prog$MODEL")" "$(v "som$MODEL")" "$(v "maat$MODEL")" "Het programma"; PROGGZ=$BESTAND; goed "Programma opgehaald en gecontroleerd"; fi
+  if [ -n "$PWAWEG" ]; then haal "$(p pwa)" "$(p pwasom)" "$(p pwamaat)" || { let_op "De telefoon-app ophalen lukt nu niet. Dan blijven je uitzichten gewoon staan."; PWA=niet; plan || te_krap; }; fi      # eerst binnen, dan pas uitzichten weg
   mkdir -p "$T" || mis "Kan $T niet maken."; [ $UIT = 0 ] || : > "$T/was_uitzicht"; echo beelden > "$T/fase"; FASE=beelden; beelden; programma
   pwa_erbij; script_bewaren && zeg "Dit script staat voor later in $D/op-toon.sh"
   kop "Klaar. Veel plezier met je Toon!"; [ "$(pcfg start)" != 1 ] || [ $NIEUW = 0 ] || zeg "Loop nu naar de Toon: daar staan vijf korte vragen klaar."
 }
 naar_freetoon() {                                # de bewaarde FreeToon terug; lukt dat niet, dan blijft Uitzicht staan
+  wachter_weg
   o=$D/toonui.origineel; if [ ! -f "$o" ]; then
     let_op "De gewone FreeToon is op deze Toon niet bewaard. Ik haal hem opnieuw op bij de makers."; lijsten "$MODEL"; n=$(som "$D/toonui"); freetoon_erbij; [ "$(som "$D/toonui")" != "$n" ] || mis "FreeToon terugzetten lukte niet."; else
     rm -f "${D:?}/toonui.uz" "${D:?}/toonui.prev"; ln "$o" "$D/toonui.uz" 2>/dev/null || cp -p "$o" "$D/toonui.uz" || mis "Te weinig ruimte om FreeToon terug te zetten."; chmod 755 "$D/toonui.uz"
@@ -617,7 +645,14 @@ diagnose() {                                     # alleen vaste vragen met een k
     if [ -d "$D/wxart" ]; then beelden_tel; echo "beelden: aantal=$(ls "$D/wxart" | wc -l | tr -d ' ') soorten=$(echo $HEEFT | wc -w | tr -d ' ') fout of weg=$x"; fi
     echo "telefoon-app=${PWANU:-nee}"
     if [ -n "$OFF" ]; then echo "internet: niet bekeken (--offline)"; elif krul "$B/versie.txt" -m 30 -o "$W/proef" > /dev/null; then echo "github: bereikbaar, certificaten van de Toon $([ -n "$CA" ] && echo "verouderd, de meegeleverde werken" || echo goed), nieuwste versie=$(sed -n 's/^versie=//p' "$W/proef" | head -n 1 | tr -cd 0-9)"; else echo "github: niet bereikbaar ($(netfout $rc))"; fi
-    echo "laatste regels van dit script:"; grep -viE 'woonplaats|dorp|amsterdam|kust|rotterdam|twente|utrecht|denhaag|groningen|maastricht|eindhoven|nijmegen' "$LOG" 2>/dev/null | tail -n 12 | sed 's/^/  /'; } 2>/dev/null | kuis
+    echo "laatste regels van dit script:"; grep -viE 'woonplaats|dorp|amsterdam|kust|rotterdam|twente|utrecht|denhaag|groningen|maastricht|eindhoven|nijmegen|bollen|lisse|hillegom' "$LOG" 2>/dev/null | tail -n 12 | sed 's/^/  /'; } 2>/dev/null | kuis
+}
+alleen_pwa() {                                   # alleen de telefoon-app; Uitzicht zelf blijft zoals het is. 3 = past niet
+  controle; [ $UIT = 1 ] || mis "Uitzicht staat nog niet op deze Toon. Gebruik --install."; kop "Uitgave ophalen"; lijsten "$MODEL"; online; KRAP=1000; EXTRA=1000; pwa_plan "$VRIJ"
+  case "$PWAZEG" in "past niet"*) if [ "$MODEL" = 1 ]; then      # een paar uitzichten van andere streken gaan er dan af
+    LAT=$(cfg weather_lat); LON=$(cfg weather_lon); KEUZE=$(pcfg uitzicht); STREEK=$(streek); vergelijk; PLEK=$VRIJ; WEGSETS=""; PWAWEG=""; if maak_plaats $((PWAPLEK + KRAP)); then zeg "Om plaats te maken gaan deze uitzichten eraf:$WEGSETS"; if [ $DROOG = 0 ]; then haal "$(p pwa)" "$(p pwasom)" "$(p pwamaat)" || { let_op "De telefoon-app ophalen lukt nu niet. Er is niets veranderd."; exit 4; }; for s in $WEGSETS; do awk -v s=$s '$3 == s { print $4 }' "$W/nakijken" | while IFS= read -r f; do rm -f "${D:?}/wxart/${f:?}"; done; done; sync; sleep 2; VRIJ=$(vrij_van "$D"); else VRIJ=$PLEK; fi; pwa_plan "$VRIJ"; fi; fi ;; esac
+  if [ $PWAWAT != ja ]; then zeg "Telefoon-app: $PWAZEG"; case "$PWAZEG" in *"staat er al"*) return 0 ;; *) exit 3 ;; esac; fi
+  [ $DROOG = 0 ] || { zeg "Telefoon-app: $PWAZEG"; kop "Proefronde: er is niets veranderd."; return 0; }; pwa_erbij || exit 4
 }
 haal_alles() {                                   # op een computer of Toon: alles voor een Toon in een map
   case "$HTOON" in 1|2) ;; *) mis "Zeg voor welke Toon: --haal MAP --toon 1 of --toon 2" ;; esac; MODEL=$HTOON; for c in curl openssl awk gzip; do heeft $c || mis "Hier ontbreekt $c."; done
@@ -630,7 +665,7 @@ haal_alles() {                                   # op een computer of Toon: alle
 hoofd() {
   opdracht() { [ -z "$WAT" ] || [ "$WAT" = "$1" ] || { echo "Kies een opdracht: --$WAT of --$1."; exit 2; }; WAT=$1; }
   while [ $# -gt 0 ]; do case "$1" in
-    --install|--installeer) opdracht install ;; --update|--bijwerken) opdracht update ;; --herstel) opdracht herstel ;; --verwijder) opdracht verwijder ;; --terug) opdracht terug ;; --status) opdracht status ;; --diagnose) opdracht diagnose ;;
+    --install|--installeer) opdracht install ;; --update|--bijwerken) opdracht update ;; --herstel) opdracht herstel ;; --verwijder) opdracht verwijder ;; --terug) opdracht terug ;; --status) opdracht status ;; --diagnose) opdracht diagnose ;; --alleen-pwa) opdracht pwa; PWA=wil ;;
     --haal) [ $# -gt 1 ] || { echo "Na --haal hoort een map."; exit 2; }; opdracht haal; HMAP=$2; shift ;; --toon) [ $# -gt 1 ] || { echo "Na --toon hoort 1 of 2."; exit 2; }; HTOON=$2; shift ;;
     --dry-run|--proef) DROOG=1 ;; --ja|-j) JA=1 ;; --pwa) PWA=wil ;; --zonder-pwa) PWA=niet ;; --minder-uitzichten) MINDER=1 ;; --help|-h) gebruik; exit 0 ;;
     --plaats) [ $# -gt 1 ] && [ -n "$2" ] || { echo "Na --plaats hoort een woonplaats."; exit 2; }; WPLAATS=$2; shift ;;
@@ -642,7 +677,7 @@ hoofd() {
   trap einde EXIT; trap 'exit 130' HUP INT TERM; echo; echo "  Uitzicht voor Toon"
   [ "$WAT" != haal ] || { haal_alles; exit 0; }
   start_werk; if [ -z "$WAT" ]; then status; case "$MODEL" in 1|2) ;; *) exit 1 ;; esac; WAT=install; fi
-  case "$WAT" in install|update|herstel) installeer ;; terug|verwijder) terug ;; status) status ;; diagnose) diagnose ;; esac; exit 0
+  case "$WAT" in install|update|herstel) installeer ;; terug|verwijder) terug ;; status) status ;; diagnose) diagnose ;; pwa) alleen_pwa ;; esac; exit 0
 }
 APPS="vandaag weer radar agenda aftel vertrek boodschap timer herinner brief nieuws klus ballon reken eten verwarming ketel energie sluip kosten week klimaat slim onderhoud baby code wifi voetbal formule routine beurt dier teken foto memory vier tafels score dobbel sterren rust woord"
 hoofd "$@"

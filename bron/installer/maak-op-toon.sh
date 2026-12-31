@@ -18,7 +18,7 @@
 #   bash BRON/installer/maak-op-toon.sh "$U" --beeld1 "$J/wxart1" --beeld2 "$J/wxart" --tag "$T" --sleutel "$K"
 # Een regel naam=0.5 in versie.txt is wat mensen te zien krijgen (oudere updaters slaan die regel over); zonder die regel maakt op-toon.sh van 5 zelf 0.5.
 set -euo pipefail
-H=$(cd "$(dirname "$0")" && pwd); FT=1.0.47
+H=$(cd "$(dirname "$0")" && pwd); FT=1.0.52
 U=""; B1=""; B2=""; K=""; PROEF=0; TEKEN=0; PWA=1; LAY=""; TAG=""; DIM="dim=0,4,3,4,3,0"
 while [ $# -gt 0 ]; do case "$1" in --beeld1) B1=$2; shift ;; --beeld2) B2=$2; shift ;; --sleutel) K=$2; shift ;; --layout) LAY=$(tr '\n' '~' < "$2" | sed 's/~*$//'); shift ;; --dimlayout) DIM=$(tr '\n' '~' < "$2" | sed 's/~*$//'); shift ;; --tag) TAG=$2; shift ;; --proef) PROEF=1 ;; --alleen-tekenen) TEKEN=1 ;; --geen-pwa) PWA=0 ;; -*) echo "Onbekend: $1"; exit 2 ;; *) U=$1 ;; esac; shift; done
 fout() { echo "FOUT: $*" >&2; exit 1; }; som() { sha256sum < "$1" | cut -d' ' -f1; }; maat() { stat -c %s "$1"; }
@@ -39,8 +39,8 @@ V=$(sed -n 's/^versie=//p' "$U/versie.txt"); echo "Uitgave $V"
 find "$U" -maxdepth 1 \( -name 'volledig-toon*' -o -name 'inhoud-toon*' -o -name 'pakket.*' -o -name toon-pwa.tgz -o -name freetoon-install.sh -o -name op-toon.sh \) -delete
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 set_van() {                                      # bestandsnaam -> set. Dezelfde verdeling als beelden_van in kop.sh
-  awk '{ s = "basis"; if (match($0, /^(l_|mask_)?(g|k|ro|tw|ut|dh|gr|ma|ei|ni)?(winter|snow|spring|summer|autumn)(_.*)?\.jpg$/)) { n = $0; sub(/^(l_|mask_)/, "", n); sub(/(winter|snow|spring|summer|autumn).*/, "", n); s = m[n] } else if ($0 ~ /^(l_)?wiek_/) s = "dorp"; print s, $0 }
-       BEGIN { m[""] = "dorp"; m["g"] = "amsterdam"; m["k"] = "kust"; m["ro"] = "rotterdam"; m["tw"] = "twente"; m["ut"] = "utrecht"; m["dh"] = "denhaag"; m["gr"] = "groningen"; m["ma"] = "maastricht"; m["ei"] = "eindhoven"; m["ni"] = "nijmegen" }'
+  awk '{ s = "basis"; if (match($0, /^(l_|mask_)?(g|k|ro|tw|ut|dh|gr|ma|ei|ni|bo)?(winter|snow|spring|summer|autumn)(_.*)?\.jpg$/)) { n = $0; sub(/^(l_|mask_)/, "", n); sub(/(winter|snow|spring|summer|autumn).*/, "", n); s = m[n] } else if ($0 ~ /^(l_)?wiek_/) s = "dorp"; print s, $0 }
+       BEGIN { m[""] = "dorp"; m["g"] = "amsterdam"; m["k"] = "kust"; m["ro"] = "rotterdam"; m["tw"] = "twente"; m["ut"] = "utrecht"; m["dh"] = "denhaag"; m["gr"] = "groningen"; m["ma"] = "maastricht"; m["ei"] = "eindhoven"; m["ni"] = "nijmegen"; m["bo"] = "bollen" }'
 }
 { echo "pakket=1"; echo "versie=$V"; echo "versiesom=$(som "$U/versie.txt")"; [ -z "$TAG" ] || echo "tag=$TAG"; echo "layout=$LAY"; echo "dimlayout=$DIM"; } > "$T/pakket.txt"
 for m in 1 2; do [ $m = 1 ] && B=$B1 || B=$B2; grep -q "^echt$m=" "$U/versie.txt" || fout "versie.txt kent geen programma voor Toon $m"
@@ -53,12 +53,12 @@ for m in 1 2; do [ $m = 1 ] && B=$B1 || B=$B2; grep -q "^echt$m=" "$U/versie.txt
     tar cf - --format=ustar --owner=0 --group=0 --numeric-owner --mtime=@0 --mode=644 -C "$B" -T "$T/l" | gzip -9n > "$U/$f"; echo "set$m=$s|$f|$(maat "$U/$f")|$(som "$U/$f")" >> "$T/pakket.txt"; done
   echo "Toon $m: $(wc -l < "$T/namen") beelden, $(du -cb "$U"/volledig-toon$m-*.tgz | awk 'END { printf "%.0f MB", $1 / 1048576 }')"; done
 if [ $PWA = 1 ]; then P=$H/../pwa; [ "$(sed -n 's/^pwasom=//p' "$P/pwa.txt")" = "$(som "$P/toon-pwa.tgz")" ] || fout "pwa/toon-pwa.tgz past niet bij pwa/pwa.txt"; cp "$P/toon-pwa.tgz" "$U/"; { echo "pwa=toon-pwa.tgz"; grep '^pwa' "$P/pwa.txt"; } >> "$T/pakket.txt"; fi
-FTS=71de07b25594069328142bcbb1c1bdc723da00c7abde4ecabe4277a84d68b927      # install.sh van FreeToon, tag 1.0.47
+FTS=05280950e21a78340853c13e55422f5eede22b7b1754ca45a94840daf2c3f008      # install.sh van FreeToon, tag 1.0.52
 if [ "$(som "$H/../install.sh")" = $FTS ]; then cp "$H/../install.sh" "$U/freetoon-install.sh"; elif [ $PROEF = 0 ]; then fout "install.sh in deze map is niet het ongewijzigde script van FreeToon $FT"; fi
 [ $PROEF = 0 ] || [ -z "${UZ_FREETOON:-}" ] || cp "$UZ_FREETOON" "$U/freetoon-install.sh"
 { echo "freetoon=$FT"; echo "freetoonscript=freetoon-install.sh"; echo "freetoonsom=$(som "$U/freetoon-install.sh")"; } >> "$T/pakket.txt"
 if [ $PROEF = 1 ]; then [ -n "$K" ] || fout "--proef vraagt --sleutel"; openssl pkey -in "$K" -pubout > "$T/pub"; else openssl pkey -pubin -in "$ECHT" -pubout > "$T/pub"; fi
 awk -v f="$T/pub" '/^-----BEGIN PUBLIC KEY-----/ { while ((getline l < f) > 0) print l; over = 1 } !over { print } /^-----END PUBLIC KEY-----/ { over = 0 }' "$H/op-toon.sh" > "$U/op-toon.sh"; chmod 755 "$U/op-toon.sh"; sh -n "$U/op-toon.sh"
 echo "scriptsom=$(som "$U/op-toon.sh")" >> "$T/pakket.txt"
-if grep -rlaE --include='*.txt' --include='*.sh' "${UZ_PRIVE:-geen-lijst-opgegeven}" "$U" | grep .; then fout "persoonsgegevens"; fi
+if grep -rlaE --include='*.txt' --include='*.sh' "${UZ_PRIVE:-PRIVATE KEY}" "$U" | grep .; then fout "persoonsgegevens"; fi
 cp "$T/pakket.txt" "$U/pakket.txt"; tekenen; du -ch "$U"/volledig-* "$U"/inhoud-* "$U"/pakket.* "$U"/op-toon.sh "$U"/toon-pwa.tgz 2>/dev/null | tail -1

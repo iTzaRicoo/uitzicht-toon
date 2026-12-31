@@ -1,5 +1,5 @@
 # The icon of Energiestroom, with the same clay, light and camera as the others (iczon.py): a bolt with power going round it.
-#   docker run --rm -v <this map>:/b:ro -v <out>:/w blender blender -b -P /b/icstroom.py -- stroom
+#   docker run --rm -v <this map>:/b:ro -v <out>:/w blender-image:1 blender -b -P /b/icstroom.py -- stroom
 import math
 src=open('/b/iczon.py').read()
 new='''

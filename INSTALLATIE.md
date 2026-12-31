@@ -15,7 +15,7 @@ Voor allebei geldt:
 - Alles wat wordt opgehaald is ondertekend door de maker en wordt gecontroleerd. Klopt er iets niet, dan wordt het niet gebruikt.
 - Start het nieuwe scherm niet goed, dan zet de Toon de oude versie terug. Je verwarming werkt intussen gewoon door.
 
-Deze route werkt vanaf versie 0.5.
+Commando's met werken pas als er een uitgave online staat die deze bestanden heeft. Versie 4 en ouder hebben ze niet.
 
 ---
 
@@ -76,7 +76,7 @@ Geeft `curl` een fout over het certificaat, zie dan [Zonder internet](#zonder-in
 | `--minder-uitzichten` | op een volle Toon: alleen het dorp, jouw uitzicht en dat van je streek houden |
 | `--offline MAP` | alles uit een map halen in plaats van internet |
 
-Voorbeeld in een keer, zonder vragen: `sh op-toon.sh --install --ja --plaats Borne --zonder formule,vertrek`
+Voorbeeld in een keer, zonder vragen: `sh op-toon.sh --install --ja --plaats Utrecht --zonder formule,vertrek`
 
 ### Hoeveel ruimte
 
@@ -84,6 +84,7 @@ Het script rekent dit vooraf uit en stopt voordat er iets verandert als het niet
 
 - **Toon 1:** het programma en de basis nemen ongeveer 10 MB, elk landschap ongeveer 1 MB. Past niet alles, dan komen eerst het dorp en het landschap van je streek; de rest wordt genoemd bij "Past niet".
 - **Toon 2:** alles samen ongeveer 175 MB.
+- **Een landschap erbij (vanaf versie 6):** Mijn Toon, Uitzicht, Kies. Wat nog niet op je Toon staat is daar grijs. Tik er twee keer op, dan haalt de Toon alleen dat landschap op (Toon 1 ongeveer 1 MB, Toon 2 ongeveer 20 MB) en zet hem aan. Is er te weinig ruimte, dan zegt hij dat en verandert er niets.
 - **Telefoon-app:** ongeveer 12 MB extra. Op een Toon 1 past dat meestal niet; dat wordt dan gemeld en overgeslagen. Met `--pwa` gaat de app voor op extra landschappen.
 
 ### Zonder internet, of met een verouderde Toon
@@ -109,8 +110,22 @@ Ook dan worden de handtekening en alle controlesommen nagekeken. FreeToon moet e
 
 ## De telefoon-app
 
-Bij Uitzicht hoort de app [Toon op Afstand](https://github.com/iTzaRicoo/pwa), in een vaste versie (nu v3.7.1). Die komt er vanzelf bij als er ruim plaats is. Staat er al een gelijke of nieuwere versie, dan blijft die staan zoals hij is. Een oudere wordt bijgewerkt en houdt zijn instellingen. Daarna open je op je telefoon `http://ADRES-VAN-DE-TOON/pwa/`.
+Bij Uitzicht hoort de app [Toon op Afstand](https://github.com/iTzaRicoo/pwa), in een vaste versie (nu v3.8.0, 1,4 MB). Hij komt er vanzelf bij. Op een Toon 1 gaat hij voor: is het krap, dan gaan er uitzichten van andere streken af. Het dorp, je gekozen uitzicht en dat van je eigen streek blijven altijd. Liever niet? Gebruik `--zonder-pwa`.
+
+Staat er al een gelijke of nieuwere versie, dan blijft die staan zoals hij is. Een oudere wordt bijgewerkt en houdt zijn instellingen.
+
+Daarna: op de Toon Apps, Toon, Telefoon, en scan de code. Of open op je telefoon `http://ADRES-VAN-DE-TOON/pwa/`.
 
 Er weer af: `sh /mnt/data/toon-pwa/app/uninstall.sh`
+
+## FreeToon bijwerken, of terug naar FreeToon
+
+Alles staat in Apps, Toon, FreeToon:
+
+- **Een kwartier proberen.** Je ziet de gewone FreeToon. Daarna, of na een herstart, staat Uitzicht er weer.
+- **Terug naar FreeToon.** Werkt zonder internet. Uitzicht blijft bewaard; terug kan in de shell met `sh /mnt/data/uitzicht-terug.sh`.
+- **FreeToon bijwerken.** Het installatiescript van de makers haalt de nieuwste stabiele FreeToon op. Uitzicht zet zich er daarna weer bovenop. Je ziet intussen een paar minuten het scherm van FreeToon.
+
+Werk je FreeToon op een andere manier bij, dan komt Uitzicht ook terug, meestal binnen vijf minuten. Daar zorgt een klein script voor (`/mnt/data/uz-wacht.sh`, dat eens per minuut kijkt). Heb je voor FreeToon gekozen, of staat de Toon op het Eneco-scherm, dan doet het niets.
 
 Gaat er iets mis, kijk dan in [PROBLEEMOPLOSSING.md](PROBLEEMOPLOSSING.md).
