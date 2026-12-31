@@ -13,6 +13,7 @@
 #    bash uitzicht-toon.sh --instellen             alleen je keuzes veranderen (bladeren in je oude antwoorden)
 #    bash uitzicht-toon.sh --terug                 terug naar de gewone FreeToon
 #    bash uitzicht-toon.sh --config mijn-toon.conf --ja    zonder vragen, met eerder bewaarde antwoorden
+#         ... --pwa of --zonder-pwa                de telefoon-app Toon op Afstand er wel of niet bij; anders: als er ruimte genoeg is
 #    bash uitzicht-toon.sh --uitpakken map         alleen uitpakken, niets installeren
 #
 #  Nodig: een Toon waar je met ssh op kunt (geroot) en een computer met Linux, macOS of Windows (WSL of Git Bash).
@@ -25,9 +26,10 @@
 set -u
 VERSIE="@VERSIE@"; FT_VERSIE="1.0.47"
 HIER=$(cd "$(dirname "$0")" && pwd); ZELF="$HIER/$(basename "$0")"
-IP=""; CONF=""; JA=0; WAT=installeer; UITPAK=""; KOPIE=""; WPLAATS=""; WAUTO=""; WZONDER=""; START=""; GEENVRAAG=0
-gebruik() { sed -n '3,26p' "$ZELF" | sed 's/^#//'; }
+IP=""; CONF=""; JA=0; WAT=installeer; UITPAK=""; KOPIE=""; WPLAATS=""; WAUTO=""; WZONDER=""; START=""; GEENVRAAG=0; PWA=vanzelf
+gebruik() { sed -n '3,27p' "$ZELF" | sed 's/^#//'; }
 while [ $# -gt 0 ]; do case "$1" in
+  --pwa) PWA=wil ;; --zonder-pwa) PWA=niet ;;
   --terug) WAT=terug ;; --instellen) WAT=instellen ;; --ja|-j) JA=1 ;; --geen-vragen) JA=1; GEENVRAAG=1 ;; --help|-h) gebruik; exit 0 ;; --versie) echo "$VERSIE"; exit 0 ;;
   --config) [ $# -gt 1 ] || { echo "Na --config hoort een bestand."; exit 2; }; CONF=$2; shift ;;
   --plaats) [ $# -gt 1 ] || { echo "Na --plaats hoort een woonplaats."; exit 2; }; WPLAATS=$2; shift ;;
@@ -271,6 +273,11 @@ stuur() {                                        # stuur zet|stel
   uit=$( (cd "$m" && COPYFILE_DISABLE=1 tar cf - .) | op_toon "rm -rf $t && mkdir -p $t && tar xf - -C $t && sh $t/toon.sh $wat $t" 2>&1 | tee /dev/stderr ); case "$uit" in *GELUKT*) return 0 ;; esac; return 1
 }
 
+pwa_erbij() {                                    # de telefoon-app, als laatste en los van de rest; de Toon beslist zelf of hij past en of er al een nieuwere staat
+  [ "$PWA" != niet ] && [ -s "$WERK/in/pwa/toon-pwa.tgz" ] || return 0; kop "Telefoon-app Toon op Afstand"
+  local uit t=/var/volatile/tmp/uz-pwa; cp "$WERK/in/toon.sh" "$WERK/in/pwa/"; uit=$( (cd "$WERK/in/pwa" && COPYFILE_DISABLE=1 tar cf - toon-pwa.tgz pwa.txt toon.sh) | op_toon "rm -rf $t && mkdir -p $t && tar xf - -C $t && sh $t/toon.sh pwa $t $PWA" 2>&1 )
+  case "$uit" in *"PWA_GELUKT "*) goed "Open op je telefoon: http://$IP/${uit##*PWA_GELUKT }/" ;; *) let_op "$uit" ;; esac; return 0
+}
 # ---------- aan het werk ----------
 printf '\n%s  Uitzicht voor Toon%s  %s%s%s\n' "$V" "$N" "$Z" "$VERSIE" "$N"
 REGEL=$(grep -an '^__INHOUD__$' "$ZELF" | tail -n 1 | cut -d: -f1); [ -n "$REGEL" ] || stop "Dit bestand is niet compleet. Haal het opnieuw op."
@@ -301,6 +308,7 @@ if [ $JA = 0 ]; then echo; vraag_jn "$([ "$WAT" = installeer ] && echo "Zo insta
 [ -n "$KOPIE" ] || { schrijf_conf "$HIER/mijn-toon.conf" 2>/dev/null && goed "Antwoorden bewaard in mijn-toon.conf"; }
 kop "$([ "$WAT" = installeer ] && echo Installeren || echo Instellen)"
 if stuur "$([ "$WAT" = installeer ] && echo zet || echo stel)"; then
+  if [ "$WAT" = installeer ] || [ "$PWA" = wil ]; then pwa_erbij; fi
   kop "Klaar. Veel plezier met je Toon!"
   cat <<T
 $([ "$START" = 1 ] && echo "  • Loop nu naar de Toon: daar staan vijf korte vragen klaar. Die komen maar een keer.")

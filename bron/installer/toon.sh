@@ -4,6 +4,7 @@
 #   toon.sh zet  <map>        zet programma en beelden neer (met back-up), daarna de instellingen
 #   toon.sh stel <map>        alleen de instellingen
 #   toon.sh terug             de oorspronkelijke FreeToon terug
+#   toon.sh pwa <map> [wil]   de telefoon-app Toon op Afstand, als hij past (met wil: ook als het krap wordt)
 # UZ_DATA en UZ_PROEF zijn er om dit te kunnen testen zonder Toon.
 umask 077                                        # hier kan de link van een agenda in staan
 D=${UZ_DATA:-/mnt/data}; R=${UZ_RUN:-/var/volatile/tmp}; ARCH=${UZ_ARCH:-/etc/opkg/arch.conf}
@@ -43,6 +44,15 @@ terugzetten() {
   for f in toonui_layout.cfg toonui_dim_layout.cfg; do if [ -f "$D/$f.origineel" ]; then cp -p "$D/$f.origineel" "$D/$f"; elif [ -f "$D/toonui.origineel" ]; then rm -f "$D/$f"; fi; done
   mv -f "$D/toonui.uz" "$D/toonui"; for k in auto_update_enabled wx_background; do v=$(sed -n "s/^$k=//p" "$D/toonui.cfg.origineel" 2>/dev/null | head -n 1); sleutel "$D/toonui.cfg" $k "${v:-0}"; done; sync; herstart
 }
+pwa_erbij() {                                    # de telefoon-app, vaste versie; staat er al een gelijke of nieuwere, dan blijft die. Uitzicht staat hier los van
+  m=$1; [ -s "$m/pwa.txt" ] && [ -s "$m/toon-pwa.tgz" ] || { zeg "De telefoon-app kwam niet over. Overgeslagen."; return 1; }; b=${TPWA_DATA:-$D/toon-pwa}; w() { sed -n "s/^$1=//p" "$m/pwa.txt" | head -n 1; }; nw=$(w pwaversie); nu=$(cat "$b/app/version.txt" 2>/dev/null)
+  [ -z "$nu" ] || awk -v a="${nw#v}" -v b="${nu#v}" 'BEGIN { n = split(a, x, "."); m = split(b, y, "."); if (m > n) n = m; for (i = 1; i <= n; i++) { if (x[i]+0 > y[i]+0) exit 0; if (x[i]+0 < y[i]+0) exit 1 } exit 1 }' || { zeg "De telefoon-app $nu staat er al en blijft zoals hij is."; return 0; }
+  n=$(w pwakb); busybox --list 2>/dev/null | grep -qx httpd || n=$((n + $(w pwahttpdkb))); if [ "$2" = wil ]; then r=1; elif [ "$(model)" = 1 ]; then r=4; else r=20; fi; n=$((n / 1024 + 1))
+  [ "$(vrij)" -ge $((n + r)) ] || { zeg "De telefoon-app past niet: $((n + r)) MB nodig, $(vrij) MB vrij. Overgeslagen."; return 0; }
+  [ "$(sha256sum "$m/toon-pwa.tgz" | cut -d' ' -f1)" = "$(w pwasom)" ] || { zeg "De telefoon-app kwam beschadigd over. Overgeslagen."; return 1; }
+  mkdir -p "$m/uit" && gzip -dc "$m/toon-pwa.tgz" | ( umask 022; tar xf - -C "$m/uit" ) && ( umask 022; sh "$m/uit/public/install.sh" "$m/uit/public" ) > "$m/log" 2>&1 < /dev/null && { n=$(cat "$b/webname" 2>/dev/null | tr -cd 'A-Za-z0-9_-'); zeg "PWA_GELUKT ${n:-pwa}"; return 0; }
+  grep -E 'FOUT|MISLUKT|mislukt|ontbreekt' "$m/log" | head -n 3; [ -n "$nu" ] || [ ! -f "$b/app/uninstall.sh" ] || sh "$b/app/uninstall.sh" > /dev/null 2>&1; zeg "De telefoon-app wilde niet op deze Toon. Uitzicht zelf staat goed."; return 1
+}
 case "$1" in
 kijk)
   echo "MODEL=$(model)"; [ -x "$D/toonui" ] && [ -f "$D/toonui.cfg" ] && echo FREETOON=1 || echo FREETOON=0; echo "VRIJ=$(vrij)"; echo "BEELDMB=$(du -sm "$D/wxart" 2>/dev/null | awk '{print int($1)}')"; [ -f "$D/toonui.origineel" ] && echo EERDER=1 || echo EERDER=0
@@ -68,5 +78,6 @@ terug)
   [ -f "$D/toonui.origineel" ] || fout "er is geen oude versie bewaard"; terugzetten || fout "terugzetten lukte niet"; loopt || fout "het scherm start niet goed op"; rm -rf "$D/wxart"; sync; zeg "GELUKT" ;;
 ruim)                                            # plaats maken: de beelden van genoemde werelden weg, nooit die van het dorp
   shift; [ "$1" != alles ] || { rm -f "$D"/wxart/*.jpg "$D"/wxart/*.bin "$D"/wxart/*.txt; sync; echo GELUKT; exit 0; }; for p in "$@"; do case "$p" in g|k|ro|tw|ut|dh|gr|ma|ei|ni) for s in winter snow spring summer autumn; do rm -f "$D/wxart/l_$p${s}_"*.jpg "$D/wxart/$p${s}_"*.jpg "$D/wxart/mask_$p$s.jpg"; done ;; esac; done; echo GELUKT ;;
+pwa) pwa_erbij "$2" "${3:-}"; r=$?; case "$2" in */uz-pwa) rm -rf "$2" ;; esac; exit $r ;;
 *) echo "toon.sh kijk | zet <map> | stel <map> | terug"; exit 2 ;;
 esac

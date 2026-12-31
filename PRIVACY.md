@@ -1,0 +1,40 @@
+# Privacy
+
+Uitzicht is gratis en open source. Er is geen account, geen abonnement, geen reclame en geen telemetrie: de makers krijgen niets van je Toon te horen.
+
+## Wat er op je Toon blijft
+Verbruik, temperaturen, boodschappen, briefjes, klusjes, foto's, tekeningen, agenda-adressen, sleutels en instellingen staan alleen in `/mnt/data` op je eigen Toon.
+
+## Welke adressen je Toon wel bezoekt
+
+| Waarvoor | Waarheen | Wat er meegaat |
+|---|---|---|
+| Weer en regen | Buienradar | je plaats, als coordinaat |
+| App Buiten: lucht, pollen, zonkracht | Open-Meteo | je plaats, afgerond |
+| Afvalkalender | adressenregister van het Kadaster en je afvalinzamelaar | postcode en huisnummer |
+| Stroomprijzen | EnergyZero of easyEnergy | niets persoonlijks |
+| Weercodes | MeteoAlarm | niets |
+| Nieuws | de nieuwsbron die je kiest | niets |
+| Bustijden | OVapi | de halte die je kiest |
+| Agenda | de link die jij zelf koppelt | die link |
+| Nieuwe versie | GitHub, eens per dag | niets |
+| Kaart en plaatsnaam bij de buienradar | OpenStreetMap | je plaats |
+| Voetbal, Formule 1 | ESPN en Jolpica | niets |
+| Auto (alleen na koppelen) | Ford | jouw eigen toestemming |
+| Is er internet? (app Netwerk) | 1.1.1.1 en 9.9.9.9 | niets |
+
+Elke server ziet, zoals altijd op internet, het adres van je aansluiting. Een app die je niet gebruikt of uitzet, haalt niets op.
+
+## Omvormers en meters
+Die leest de Toon rechtstreeks in je eigen netwerk uit. Hij leest alleen en verandert er nooit iets aan.
+
+## Diagnose
+In Apps, Toon, Systeem kun je een diagnose maken. Daarin staan versies, belasting, geheugen, opslag en of internet werkt. Er staan geen namen, adressen, wachtwoorden, codes of verbruiksgegevens in. Hij wordt nergens heen gestuurd: je haalt hem zelf op via `/diagnose` op je eigen netwerk, en na een herstart is hij weg.
+
+De FreeToon-basis maakt daarnaast een eigen supportrapport (`/freetoon-diag.txt`) dat iedereen op je thuisnetwerk kan openen. Uitzicht ververst dat nog een keer per dag in plaats van elke minuut.
+
+## Bijwerken
+Een nieuwe versie wordt nooit vanzelf geinstalleerd. De Toon neemt alleen bestanden aan die met de sleutel van de maker zijn ondertekend.
+
+## Van buitenshuis
+De telefoon-app werkt standaard alleen thuis. Zet je Buitenshuis aan, dan loopt dat via Tailscale en je eigen account daar. Zet nooit poorten van je Toon open in je router.
