@@ -14,6 +14,10 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 8
+
+Geen nieuwe apps, wel een grondige controle: alles van 7 is nagelezen en op een echte Toon nagelopen. Het slot van het kinderscherm, alarmen over een open bericht, codes, Samen slim en meer zijn verbeterd. [De hele lijst](CHANGELOG.md).
+
 ## Nieuw in 7
 
 ![Een zelf ingedeeld hoofdscherm, en hoe je dat maakt](beelden/indelen.jpg)

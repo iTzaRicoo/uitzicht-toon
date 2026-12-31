@@ -1,5 +1,29 @@
 # Wat is er veranderd
 
+## 8, 31 december 2026
+
+Een uitgave zonder nieuwe apps. Alles van 7 is nog een keer nagelezen en op een echte Toon nagelopen, en wat niet klopte is hersteld.
+
+### Hersteld: belangrijk
+- **Kinderscherm**: het slot rechtsboven ging soms al na een korte tik open in plaats van na drie tellen vasthouden. Dit zat er sinds versie 6 in.
+- **Alarm of vraag over een open bericht**: kwam er een rookalarm, wateralarm of tweede bericht terwijl er al een bericht stond, dan deden de knoppen niets meer.
+- **Verkeerde alarmcode, of een opdracht die Home Assistant weigert**: de Toon zei daar niets over. Nu wel, met de naam van het apparaat.
+- **Samen slim en wie er thuis is**: van iemand van wie Home Assistant niet weet waar die is, werd gedaan alsof die er niet was. Nu gebeurt er dan niets, en staat erbij waarom.
+
+### Hersteld
+- Samen slim: een apparaat dat door middernacht heen draaide, sloeg de volgende avond over. En "is aangezet" staat er nu pas als het echt aan is.
+- Kamers: snel achter elkaar op plus of min tikken telde maar een stap. Een garagedeur half open zetten met de schuif werkte niet als er een code bij hoorde.
+- Na het herladen van de integratie in Home Assistant was de Toon daar soms weg tot de verbinding opnieuw begon. Nu is hij er binnen een minuut weer.
+- Vraagt Home Assistant om een app die al open staat, dan komt die nu gewoon. En het scherm valt dan niet meteen in rust.
+- Sluipverbruik noemde twee verschillende bedragen: Energie rekende met je dynamische prijzen, de app Sluipverbruik, de regel op het hoofdscherm en het laden van de auto met een vast tarief.
+- Kinderscherm: "Buiten is het ..." noemde de gevoelstemperatuur. En het is nu "1 graad", niet "1 graden".
+- Sterrenhemel op een Toon 1: drie keer minder rekenwerk, en als rustscherm nog maar een keer in de tien minuten in plaats van elke minuut. Namen staan niet meer over elkaar.
+- Indeling: Ongedaan maken draait nu ook een verandering van de regels terug.
+- Home Assistant zoeken: de Toon vraagt nu ook hoe jouw Home Assistant heet, en toont die naam als hij antwoord krijgt.
+
+### Nagelopen op een echte Toon 1
+- Alle 62 apps geopend en bekeken. Het kinderscherm, met slot en herstart. Koppelen met Home Assistant van begin tot eind, met de browser van een telefoon nagespeeld. Berichten met knoppen, een alarm over een bericht heen, en loskoppelen.
+
 ## 7, 31 december 2026
 
 ### Nieuw

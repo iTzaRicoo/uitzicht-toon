@@ -386,10 +386,10 @@ index 0000000..1dd5ed0
 +static void agenda_open(void) { if (g_ag.r) return; g_ag.r = app_scr("Agenda", ag_del); ag_fill(); g_ag.tm = lv_timer_create(ag_tick, 1500, NULL); ui_push_owned(g_ag.r); }
 diff --git a/lvgl_ui_recovered/src/apps.inc b/lvgl_ui_recovered/src/apps.inc
 new file mode 100644
-index 0000000..7d9f4de
+index 0000000..9da2005
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps.inc
-@@ -0,0 +1,716 @@
+@@ -0,0 +1,722 @@
 +/*
 + * apps.inc (part of wxbg.c): the app screen and the small apps in the style of the rendered world.
 + */
@@ -794,33 +794,38 @@ index 0000000..7d9f4de
 +/* ---------- Sterrenhemel: the sky above the house at this moment ---------- */
 +#define SR 278
 +static void dome(double alt, double az, float * x, float * y) { double r = (90 - alt) / 90 * SR; *x = (float)(300 - r * sin(az * D2R)); *y = (float)(300 - r * cos(az * D2R)); }
++static void sky_grond(pic_t * s, double lst, float day) {      /* the dome itself and the milky way. In whole numbers where it can: a Toon 1 has no help for the others, and this is 280,000 dots */
++    enum { FN = 8 }; const int rm = (int)(SR + 14) * FN; static uint32_t kl[(int)(SR + 15) * 8 + 1];
++    for (int i = 0; i <= rm; i++) { const float r = (float)i / FN, t = r / SR; kl[i] = mixc(mixc(0x050a1c, 0x12224a, t * t), mixc(0x1f5fb8, 0x8cc2f0, t * t), day) & 0xffffff; }
++    for (int y = 0; y < s->h; y++) { const int dy = y - 300; int r = -1; for (int x = 0; x < s->w; x++) { const int dx = x - 300, d2 = (dx * dx + dy * dy) * FN * FN; if (d2 > rm * rm) { r = -1; continue; } if (r < 0) r = (int)(sqrtf((float)d2)); while (r * r > d2) r--; while ((r + 1) * (r + 1) <= d2) r++; if (r < (int)(SR + 12) * FN) s->p[y * s->w + x] = 0xff000000u | kl[r]; else px(s, x, y, kl[r], cl01(SR + 13 - sqrtf((float)(dx * dx + dy * dy)))); } }
++    if (day > 0.98f) return;                       /* in full daylight there is no milky way to be seen */
++    const double f = g_lat * D2R, sf = sin(f), cf = cos(f), gd = 27.13 * D2R, gh = lst * D2R - 192.86 * D2R; const float P[3] = { (float)(sf * sin(gd) + cf * cos(gd) * cos(gh)), (float)(cf * sin(gd) - sf * cos(gd) * cos(gh)), (float)(-cos(gd) * sin(gh)) };      /* the pole of the galaxy as it stands above the house: up, north, east */
++    static float sa[(int)SR + 2], ca[(int)SR + 2]; for (int i = 0; i <= (int)SR + 1; i++) { const double a = (90 - i / (double)SR * 90) * D2R; sa[i] = (float)sin(a); ca[i] = (float)cos(a); }
++    for (int gy = 0; gy < 150; gy++) for (int gx = 0; gx < 150; gx++) {
++        const float dx = 300 - (gx * 4 + 2.0f), dy = 300 - (gy * 4 + 2.0f), r = sqrtf(dx * dx + dy * dy); if (r > SR - 4 || r < 0.5f) continue; const int i = (int)r; const float w = r - i, sal = sa[i] + (sa[i + 1] - sa[i]) * w, cal = ca[i] + (ca[i + 1] - ca[i]) * w, no = cal * dy / r, oo = cal * dx / r, sb = sal * P[0] + no * P[1] + oo * P[2]; if (sb > 0.37f || sb < -0.37f) continue;      /* too far from it to give any light */
++        const double sd = sal * sf + (double)no * cf, de = asin(sd), ra = lst * D2R - atan2(-(double)oo, (double)sal * cf - (double)no * sf), b = asin(sb) / D2R; float q = expf(-(float)(b * b) / 130) * (0.35f + 0.9f * fbm((float)(ra * 5) + 9, (float)(de * 7) + 4, 4)) * (1 - day);
++        q *= 1 - smooth(SR - 26, SR - 4, r); if (q > 0.05f) for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) px(s, gx * 4 + k, gy * 4 + j, 0xb9c8f0, 0.17f * q);
++    }
++}
 +static void sky_paint(pic_t * s, int labels) {
-+    double now = (double)time(NULL), lst = sidereal(now); spos_t sun = sky_body(B_SUN, now); float day = smooth(-12, 2, (float)sun.alt);
-+    for (int y = 0; y < s->h; y++) for (int x = 0; x < s->w; x++) {
-+        float dx = x - 300.0f, dy = y - 300.0f, r = sqrtf(dx * dx + dy * dy); if (r > SR + 14) { continue; }
-+        float t = r / SR; uint32_t c = mixc(mixc(0x050a1c, 0x12224a, t * t), mixc(0x1f5fb8, 0x8cc2f0, t * t), day); px(s, x, y, c, cl01(SR + 13 - r));
-+    }
-+    for (int gy = 0; gy < 150; gy++) for (int gx = 0; gx < 150; gx++) {          /* the milky way, from the galactic latitude */
-+        float X = gx * 4 + 2.0f, Y = gy * 4 + 2.0f, dx = 300 - X, dy = 300 - Y, r = sqrtf(dx * dx + dy * dy); if (r > SR) continue;
-+        double alt = (90 - r / SR * 90) * D2R, az = atan2(dx, dy), f = g_lat * D2R, sd = sin(alt) * sin(f) + cos(alt) * cos(f) * cos(az), de = asin(sd), ha = atan2(-sin(az) * cos(alt), (sin(alt) - sin(f) * sd) / cos(f)), ra = lst * D2R - ha;
-+        double b = asin(sin(de) * sin(27.13 * D2R) + cos(de) * cos(27.13 * D2R) * cos(ra - 192.86 * D2R)) / D2R; float q = expf(-(float)(b * b) / 130) * (0.35f + 0.9f * fbm((float)(ra * 5) + 9, (float)(de * 7) + 4, 4)) * (1 - day);
-+        q *= 1 - smooth(SR - 26, SR - 4, r); if (q > 0.05f) for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) px(s, gx * 4 + i, gy * 4 + j, 0xb9c8f0, 0.17f * q);
-+    }
++    double now = (double)time(NULL), lst = sidereal(now); spos_t sun = sky_body(B_SUN, now); float day = smooth(-12, 2, (float)sun.alt); sky_grond(s, lst, day);
 +    for (int k = 0; k < CON_N; k++) for (int i = CONS[k].s0; i < CONS[k].s0 + CONS[k].sn; i++) {
 +        spos_t a = { rev(CSEG[i][0] / 100.0), CSEG[i][1] / 100.0, 0, 0 }, b = { rev(CSEG[i][2] / 100.0), CSEG[i][3] / 100.0, 0, 0 }; altaz(&a, lst); altaz(&b, lst); if (a.alt < 0 || b.alt < 0) continue;
 +        float x0, y0, x1, y1; dome(a.alt, a.az, &x0, &y0); dome(b.alt, b.az, &x1, &y1); line(s, x0, y0, x1, y1, 1.1f, 0x8fb4ff, 0.34f, 0.34f);
 +    }
 +    for (int i = 0; i < STAR_N; i++) {
-+        spos_t p = { rev(STARS[i][0] / 100.0), STARS[i][1] / 100.0, 0, 0 }; altaz(&p, lst); float m = STARS[i][2] / 100.0f; if (p.alt < 0 || m > 4.6f) continue;
++        const float m = STARS[i][2] / 100.0f; if (m > 4.6f) continue; spos_t p = { rev(STARS[i][0] / 100.0), STARS[i][1] / 100.0, 0, 0 }; altaz(&p, lst); if (p.alt < 0) continue;
 +        float x, y; dome(p.alt, p.az, &x, &y); uint32_t c = star_col(STARS[i][3]); float vis = 1 - 0.75f * day; if (m < 1.6f) glow(s, x, y, 9 - 2 * m, c, 0.5f * vis); disc(s, x, y, m < 0.5f ? 1.9f : m < 1.6f ? 1.4f : m < 2.8f ? 0.9f : 0.35f, 1.0f, c, cl01(1.15f - m * 0.17f) * vis);
 +    }
-+    if (labels) for (int k = 0; k < CON_N; k++) if (CONS[k].rank <= 2) {
++    spos_t bo[B_N]; for (int b = 0; b < B_N; b++) bo[b] = sky_body(b, now);
++    float lb[24][3]; int ln = 0;                    /* where a name stands: no two on one spot */
++    if (labels) for (int rk = 0; rk <= 2; rk++) for (int k = 0; k < CON_N; k++) if (CONS[k].rank == rk) {
 +        spos_t p = { rev(CONS[k].ra / 100.0), CONS[k].de / 100.0, 0, 0 }; altaz(&p, lst); if (p.alt < 14) continue; float x, y; dome(p.alt, p.az, &x, &y); int w = 0; for (const char * c = CONS[k].n; *c; c++) { lv_font_glyph_dsc_t g; if (lv_font_get_glyph_dsc(&pn_small, &g, (uint8_t)*c, 0)) w += g.adv_w; }
-+        int hit = 0; for (int b = B_MOON; b < B_N; b++) { spos_t q = sky_body(b, now); float u, v; if (q.alt < 0) continue; dome(q.alt, q.az, &u, &v); float x0 = u > 470 ? u - 76 : u - 12, x1 = u > 470 ? u + 12 : u + 76; if (x + w / 2.0f > x0 && x - w / 2.0f < x1 && fabsf(y - v) < 17) hit = 1; }
-+        if (!hit) text_px(s, &pn_small, CONS[k].n, x - w / 2.0f, y - 9, 0xa9c4ff, 0.85f);
++        int hit = 0; for (int b = B_MOON; b < B_N; b++) { const spos_t q = bo[b]; float u, v; if (q.alt < 0) continue; dome(q.alt, q.az, &u, &v); float x0 = u > 470 ? u - 76 : u - 12, x1 = u > 470 ? u + 12 : u + 76; if (x + w / 2.0f > x0 && x - w / 2.0f < x1 && fabsf(y - v) < 17) hit = 1; }
++        static const signed char DY[5] = { 0, 17, -17, 32, -32 }; for (int t = 0; t < 5 && !hit; t++) { const float ny = y - 9 + DY[t], nx = x - w / 2.0f; int vol = 0; for (int j = 0; j < ln; j++) vol |= nx < lb[j][1] + 6 && lb[j][0] < nx + w + 6 && fabsf(ny - lb[j][2]) < 16; if (vol) continue; if (ln < 24) { lb[ln][0] = nx; lb[ln][1] = nx + w; lb[ln++][2] = ny; } text_px(s, &pn_small, CONS[k].n, nx, ny, 0xa9c4ff, 0.85f); break; }
 +    }
 +    for (int b = 0; b < B_N; b++) {
-+        spos_t p = sky_body(b, now); if (p.alt < 0) continue; float x, y; dome(p.alt, p.az, &x, &y);
++        const spos_t p = bo[b]; if (p.alt < 0) continue; float x, y; dome(p.alt, p.az, &x, &y);
 +        static const uint32_t C[B_N] = { 0xffe27a, 0xfdf6dc, 0xd9c7a8, 0xfff6d8, 0xff8a5c, 0xffe3b8, 0xf0d59a };
 +        if (b == B_MOON) { glow(s, x, y, 40, 0xcfdcff, 0.45f); disc(s, x, y, 9, 1.2f, C[b], 1); } else { glow(s, x, y, b == B_SUN ? 60 : 16, C[b], 0.7f); disc(s, x, y, b == B_SUN ? 11 : b == B_VENUS || b == B_JUP ? 3.6f : 2.6f, 1, C[b], 1); }
 +        int w = 0; for (const char * c = B_NAME[b]; *c; c++) { lv_font_glyph_dsc_t g; if (lv_font_get_glyph_dsc(&pn_small, &g, (uint8_t)*c, 0)) w += g.adv_w; }
@@ -833,12 +838,12 @@ index 0000000..7d9f4de
 +static const char * wind8(double az) { static const char * const R[8] = { "noorden", "noordoosten", "oosten", "zuidoosten", "zuiden", "zuidwesten", "westen", "noordwesten" }; return R[(int)((az + 22.5) / 45) % 8]; }
 +static struct { lv_obj_t * r, * pic, * mo, * l[7], * g[7]; lv_img_dsc_t d, md; lv_timer_t * tm; int key; } g_st;
 +static void st_tick(lv_timer_t * t) {
-+    (void)t; int key = (int)(time(NULL) / 120); if (key == g_st.key || !g_st.r) return; g_st.key = key;
++    (void)t; int key = (int)(time(NULL) / (lite() ? 600 : 120)); if (key == g_st.key || !g_st.r) return; g_st.key = key;
 +    pic_t s; if (pn_pic(&g_st.d, &s, 600, 600)) { sky_paint(&s, 1); lv_img_set_src(g_st.pic, &g_st.d); lv_obj_invalidate(g_st.pic); }
 +    double now = (double)time(NULL), age = fmod((now - 947182440.0) / 86400.0, 29.530588853); int ph = (int)(age / 29.530588853 * 24);
 +    if (pn_pic(&g_st.md, &s, 160, 160)) { { int q, tl; moon_state(now, &q, &tl); (void)ph; moon(&s, 80, 80, 40, q, tl, 0); } for (int i = 0; i < 160 * 160; i++) { float dx = i % 160 - 80.0f, dy = i / 160 - 80.0f; uint32_t c = s.p[i]; s.p[i] = (uint32_t)((c >> 24) * (1 - smooth(46, 78, sqrtf(dx * dx + dy * dy)))) << 24 | (c & 0xffffff); } lv_img_set_src(g_st.mo, &g_st.md); lv_obj_invalidate(g_st.mo); }
 +    static const char * const PN[8] = { "Nieuwe maan", "Wassende sikkel", "Eerste kwartier", "Wassende maan", "Volle maan", "Afnemende maan", "Laatste kwartier", "Afnemende sikkel" }; char b[96];
-+    ui_label_set_text(g_st.l[0], PN[(int)(age / 29.530588853 * 8 + 0.5) % 8]); double tf = 14.765 - age; if (tf < 0) tf += 29.53; double tn = 29.53 - age; if (tf < tn) snprintf(b, sizeof b, tf < 1 ? "volle maan vannacht" : "volle maan over %d dagen", (int)(tf + 0.5)); else snprintf(b, sizeof b, "nieuwe maan over %d dagen", (int)(tn + 0.5)); ui_label_set_text(g_st.g[0], b);
++    ui_label_set_text(g_st.l[0], PN[(int)(age / 29.530588853 * 8 + 0.5) % 8]); double tf = 14.765 - age; if (tf < 0) tf += 29.53; double tn = 29.53 - age; { const int dn = (int)((tf < tn ? tf : tn) + 0.5); const char * w = tf < tn ? "volle maan" : "nieuwe maan"; if (dn < 1) snprintf(b, sizeof b, "%s vannacht", w); else snprintf(b, sizeof b, dn == 1 ? "%s over 1 dag" : "%s over %d dagen", w, dn); } ui_label_set_text(g_st.g[0], b);
 +    int k = 1; for (int i = B_MERC; i < B_N && k < 6; i++) { spos_t p = sky_body(i, now); if (p.alt < 4) continue; ui_label_set_text(g_st.l[k], B_NAME[i]); snprintf(b, sizeof b, "%s in het %s", p.alt < 20 ? "laag" : p.alt < 45 ? "halfhoog" : "hoog", wind8(p.az)); ui_label_set_text(g_st.g[k], b); k++; }
 +    if (k == 1) { ui_label_set_text(g_st.l[1], "Geen planeten"); ui_label_set_text(g_st.g[1], "nu boven de horizon"); k = 2; }
 +    for (; k < 6; k++) { ui_label_set_text(g_st.l[k], ""); ui_label_set_text(g_st.g[k], ""); }
@@ -864,9 +869,10 @@ index 0000000..7d9f4de
 +    else if (md == 5) foto_paint(&s);
 +    else if (md == 6) teken_paint(&s); else if (md == 7) licht_paint(&s); else if (md == 8) adem_paint(&s);
 +    else {
-+        for (int i = 0; i < W * H; i++) s.p[i] = 0xff050a16;
++        /* on a small processor the sky is worked out once in ten minutes (it turns two and a half degrees in that time); in between only the clock is new */
++        static uint32_t * kop; static long kop_t; const int oud = md == 2 && lite() && kop && kop_t == (long)t / 600; if (md == 2 && lite() && !kop) kop = malloc(600 * 600 * 4); for (int y = 0; y < H; y++) for (int x = oud && y < 600 ? 600 : 0; x < W; x++) s.p[y * W + x] = 0xff050a16; if (oud) for (int y = 0; y < H && y < 600; y++) memcpy(s.p + y * W, kop + y * 600, 600 * 4);
 +        struct tm m; localtime_r(&t, &m); snprintf(b, sizeof b, "%02d:%02d", m.tm_hour, m.tm_min);
-+        if (md == 2) { sky_paint(&s, 1); text_px(&s, klok_font(0), b, 625, 190 + klok_dy(0), klok_col(), 0.92f); }
++        if (md == 2) { if (!oud) { sky_paint(&s, 1); if (kop && lite()) { for (int y = 0; y < H && y < 600; y++) memcpy(kop + y * 600, s.p + y * W, 600 * 4); kop_t = (long)t / 600; } } text_px(&s, klok_font(0), b, 625, 190 + klok_dy(0), klok_col(), 0.92f); }
 +        else { timer_disc(&s, 300, 300, 240, l, g_tmr.done ? 0 : g_tmr.total, timer_col(l, g_tmr.total)); if (g_tmr.done) snprintf(b, sizeof b, "Klaar!"); else snprintf(b, sizeof b, "%d:%02d", l / 60, l % 60); if (g_tmr.done) text_px(&s, &pn_big, b, 640, 250, 0xffffff, 1); else text_px(&s, &pn_clock, b, 620, 190, 0xffffff, 0.95f); text_px(&s, &pn_title, g_tmr.name, 640, 350, 0xdbe5ef, 0.9f); }
 +    }
 +    lv_img_set_src(g_amb.o, &g_amb.d); lv_obj_invalidate(g_amb.o); adem_glow(lv_obj_get_parent(g_pn[1].root), md == 8);
@@ -1108,7 +1114,7 @@ index 0000000..7d9f4de
 +static void apps_start(void) { static int up; if (up) return; up = 1; cfg_load(); if (!g_caron) g_ap_off[ap_auto()] = 1; if (!g_zxaan) g_ap_off[ap_zon()] = 1; zx_cfg_load(); zx_run(); st_begin(); if (ap_gone(vertrek_open)) { g_cfg.halte[0] = g_cfg.hnaam[0] = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] == R_BUS) g_rows[i] = R_LEEG; }      /* no electric car: the app waits under Aanpassen */ { static const unsigned char Q[3] = { B_AGENDA, B_KETEL, B_TIP }; for (int i = 0; i < 3; i++) if (g_bl[Q[i]].on && !blk_seat(Q[i])) g_bl[Q[i]].on = 0; } note_load(); rem_load(); own_load(); ml_load(); lv_timer_create(day_tick, 300000, NULL); }
 diff --git a/lvgl_ui_recovered/src/apps10.inc b/lvgl_ui_recovered/src/apps10.inc
 new file mode 100644
-index 0000000..1f43fa6
+index 0000000..35d5671
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps10.inc
 @@ -0,0 +1,161 @@
@@ -1117,8 +1123,8 @@ index 0000000..1f43fa6
 + * turns red and goes back to where it was. Everything can be undone, and nothing asks for a name, a number or a file. */
 +
 +#define IT_N (BL_N + TG_N)                         /* the blocks of the main screen, and after them the tiles of the apps */
-+typedef struct { typeof(g_bl) bl; tg_t tg[TG_N]; int klein; } ix_foto_t; static ix_foto_t g_ixu[12]; static int g_ixn;
-+static struct { lv_obj_t * o, * f[IT_N], * gx, * gy, * dot, * pan, * rij, * say; int sel, k, st, trek, sx, sy, ox, oy, ow, oh, moved, slecht, boven; lv_timer_t * tm; } g_ix; enum { IX_BEGIN, IX_VOORB, IX_BLOK };
++typedef struct { typeof(g_bl) bl; tg_t tg[TG_N]; int klein, rows[ROWS]; } ix_foto_t; static ix_foto_t g_ixu[12]; static int g_ixn;
++static struct { lv_obj_t * o, * f[IT_N], * gx, * gy, * dot, * pan, * rij, * say; int sel, k, st, trek, sx, sy, ox, oy, ow, oh, moved, slecht, boven, regels; lv_timer_t * tm; } g_ix; enum { IX_BEGIN, IX_VOORB, IX_BLOK };
 +static struct { lv_obj_t * r, * box; } g_ixk;
 +static struct { lv_obj_t * r, * z[ROWS], * ic[ROWS], * v[ROWS], * t[ROWS], * s[R_N]; int sel; lv_timer_t * tm; } g_rg;      /* the page of the lines, further down */
 +static void ix_open(void); static void rg_open(void); static void ix_rij(void); static void ix_kies(void);
@@ -1131,7 +1137,7 @@ index 0000000..1f43fa6
 +static const char * it_naam(int k) { return k < BL_N ? BLK[k].name : AP[g_tg[k - BL_N].app - 1].n; }
 +static void it_wie(int bad, char * o, size_t n) { if (bad == 99) snprintf(o, n, "de rand of een knop"); else if (bad >= 100) snprintf(o, n, "%s", AP[g_tg[bad - 100].app - 1].n); else snprintf(o, n, "%s", BLK[bad - 1].name); }
 +/* remember how it was, before every change */
-+static void ix_onthoud(void) { if (g_ixn == 12) memmove(g_ixu, g_ixu + 1, sizeof g_ixu[0] * (size_t)--g_ixn); memcpy(g_ixu[g_ixn].bl, g_bl, sizeof g_bl); memcpy(g_ixu[g_ixn].tg, g_tg, sizeof g_tg); g_ixu[g_ixn++].klein = g_klein; }
++static void ix_onthoud(void) { if (g_ixn == 12) memmove(g_ixu, g_ixu + 1, sizeof g_ixu[0] * (size_t)--g_ixn); memcpy(g_ixu[g_ixn].bl, g_bl, sizeof g_bl); memcpy(g_ixu[g_ixn].tg, g_tg, sizeof g_tg); memcpy(g_ixu[g_ixn].rows, g_rows, sizeof g_rows); g_ixu[g_ixn++].klein = g_klein; }
 +static void ix_frames(void) {
 +    if (!g_ix.o) return; for (int k = 0; k < IT_N; k++) { lv_obj_t * f = g_ix.f[k]; if (!f) continue; const int on = it_on(k); hid(f, !on); if (!on) continue; box_t b = it_at(k); lv_obj_set_pos(f, b.x, b.y); lv_obj_set_size(f, b.w, b.h); lv_obj_set_style_radius(f, k >= BL_N ? tg_rad(&g_tg[k - BL_N]) : k == B_THERMO ? 160 : k == B_PROG || k == B_TIP ? 27 : 20, 0); const int s = k == g_ix.sel; lv_obj_set_style_border_width(f, s ? 4 : 2, 0); lv_obj_set_style_border_color(f, lv_color_hex(s ? 0xffe27a : 0xffffff), 0); lv_obj_set_style_border_opa(f, s ? 255 : 150, 0); lv_obj_set_style_bg_color(f, lv_color_white(), 0); lv_obj_set_style_bg_opa(f, s ? 52 : 26, 0); }
 +    const int t = g_ix.sel >= BL_N && it_on(g_ix.sel); hid(g_ix.dot, !t); if (t) { box_t b = it_at(g_ix.sel); lv_obj_set_pos(g_ix.dot, b.x + b.w - 25, b.y + b.h - 25); lv_obj_move_foreground(g_ix.dot); } lv_obj_move_foreground(g_ix.pan);
@@ -1178,10 +1184,10 @@ index 0000000..1f43fa6
 +    if (k >= 300 && k < 300 + TV_N && i >= 0 && tg_is(i)) { ix_onthoud(); g_tg[i].vorm = k - 300; ix_apply(0); ix_rij(); return; }
 +    switch (k) {
 +    case 0: lv_async_call((lv_async_cb_t)(void *)ix_stop, NULL); break; case 1: ix_kies(); break; case 2: g_ix.st = IX_VOORB; g_ix.sel = -1; ix_frames(); ix_rij(); break; case 3: g_ix.st = IX_BLOK; g_ix.sel = -1; ix_frames(); ix_rij(); break; case 4: g_ix.st = IX_BEGIN; g_ix.sel = -1; ix_frames(); ix_paneel(); ix_rij(); ix_say(IX_HINT, PC_SOFT); break;
-+    case 5: if (g_ixn) { g_ixn--; memcpy(g_bl, g_ixu[g_ixn].bl, sizeof g_bl); memcpy(g_tg, g_ixu[g_ixn].tg, sizeof g_tg); g_klein = g_ixu[g_ixn].klein; g_ix.sel = -1; ix_apply(1); ix_paneel(); ix_rij(); ix_say("Dat is teruggedraaid.", PC_SOFT); } break;
++    case 5: if (g_ixn) { g_ixn--; memcpy(g_bl, g_ixu[g_ixn].bl, sizeof g_bl); memcpy(g_tg, g_ixu[g_ixn].tg, sizeof g_tg); memcpy(g_rows, g_ixu[g_ixn].rows, sizeof g_rows); g_klein = g_ixu[g_ixn].klein; g_ix.sel = -1; ix_apply(1); ix_paneel(); ix_rij(); ix_say("Dat is teruggedraaid.", PC_SOFT); } break;
 +    case 6: ix_maat(-1); break; case 7: ix_maat(1); break;
 +    case 8: if (g_ix.sel < 0) break; ix_onthoud(); if (i >= 0) g_tg[i].app = 0; else g_bl[g_ix.sel].on = 0; { char b[80]; snprintf(b, sizeof b, "Weg. Terug kan met Ongedaan maken."); const int bl = i < 0; g_ix.sel = -1; ix_apply(bl); ix_paneel(); ix_rij(); ix_say(b, PC_SOFT); } break;
-+    case 9: ix_onthoud(); g_klein = !g_klein; if (!blk_find(B_KLOK)) { g_klein = !g_klein; g_ixn--; ix_say("De grote klok past hier niet.", IX_GEEL); break; } ix_apply(1); ix_rij(); break; case 10: cfg_save(); rg_open(); break; case 11: cfg_save(); zelf_open(); break; default: break; }
++    case 9: ix_onthoud(); g_klein = !g_klein; if (!blk_find(B_KLOK)) { g_klein = !g_klein; g_ixn--; ix_say("De grote klok past hier niet.", IX_GEEL); break; } ix_apply(1); ix_rij(); break; case 10: cfg_save(); ix_onthoud(); g_ix.regels = 1; rg_open(); break; case 11: cfg_save(); zelf_open(); break; default: break; }
 +}
 +static lv_obj_t * ix_pil(int * x, int y, const char * t, int k, int wit) { const int w = lv_txt_get_width(t, (uint32_t)strlen(t), &pn_text, 0, 0) + 32; lv_obj_t * z = pill(g_ix.rij, *x, y, w, 56, t, ix_knop, k); if (wit) chip_on(z, 1); *x += w + 9; return z; }
 +static void ix_rij(void) {                         /* the buttons that belong to what is chosen; never more than seven */
@@ -1258,7 +1264,7 @@ index 0000000..1f43fa6
 +}
 +static void rg_sel(lv_event_t * e) { g_rg.sel = (int)(intptr_t)lv_event_get_user_data(e); rg_show(NULL); }
 +static void rg_src(lv_event_t * e) { const int was = g_rows[g_rg.sel]; g_rows[g_rg.sel] = (int)(intptr_t)lv_event_get_user_data(e); if (g_bl[B_REGEL].on && !blk_find(B_REGEL)) { g_rows[g_rg.sel] = was; const int ed = g_edit; g_edit = 0; toast(ML_TIP, "Een regel erbij past niet", "Haal eerst iets weg, of maak iets kleiner"); g_edit = ed; return; } cfg_save(); rg_show(NULL); }
-+static void rg_del(lv_event_t * e) { (void)e; if (g_rg.tm) lv_timer_del(g_rg.tm); memset(&g_rg, 0, sizeof g_rg); if (g_pn[0].root) { blk_place(); g_pn[0].ring_key = -1; pn_update(&g_pn[0]); if (g_ix.o) { lv_obj_move_foreground(g_ix.o); ix_frames(); } } }
++static void rg_del(lv_event_t * e) { (void)e; if (g_rg.tm) lv_timer_del(g_rg.tm); memset(&g_rg, 0, sizeof g_rg); if (g_pn[0].root) { blk_place(); g_pn[0].ring_key = -1; pn_update(&g_pn[0]); if (g_ix.o) { if (g_ix.regels && g_ixn && !memcmp(g_ixu[g_ixn - 1].rows, g_rows, sizeof g_rows)) g_ixn--; g_ix.regels = 0; lv_obj_move_foreground(g_ix.o); ix_frames(); } } }
 +static void rg_open(void) {
 +    if (g_rg.r) return; int s = g_rg.sel; lv_obj_t * r = g_rg.r = app_scr("Jouw regels", rg_del); g_rg.sel = s; pn_lbl(r, &pn_text, PC_SOFT, 48, 78, "Tik links op een regel en kies rechts wat er moet staan.");
 +    for (int i = 0; i < ROWS; i++) { lv_obj_t * z = g_rg.z[i] = pn_zone(r, 46, 120 + i * 90, 420, 80, rg_sel, i); lv_obj_set_style_radius(z, 24, 0); lv_obj_set_style_bg_color(z, lv_color_white(), 0); lv_obj_set_style_border_color(z, lv_color_white(), 0); g_rg.ic[i] = pn_lbl(z, &pn_ic28, PC_TXT, 20, 26, ""); g_rg.v[i] = app_txt(z, &pn_title, PC_TXT, 66, 7, 340, 0); g_rg.t[i] = app_txt(z, &pn_text, PC_SOFT, 66, 44, 340, 0); }
@@ -1268,7 +1274,7 @@ index 0000000..1f43fa6
 +
 +/* the rest of pano.cfg */
 +static const char * const D_KEY[3] = { "kat", "hond", "uil" };
-+static void cfg_line(const char * l) { char n[24]; int v; if (stijl_line(l) || dag_line(l) || nat_line(l) || pr_line(l) || te_line(l) || kd_line(l) || huis_line(l) || tg_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) { if (v) pr_set(PR_ECO); } else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (sscanf(l, "zon=%d", &v) == 1) { g_zxaan = v != 0; } else if (sscanf(l, "start=%d", &v) == 1) { g_start = v; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
++static void cfg_line(const char * l) { char n[24]; int v; if (stijl_line(l) || dag_line(l) || nat_line(l) || pr_line(l) || te_line(l) || kd_line(l) || huis_line(l) || tg_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) { if (v) pr_set(PR_ECO); } else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (sscanf(l, "zon=%d", &v) == 1) { g_zxaan = v != 0; } else if (sscanf(l, "start=%d", &v) == 1) { g_start = v; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z0-9]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
 +static void cfg_more(FILE * f) { stijl_write(f); dag_write(f); nat_write(f); zo_write(f); pr_write(f); te_write(f); kd_write(f); huis_write(f); tg_write(f); fprintf(f, "dorp=%d\nhang=%d\ndier=%s\n", g_dorp, g_hang, D_KEY[g_pet]); if (g_club[0]) fprintf(f, "club=%s\n", g_club); if (g_clad[0]) fprintf(f, "clean=%s\n", g_clad); fprintf(f, "auto=%d\nzon=%d\nstart=%d\n", g_caron != 0, g_zxaan, g_start); if (g_carnm[0]) fprintf(f, "autonaam=%s\n", g_carnm); for (int i = 0; i < APN; i++) if (g_ap_weg[i]) fprintf(f, "appweg=%s\n", AP[i].f); else if (g_ap_off[i]) fprintf(f, "appuit=%s\n", AP[i].f); }
 +#include "sluip.inc"
 +#include "dier.inc"
@@ -3053,7 +3059,7 @@ index 0000000..d2e0a50
 +}
 diff --git a/lvgl_ui_recovered/src/auto.inc b/lvgl_ui_recovered/src/auto.inc
 new file mode 100644
-index 0000000..45c729f
+index 0000000..0fa591b
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/auto.inc
 @@ -0,0 +1,168 @@
@@ -3218,7 +3224,7 @@ index 0000000..45c729f
 +    { const double cap = c.cap > 0 ? c.cap : c.left > 0 && c.soc > 5 ? c.left * 100 / c.soc : 0, to = c.soc < 78 ? 80 : 100, need = cap * (to - c.soc) / 100, kw = c.kw > 1 ? c.kw : 7.4; lv_obj_t * z = card(o, 632, 306, 346, 138, 24, 0xffffff, 26); long at; double p; int hrs = (int)(need / kw + 0.99); if (hrs < 1) hrs = 1; if (hrs > 12) hrs = 12;
 +      if (need < 1) { l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, "Vol genoeg"); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, "Laden hoeft nu niet"); }
 +      else if (settings.dyn_elec && ep_cheapest(hrs, &at, &p)) { char e2[8]; au_hm(at, h, sizeof h); au_hm(at + hrs * 3600L, e2, sizeof e2); int now_ = at <= (long)nw; snprintf(b, sizeof b, now_ ? "Nu is het goedkoop" : "Goedkoopst: %s tot %s", h, e2); l = app_txt(z, lv_txt_get_width(b, (uint32_t)strlen(b), &pn_title, 0, 0) > 304 ? &pn_text : &pn_title, 0x9dffc4, 22, 14, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "Tot %.0f%% kost dan ongeveer %s", to, euro(q, sizeof q, need * p)); l = app_txt(z, &pn_text, PC_TXT, 22, 54, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "%.0f kWh, uitgaande van %.1f kW", need, kw); comma(b); l = app_txt(z, &pn_small, PC_SOFT, 22, 92, 304, 0); lv_label_set_text(l, b); }
-+      else if (cap > 0) { snprintf(b, sizeof b, "Tot %.0f%%: %s", to, euro(q, sizeof q, need * settings.rate_elec_kwh)); l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "%.0f kWh thuis laden", need); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "Ongeveer %d uur met %.1f kW", hrs, kw); comma(b); l = app_txt(z, &pn_small, PC_SOFT, 22, 92, 304, 0); lv_label_set_text(l, b); } }
++      else if (cap > 0) { snprintf(b, sizeof b, "Tot %.0f%%: %s", to, euro(q, sizeof q, need * stroom_gem())); l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "%.0f kWh thuis laden", need); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "Ongeveer %d uur met %.1f kW", hrs, kw); comma(b); l = app_txt(z, &pn_small, PC_SOFT, 22, 92, 304, 0); lv_label_set_text(l, b); } }
 +    { long a = (long)nw - (c.ts ? c.ts : c.at); if (err == 2) snprintf(b, sizeof b, "Ford vraagt opnieuw je toestemming. Tik op Beheren."); else if (a < 90) snprintf(b, sizeof b, "Van Ford, net binnen"); else if (a < 5400) snprintf(b, sizeof b, "Van Ford, %ld minuten geleden", a / 60); else if (a < 172800) snprintf(b, sizeof b, "Van Ford, %ld uur geleden. Een slapende auto meldt zich zelden.", a / 3600); else snprintf(b, sizeof b, "Van Ford, %ld dagen geleden", a / 86400); l = app_txt(o, &pn_small, err == 2 ? 0xffb27a : PC_SOFT, 47, 482, 700, 0); lv_label_set_text(l, b); } pill(o, 838, 458, 140, 50, "Beheren", au_man, 0);
 +}
 +static void au_tick(lv_timer_t * t) { (void)t; au_want(); time_t q = time(NULL); struct tm m; localtime_r(&q, &m); if (g_au.seen != g_carv || g_au.min != m.tm_min) au_fill(); }
@@ -3889,7 +3895,7 @@ index 0000000..90939d6
 +static void wa_day(lv_event_t * e) { dag_open((int)(intptr_t)lv_event_get_user_data(e)); }
 diff --git a/lvgl_ui_recovered/src/dagb.inc b/lvgl_ui_recovered/src/dagb.inc
 new file mode 100644
-index 0000000..a09e7e9
+index 0000000..2399e44
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/dagb.inc
 @@ -0,0 +1,145 @@
@@ -4011,7 +4017,7 @@ index 0000000..a09e7e9
 +    size_t k = 0; char q[40], w[40]; o[0] = 0; const int v = d->ymd % 3;
 +#define ADD(...) do { if (k + 2 < n) { k += (size_t)snprintf(o + k, n - k, __VA_ARGS__); if (k >= n) k = n - 1; } } while (0)
 +    if (today) { time_t t = time(NULL); struct tm m; localtime_r(&t, &m); if (m.tm_hour < 8) { snprintf(o, n, "De dag is nog jong. Wat er vandaag gebeurt, schrijf ik hier vanzelf op. Vanavond kun je het lezen."); return; } }
-+    if (d->ohi > -900) { int a = (int)lroundf(d->olo / 10.0f), b = (int)lroundf(d->ohi / 10.0f); const char * s = d->ic == 'a' ? "Een stralende dag" : d->ic == 'b' || d->ic == 'j' || d->ic == 'o' ? "Zon en wolken wisselden elkaar af" : strchr("fkmhlq", d->ic ? d->ic : '-') ? "Het regende" : strchr("gs", d->ic ? d->ic : '-') ? "Er was onweer" : strchr("ituvw", d->ic ? d->ic : '-') ? "Er viel sneeuw" : strchr("dn", d->ic ? d->ic : '-') ? "Een mistige dag" : "Het was bewolkt"; if (a == b) ADD("%s, en buiten was het %d graden. ", s, a); else ADD("%s, en buiten was het %d tot %d graden. ", s, a, b); }
++    if (d->ohi > -900) { int a = (int)lroundf(d->olo / 10.0f), b = (int)lroundf(d->ohi / 10.0f); const char * s = d->ic == 'a' ? "Een stralende dag" : d->ic == 'b' || d->ic == 'j' || d->ic == 'o' ? "Zon en wolken wisselden elkaar af" : strchr("fkmhlq", d->ic ? d->ic : '-') ? "Het regende" : strchr("gs", d->ic ? d->ic : '-') ? "Er was onweer" : strchr("ituvw", d->ic ? d->ic : '-') ? "Er viel sneeuw" : strchr("dn", d->ic ? d->ic : '-') ? "Een mistige dag" : "Het was bewolkt"; char g[32]; if (a == b) ADD("%s, en buiten was het %s. ", s, gr_txt(g, sizeof g, (float)a)); else ADD("%s, en buiten was het %d tot %d graden. ", s, a, b); }
 +    if (d->oth >= 15 && d->burn < 5) { hm_txt(d->oth, q, sizeof q); ADD("Ik vroeg geen warmte, maar de ketel brandde wel: %s, voor een andere thermostaat of warm water. ", q); }
 +    if (d->half) { hm_txt(d->burn, q, sizeof q); if (d->burn) ADD("De verwarming brandde %s, voor zover ik het zag. ", q); if (d->ihi > 0) ADD("Het warmst was het om %d:%02d: %d,%d graden in huis. ", d->ihm / 60, d->ihm % 60, d->ihi / 10, d->ihi % 10); }
 +    else if (d->b0 >= 0) { hm_txt(d->burn, q, sizeof q); ADD(v == 0 ? "Om %d:%02d ging de verwarming voor het eerst aan. Samen %s hij %s. " : v == 1 ? "De verwarming begon om %d:%02d en %s %s. " : "Vanaf %d:%02d werd er gestookt: %s%s. ", d->b0 / 60, d->b0 % 60, v == 0 ? "brandde" : v == 1 ? "brandde" : "", q); } else if (d->ihi > 0 && d->oth < 15) ADD(dg_gas(d) >= 300 ? "Ik vroeg %s geen warmte. " : "De verwarming bleef %s uit. ", today ? "tot nu toe" : "de hele dag");
@@ -4131,7 +4137,7 @@ index 0000000..9651c9d
 +    if (g_wegen[0]) fprintf(f, "wegen=%s\n", g_wegen); for (int i = 0; i < 4; i++) if (g_ovst[i][0]) fprintf(f, "station=%s\n", g_ovst[i]); for (int i = 0; i < 8; i++) if (g_ovln[i][0]) fprintf(f, "ovlijn=%s\n", g_ovln[i]); if (g_wapunt[0]) fprintf(f, "water=%s\n", g_wapunt); fprintf(f, "waterkaart=%d\n", g_wakaart); }
 diff --git a/lvgl_ui_recovered/src/dier.inc b/lvgl_ui_recovered/src/dier.inc
 new file mode 100644
-index 0000000..96f9286
+index 0000000..b5479d6
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/dier.inc
 @@ -0,0 +1,71 @@
@@ -4174,7 +4180,7 @@ index 0000000..96f9286
 +    say_rain(a, sizeof a); if (!strncmp(a, "Regen tot", 9) || !strncmp(a, "Droog tot", 9)) if (turn % 3) { snprintf(o, n, "%s %s. %s", hi, a, a[0] == 'R' ? "Ik blijf lekker binnen." : "Neem een paraplu mee."); return; }
 +    if (toon_state.humidity > 70) { snprintf(o, n, "%s Het is hier wel erg vochtig.", hi); return; }
 +    if (turn % 3 == 0 && next_day(b, sizeof b, &k) && k > 0 && k < 60) { snprintf(o, n, "%s Nog %d %s tot %s.", hi, k, k == 1 ? "nachtje" : "nachtjes", b); return; }
-+    if (weather_state.current_temp <= 1) { snprintf(o, n, "%s Brr, %.0f graden buiten. Kruip bij me.", hi, weather_state.current_temp); return; }
++    if (weather_state.current_temp <= 1) { char g[32]; snprintf(o, n, "%s Brr, %s buiten. Kruip bij me.", hi, gr_txt(g, sizeof g, weather_state.current_temp)); return; }
 +    static const char * const S[4] = { "Fijn, een aai!", "Wat een mooi uitzicht hebben we.", "Ik hou alles in de gaten.", "Alles is in orde in huis." }; snprintf(o, n, "%s %s", hi, S[turn % 4]);
 +}
 +static void dier_tick(lv_timer_t * t) {
@@ -4439,7 +4445,7 @@ index 0000000..81d5a2e
 +}
 diff --git a/lvgl_ui_recovered/src/energie2.inc b/lvgl_ui_recovered/src/energie2.inc
 new file mode 100644
-index 0000000..ca4b68a
+index 0000000..21da7bf
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/energie2.inc
 @@ -0,0 +1,347 @@
@@ -4604,7 +4610,7 @@ index 0000000..ca4b68a
 +    const float hx = (float)g_e2.hx, hy = (float)g_e2.hy, r = (float)g_e2.hr; e2_bol(&s, hx, hy, r - 10, 0x9fc4e8, 0); e2_ring(&s, hx, hy, r, 7, 0, 1, 0xffffff, 0.10f); float a = 0; static const int B[3] = { K_ZON, K_BAT, K_NET }; for (int i = 0; i < 3; i++) if (g_e2.aan[i] > 0.004f) { e2_ring(&s, hx, hy, r, 7, a, a + g_e2.aan[i], K_COL[B[i]], 0.95f); a += g_e2.aan[i]; }
 +    /* the battery: how full */
 +    if (g_e2.heb[K_BAT]) { const float x = (float)g_e2.cx[K_BAT], y = (float)g_e2.cy[K_BAT] - 27, v = g_e2.terug / 100.0f; line(&s, x - 13, y - 7, x + 11, y - 7, 2, 0xffffff, 0.9f, 0.9f); line(&s, x - 13, y + 7, x + 11, y + 7, 2, 0xffffff, 0.9f, 0.9f); line(&s, x - 13, y - 7, x - 13, y + 7, 2, 0xffffff, 0.9f, 0.9f); line(&s, x + 11, y - 7, x + 11, y + 7, 2, 0xffffff, 0.9f, 0.9f); line(&s, x + 15, y - 3, x + 15, y + 3, 2.4f, 0xffffff, 0.9f, 0.9f); if (v > 0) for (int i = (int)(x - 10); i <= x - 10 + 18 * v; i++) line(&s, (float)i, y - 4, (float)i, y + 4, 1, K_COL[K_BAT], 1, 1); }
-+    lv_img_set_src(g_e2.im, &g_e2.d); lv_obj_invalidate(g_e2.im); g_e2.paint = lv_tick_get() | 1;
++    lv_img_set_src(g_e2.im, &g_e2.d); lv_obj_invalidate(g_e2.im); g_e2.paint = tik_nu();
 +}
 +static int e2_beweegt(void) { return settings.anim_enabled && g_fxm && !lite(); }
 +/* ten times a second, and only the dots: each asks for its own ten by ten points to be drawn again */
@@ -5699,7 +5705,7 @@ index 0000000..be27a14
 +static void gf_make(lv_obj_t * r, int x, int y, int k) { lv_obj_t * z = pn_zone(r, x, y, DG_W, DG_H, NULL, 0); lv_obj_set_style_bg_opa(z, 0, LV_STATE_PRESSED); lv_obj_clear_flag(z, LV_OBJ_FLAG_GESTURE_BUBBLE); lv_obj_add_flag(z, LV_OBJ_FLAG_PRESS_LOCK); static const lv_event_code_t C[4] = { LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST }; for (int i = 0; i < 4; i++) lv_obj_add_event_cb(z, gf_ev, C[i], (void *)(intptr_t)k); }
 diff --git a/lvgl_ui_recovered/src/ha_hart.h b/lvgl_ui_recovered/src/ha_hart.h
 new file mode 100644
-index 0000000..c6b328f
+index 0000000..28c59d0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ha_hart.h
 @@ -0,0 +1,236 @@
@@ -5918,8 +5924,8 @@ index 0000000..c6b328f
 +/* ---------- what matters now ---------- */
 +enum { HW_NIETS, HW_GEVAAR, HW_RAAM, HW_LAMPEN, HW_OPEN, HW_SLOT };
 +typedef struct { int soort, i, n; } hk_let;
-+/* everybody away? -1: HA does not know anybody */
-+static inline int hk_weg(const hk_t * k) { int n = 0; for (int i = 0; i < k->en; i++) if (k->e[i].dom == HD_PERSOON && !hk_dood(&k->e[i])) { n++; if (!strcmp(k->e[i].st, "home")) return 0; } return n ? 1 : -1; }
++/* everybody away? -1: not known. Of one person not known where he is, is not known: he may be sitting there */
++static inline int hk_weg(const hk_t * k) { int n = 0, wn = 0; for (int i = 0; i < k->en; i++) if (k->e[i].dom == HD_PERSOON) { n++; if (hk_dood(&k->e[i])) wn++; else if (!strcmp(k->e[i].st, "home")) return 0; } return n && !wn ? 1 : -1; }
 +static inline int hk_gevaar(const hk_ent * e) { return e->dom == HD_BINAIR && (e->cls == HC_WATER || e->cls == HC_ROOK || e->cls == HC_CO || e->cls == HC_GAS) && !strcmp(e->st, "on"); }
 +static inline hk_let hk_kijk(const hk_t * k, long nu, int stookt, int uur) {
 +    hk_let r = { HW_NIETS, -1, 0 }; int raam = -1, rn = 0, op = -1, on = 0, sl = -1, lamp = -1, ln = 0;
@@ -5941,10 +5947,10 @@ index 0000000..c6b328f
 +#endif
 diff --git a/lvgl_ui_recovered/src/ha_koppel.c b/lvgl_ui_recovered/src/ha_koppel.c
 new file mode 100644
-index 0000000..b97eb5c
+index 0000000..1a8e63f
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ha_koppel.c
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,100 @@
 +/* ha_koppel.c: see ha_koppel.h */
 +#include "ha_koppel.h"
 +#include "ha_live.h"
@@ -5988,8 +5994,14 @@ index 0000000..b97eb5c
 +    if (!mijn) return 0; if (!ip[0] || !strcmp(van, ip)) snprintf(ip, sizeof ip, "%.19s", van); if (!poort) poort = 8123; o->https = !strncasecmp(url, "https://", 8); snprintf(o->adres, sizeof o->adres, "%s:%d", ip, poort); if (!o->naam[0]) snprintf(o->naam, sizeof o->naam, "Home Assistant"); return 1;
 +}
 +static void bij(const hz_t * z) { pthread_mutex_lock(&g_m); int is = 0; for (int i = 0; i < g_zn; i++) is |= !strcmp(g_z[i].adres, z->adres); if (!is && g_zn < HZ_N) g_z[g_zn++] = *z; pthread_mutex_unlock(&g_m); }
++static const unsigned char Q[] = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 15, '_', 'h', 'o', 'm', 'e', '-', 'a', 's', 's', 'i', 's', 't', 'a', 'n', 't', 4, '_', 't', 'c', 'p', 5, 'l', 'o', 'c', 'a', 'l', 0, 0, 12, 0x80, 1 };
++/* what is it called? Asked straight to one address: the firewall of a Toon keeps the answers to a question to everybody outside, but lets this one in */
++static int vraag_naam(const char * ip, hz_t * z) {
++    int s = socket(AF_INET, SOCK_DGRAM, 0), ok = 0; if (s < 0) return 0; fcntl(s, F_SETFD, FD_CLOEXEC); struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(5353); if (inet_pton(AF_INET, ip, &a.sin_addr) == 1 && connect(s, (struct sockaddr *)&a, sizeof a) == 0)
++        for (int k = 0; k < 3 && !ok; k++) { if (send(s, Q, sizeof Q, 0) < 0) continue; fd_set r; FD_ZERO(&r); FD_SET(s, &r); struct timeval t = { 0, 700000 }; if (select(s + 1, &r, NULL, NULL, &t) <= 0) continue; unsigned char b[1500]; ssize_t n = recv(s, b, sizeof b, 0); ok = n > 0 && hz_mdns(b, (int)n, ip, z); }
++    close(s); return ok;
++}
 +static void zoek_mdns(void) {
-+    static const unsigned char Q[] = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 15, '_', 'h', 'o', 'm', 'e', '-', 'a', 's', 's', 'i', 's', 't', 'a', 'n', 't', 4, '_', 't', 'c', 'p', 5, 'l', 'o', 'c', 'a', 'l', 0, 0, 12, 0x80, 1 };
 +    int s = socket(AF_INET, SOCK_DGRAM, 0); if (s < 0) return; fcntl(s, F_SETFD, FD_CLOEXEC); unsigned char ttl = 255; setsockopt(s, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof ttl); struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(5353); a.sin_addr.s_addr = htonl(0xe00000fb); const long t0 = mono(); int k = 0;
 +    while (mono() - t0 < 4) { if (k <= mono() - t0 && k < 3) { k++; sendto(s, Q, sizeof Q, 0, (struct sockaddr *)&a, sizeof a); } fd_set r; FD_ZERO(&r); FD_SET(s, &r); struct timeval t = { 0, 400000 }; if (select(s + 1, &r, NULL, NULL, &t) <= 0) continue; unsigned char b[1500]; struct sockaddr_in f; socklen_t fl = sizeof f; ssize_t n = recvfrom(s, b, sizeof b, 0, (struct sockaddr *)&f, &fl); char van[20]; if (n <= 0 || !inet_ntop(AF_INET, &f.sin_addr, van, sizeof van)) continue; hz_t z; if (is_prive(ntohl(f.sin_addr.s_addr)) && hz_mdns(b, (int)n, van, &z)) bij(&z); }
 +    close(s);
@@ -6001,7 +6013,7 @@ index 0000000..b97eb5c
 +    unsigned zelf = 0; const unsigned mask = 0xffffff00u; int u = socket(AF_INET, SOCK_DGRAM, 0); struct sockaddr_in a; socklen_t al = sizeof a; if (u < 0) return; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(9); a.sin_addr.s_addr = htonl(0xc0000201); if (connect(u, (struct sockaddr *)&a, sizeof a) == 0 && getsockname(u, (struct sockaddr *)&a, &al) == 0) zelf = ntohl(a.sin_addr.s_addr); close(u); if (!is_prive(zelf)) return; 
 +    const unsigned net = zelf & mask, top = ~mask;
 +    for (unsigned h = 1; h < top && g_zn < HZ_N; ) { int fd[24]; unsigned ad[24]; int n = 0; for (; n < 24 && h < top; h++) { if ((net | h) == zelf) continue; int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) break; fcntl(s, F_SETFL, O_NONBLOCK); fcntl(s, F_SETFD, FD_CLOEXEC); struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(8123); a.sin_addr.s_addr = htonl(net | h); if (connect(s, (struct sockaddr *)&a, sizeof a) < 0 && errno != EINPROGRESS) { close(s); continue; } fd[n] = s; ad[n++] = net | h; } if (!n) break;
-+        usleep(450000); for (int k = 0; k < n; k++) { fd_set w; FD_ZERO(&w); FD_SET(fd[k], &w); struct timeval t = { 0, 0 }; int e = 1; socklen_t el = sizeof e; int open = select(fd[k] + 1, NULL, &w, NULL, &t) > 0 && getsockopt(fd[k], SOL_SOCKET, SO_ERROR, &e, &el) == 0 && !e; close(fd[k]); if (!open) continue; char ip[20]; snprintf(ip, sizeof ip, "%u.%u.%u.%u", ad[k] >> 24, ad[k] >> 16 & 255, ad[k] >> 8 & 255, ad[k] & 255); if (is_ha(ip)) { hz_t z; memset(&z, 0, sizeof z); snprintf(z.naam, sizeof z.naam, "Home Assistant"); snprintf(z.adres, sizeof z.adres, "%s:8123", ip); bij(&z); } } }
++        usleep(450000); for (int k = 0; k < n; k++) { fd_set w; FD_ZERO(&w); FD_SET(fd[k], &w); struct timeval t = { 0, 0 }; int e = 1; socklen_t el = sizeof e; int open = select(fd[k] + 1, NULL, &w, NULL, &t) > 0 && getsockopt(fd[k], SOL_SOCKET, SO_ERROR, &e, &el) == 0 && !e; close(fd[k]); if (!open) continue; char ip[20]; snprintf(ip, sizeof ip, "%u.%u.%u.%u", ad[k] >> 24, ad[k] >> 16 & 255, ad[k] >> 8 & 255, ad[k] & 255); if (is_ha(ip)) { hz_t z, w; memset(&z, 0, sizeof z); snprintf(z.naam, sizeof z.naam, "Home Assistant"); if (vraag_naam(ip, &w)) { memcpy(z.naam, w.naam, sizeof z.naam); }      /* it answered without https, so that works */  snprintf(z.adres, sizeof z.adres, "%s:8123", ip); bij(&z); } } }
 +}
 +static void * zoeker(void * u) { (void)u; zoek_mdns(); if (!g_zn) zoek_klop(); g_zb = 0; return NULL; }
 +void hz_zoek(void) { if (g_zb) return; g_zb = 1; pthread_mutex_lock(&g_m); g_zn = 0; pthread_mutex_unlock(&g_m); pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 128 * 1024); if (pthread_create(&t, &a, zoeker, NULL) == 0) pthread_detach(t); else g_zb = 0; pthread_attr_destroy(&a); }
@@ -6069,10 +6081,10 @@ index 0000000..0026ac5
 +#endif
 diff --git a/lvgl_ui_recovered/src/ha_live.c b/lvgl_ui_recovered/src/ha_live.c
 new file mode 100644
-index 0000000..38fc9ff
+index 0000000..c8d4785
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ha_live.c
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,197 @@
 +/* ha_live.c: see ha_live.h. The order of a connection: log in, read the lists of rooms, devices and things, look at all sensors once to see
 + * which ones belong on a wall, then follow only what is kept (subscribe_entities sends the changes of those and nothing else). */
 +#include "ha_live.h"
@@ -6090,16 +6102,16 @@ index 0000000..38fc9ff
 +#include <time.h>
 +#include <unistd.h>
 +
-+#define UIT_N 24
-+#define UIT_L 900
++#define UIT_N 64
++#define UIT_L 480
 +static hk_t H; static pthread_mutex_t g_m = PTHREAD_MUTEX_INITIALIZER, g_q = PTHREAD_MUTEX_INITIALIZER;
 +static volatile int g_stand = HLS_LEEG, g_weer, g_toon = HLT_ONBEKEND; static int g_pijp[2] = { -1, -1 };
 +static char g_uit[UIT_N][UIT_L]; static int g_un, g_uk;      /* what waits to be sent; without the first {"id":n, */
-+static char g_mis[128]; static int g_misn;
++static char g_mis[128], g_misw[48]; static int g_misn, g_misc;
 +static char g_wie[500], g_st[1400], g_stz[1400]; static int g_wienw;
-+static hl_op g_op[4], g_opn; static int g_opc;
++static hl_op g_op[10], g_opn; static int g_opc;
 +static int g_id;                                   /* the last number we used */
-+static struct { int id; char wat[64]; } g_loop[8]; static int g_lk;
++static struct { int id, code; char wat[64]; } g_loop[UIT_N]; static int g_lk;
 +
 +void hl_lock(void) { pthread_mutex_lock(&g_m); } void hl_unlock(void) { pthread_mutex_unlock(&g_m); }
 +const hk_t * hl_huis(void) { return &H; } int hl_stand(void) { return g_stand; } int hl_toon(void) { return g_toon; }
@@ -6157,7 +6169,7 @@ index 0000000..38fc9ff
 +
 +/* ---------- what HA asks of the Toon ---------- */
 +static void op_cb(void * u, const char * k, const char * v) {
-+    (void)u; if (!k) { if (!strcmp(v, "begin")) memset(&g_opn, 0, sizeof g_opn); else if (g_opn.n) { pthread_mutex_lock(&g_q); if (g_opc < 4) g_op[g_opc++] = g_opn; pthread_mutex_unlock(&g_q); g_opn.n = 0; } return; }
++    (void)u; if (!k) { if (!strcmp(v, "begin")) memset(&g_opn, 0, sizeof g_opn); else if (g_opn.n) { pthread_mutex_lock(&g_q); if (g_opc < 10) g_op[g_opc++] = g_opn; pthread_mutex_unlock(&g_q); g_opn.n = 0; } return; }
 +    if (g_opn.n < HL_VELDEN) { hl_veld * f = &g_opn.f[g_opn.n++]; hk_cpy(f->k, sizeof f->k, k); hk_cpy(f->v, sizeof f->v, !strcmp(v, "null") ? "" : v); }
 +}
 +int hl_opdracht(hl_op * o) { int r = 0; pthread_mutex_lock(&g_q); if (g_opc) { *o = g_op[0]; memmove(g_op, g_op + 1, sizeof g_op[0] * (size_t)--g_opc); r = 1; } pthread_mutex_unlock(&g_q); return r; }
@@ -6169,13 +6181,13 @@ index 0000000..38fc9ff
 +    char s[UIT_L]; if (g_stand != HLS_OK || !hk_idok(id)) return 0; for (const char * p = w; *p; p++) if (!((*p >= 'a' && *p <= 'z') || *p == '_')) return 0; for (const char * p = d; *p; p++) if (!((*p >= 'a' && *p <= 'z') || *p == '_')) return 0;
 +    hl_lock(); int is = hk_vind(&H, id) >= 0; hl_unlock(); if (!is) return 0; int n = snprintf(s, sizeof s, "\"type\":\"call_service\",\"domain\":\"%s\",\"service\":\"%s\",\"service_data\":{%s},\"target\":{\"entity_id\":\"%s\"}}", d, w, data ? data : "", id); return n < (int)sizeof s && uit_bij(s);
 +}
-+int hl_misging(char * o, size_t n) { int r = 0; pthread_mutex_lock(&g_q); if (g_misn) { g_misn = 0; r = 1; hk_cpy(o, n, g_mis); } pthread_mutex_unlock(&g_q); return r; }
++int hl_misging(char * wie, size_t wn, char * o, size_t n) { int r = 0; pthread_mutex_lock(&g_q); if (g_misn) { g_misn = 0; r = 1 + g_misc; hk_cpy(wie, wn, g_misw); hk_cpy(o, n, g_mis); } pthread_mutex_unlock(&g_q); return r; }
 +void hl_toon_wie(const char * j) { pthread_mutex_lock(&g_q); if (strcmp(g_wie, j)) { snprintf(g_wie, sizeof g_wie, "%s", j); g_wienw = 1; } pthread_mutex_unlock(&g_q); }
 +void hl_toon_stand(const char * j) { int nw = 0; pthread_mutex_lock(&g_q); if (strcmp(g_st, j)) { snprintf(g_st, sizeof g_st, "%s", j); nw = g_toon == HLT_JA; } pthread_mutex_unlock(&g_q); if (nw) porren(); }
 +void hl_toon_actie(const char * j) { char s[UIT_L]; if (g_toon != HLT_JA) return; if (snprintf(s, sizeof s, "\"type\":\"uitzicht_toon/actie\",\"actie\":{%s}}", j) < (int)sizeof s) uit_bij(s); }
 +static int stuur_wachtrij(int fd) {
-+    char s[UIT_L + 24], q[UIT_L]; for (;;) { pthread_mutex_lock(&g_q); int is = g_un > 0; if (is) { memcpy(q, g_uit[g_uk], sizeof q); g_uk = (g_uk + 1) % UIT_N; g_un--; } pthread_mutex_unlock(&g_q); if (!is) return 0;
-+        snprintf(s, sizeof s, "{\"id\":%d,%s", ++g_id, q); const char * e = strstr(q, "\"entity_id\":\""); g_loop[g_lk].id = g_id; snprintf(g_loop[g_lk].wat, sizeof g_loop[0].wat, "%.*s", e ? (int)strcspn(e + 13, "\"") : 0, e ? e + 13 : ""); g_lk = (g_lk + 1) % 8; if (zend(fd, s) < 0) return -1; }
++    char s[UIT_L + 24], q[UIT_L]; for (;;) { pthread_mutex_lock(&g_q); int is = g_un > 0; if (is) { memcpy(q, g_uit[g_uk], sizeof q); memset(g_uit[g_uk], 0, sizeof q); g_uk = (g_uk + 1) % UIT_N; g_un--; } pthread_mutex_unlock(&g_q); if (!is) return 0;
++        snprintf(s, sizeof s, "{\"id\":%d,%s", ++g_id, q); const char * e = strstr(q, "\"entity_id\":\""); g_loop[g_lk].id = g_id; snprintf(g_loop[g_lk].wat, sizeof g_loop[0].wat, "%.*s", e ? (int)strcspn(e + 13, "\"") : 0, e ? e + 13 : ""); g_loop[g_lk].code = strstr(q, "\"code\":") != NULL; g_lk = (g_lk + 1) % UIT_N; const int z = zend(fd, s); memset(s, 0, sizeof s); memset(q, 0, sizeof q); if (z < 0) return -1; }      /* a code for the alarm does not stay behind in the memory */
 +}
 +
 +/* ---------- a conversation ---------- */
@@ -6184,7 +6196,8 @@ index 0000000..38fc9ff
 +    if (!hx_ok(&H.s)) return;
 +    if (!strcmp(H.type, "result")) {
 +        if (H.id == g_hallo && g_hallo) { g_toon = H.ok ? HLT_JA : strstr(H.fout, "niet_gekoppeld") ? HLT_WACHT : HLT_GEEN; if (H.ok) { g_toonid = H.id; g_stz[0] = 0; } g_hallo = 0; return; }
-+        if (!H.ok) for (int i = 0; i < 8; i++) if (g_loop[i].id == H.id) { char nm[48] = ""; int e = hk_vind(&H, g_loop[i].wat); if (e >= 0) snprintf(nm, sizeof nm, "%s", H.e[e].naam); pthread_mutex_lock(&g_q); snprintf(g_mis, sizeof g_mis, "%s%s%.70s", nm, nm[0] ? ": " : "", H.fout[0] ? H.fout : "Home Assistant deed het niet"); g_misn = 1; pthread_mutex_unlock(&g_q); fprintf(stderr, "[huis] %s: %s\n", g_loop[i].wat, H.fout); }
++        if (!H.ok && strstr(H.fout, "hallo zeggen")) { g_toon = HLT_ONBEKEND; g_hallot = -1000; g_stz[0] = 0; return; }      /* the integration was started anew while the line stayed: tell again who we are */
++        if (!H.ok) for (int i = 0; i < UIT_N; i++) if (g_loop[i].id == H.id) { int e = hk_vind(&H, g_loop[i].wat); pthread_mutex_lock(&g_q); hk_cpy(g_misw, sizeof g_misw, e >= 0 ? H.e[e].naam : ""); hk_cpy(g_mis, sizeof g_mis, H.fout); g_misc = g_loop[i].code; g_misn = 1; pthread_mutex_unlock(&g_q); fprintf(stderr, "[huis] %s: %s\n", g_loop[i].wat, H.fout); }
 +    }
 +}
 +/* asks one thing and reads until the answer is there. want: also wait for the first event of it. 1 = it went well, 0 = refused, -1 = the line is broken */
@@ -6221,7 +6234,7 @@ index 0000000..38fc9ff
 +    g_stand = HLS_OK; long ping = mono(), anders = 0, gelezen = mono(), stuur = 0; if (hallo(fd) < 0) return -1;
 +    while (!g_weer && aan()) {
 +        if (stuur_wachtrij(fd) < 0) return -1; const long nu = mono();
-+        if (g_toon == HLT_JA && nu != stuur) { int is = 0; pthread_mutex_lock(&g_q); if (g_st[0] && (strcmp(g_st, g_stz) || nu - stuur >= 300)) { is = 1; memcpy(g_stz, g_st, sizeof g_stz); snprintf(s, sizeof s, "{\"id\":%d,\"type\":\"uitzicht_toon/stand\",\"stand\":{%s}}", ++g_id, g_st); } pthread_mutex_unlock(&g_q); if (is) { stuur = nu; if (zend(fd, s) < 0) return -1; } }
++        if (g_toon == HLT_JA && nu != stuur) { int is = 0; pthread_mutex_lock(&g_q); if (g_st[0] && (strcmp(g_st, g_stz) || nu - stuur >= 60)) { is = 1; memcpy(g_stz, g_st, sizeof g_stz); snprintf(s, sizeof s, "{\"id\":%d,\"type\":\"uitzicht_toon/stand\",\"stand\":{%s}}", ++g_id, g_st); } pthread_mutex_unlock(&g_q); if (is) { stuur = nu; if (zend(fd, s) < 0) return -1; } }
 +        if ((g_toon != HLT_JA && !g_hallo && nu - g_hallot >= (g_toon == HLT_WACHT ? 10 : 300)) || (g_wienw && !g_hallo)) { if (hallo(fd) < 0) return -1; }
 +        if (nu - ping >= 30) { ping = nu; snprintf(s, sizeof s, "{\"id\":%d,\"type\":\"ping\"}", ++g_id); if (zend(fd, s) < 0) return -1; } if (nu - l.laatst > 75) return -1;
 +        if (anders && nu - anders >= 8 && nu - gelezen >= 60) { anders = 0; gelezen = nu; if (lees_huis(&l) < 0) return -1; }      /* somebody is rearranging the house: wait until that is done */
@@ -6271,7 +6284,7 @@ index 0000000..38fc9ff
 +}
 diff --git a/lvgl_ui_recovered/src/ha_live.h b/lvgl_ui_recovered/src/ha_live.h
 new file mode 100644
-index 0000000..8bd4e92
+index 0000000..b8dc31d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ha_live.h
 @@ -0,0 +1,30 @@
@@ -6290,14 +6303,14 @@ index 0000000..8bd4e92
 +void   hl_unlock(void);
 +/* use something: hl_doe("light", "turn_on", "light.x", "\"brightness_pct\":40"). Only things that are in the house, only text that is JSON. 1 = on its way */
 +int    hl_doe(const char * domein, const char * dienst, const char * id, const char * data);
-+int    hl_misging(char * o, size_t n);             /* 1 = something was refused since the last time you asked; why, in o */
++int    hl_misging(char * wie, size_t wn, char * o, size_t n);      /* something was refused since the last time you asked: 1, or 2 when a code went with it; what it was, and why */
 +/* the Toon in HA (custom integration uitzicht_toon) */
 +enum { HLT_ONBEKEND, HLT_GEEN, HLT_WACHT, HLT_JA };      /* not asked yet; the integration is not there; somebody has to say yes in HA; coupled */
 +int    hl_toon(void);
 +void   hl_toon_wie(const char * json);             /* who we are: the inside of an object, {"id":...} */
 +void   hl_toon_stand(const char * json);           /* how we are; sent when it is not the same as last time */
 +void   hl_toon_actie(const char * json);           /* something was done on the Toon: a button of a message */
-+typedef struct { char k[24], v[200]; } hl_veld;
++typedef struct { char k[24], v[256]; } hl_veld;
 +#define HL_VELDEN 12
 +typedef struct { int n; hl_veld f[HL_VELDEN]; } hl_op;
 +int    hl_opdracht(hl_op * o);                     /* the next thing HA asks of this Toon; 0 = nothing */
@@ -6408,7 +6421,7 @@ index 0000000..295d57d
 +#endif
 diff --git a/lvgl_ui_recovered/src/hass.inc b/lvgl_ui_recovered/src/hass.inc
 new file mode 100644
-index 0000000..aee095f
+index 0000000..c617538
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/hass.inc
 @@ -0,0 +1,39 @@
@@ -6425,7 +6438,7 @@ index 0000000..aee095f
 +static void ho_kies(int i) { hp_open(g_ho.z[i].adres, g_ho.code); g_ho.blad = HO_CODE; }
 +static void ho_tik(lv_event_t * e) {
 +    int k = (int)(intptr_t)lv_event_get_user_data(e);
-+    switch (k) { case 0: hz_zoek(); g_ho.blad = HO_ZOEK; break; case 1: hp_dicht(); g_ho.blad = HO_OVER; break; case 2: g_hs.af = !g_hs.af; cfg_save(); break; case 3: g_hs.melden = !g_hs.melden; cfg_save(); g_tcl = 0; break; case 4: cd_open(km_pinis() ? CD_OUD : CD_NIEUW, NULL, NULL, "Code voor slot en alarm"); return; case 5: g_ho.blad = HO_WEG; break;
++    switch (k) { case 0: hz_zoek(); g_ho.blad = HO_ZOEK; break; case 1: hp_dicht(); g_ho.blad = HO_OVER; break; case 2: g_hs.af = !g_hs.af; cfg_save(); break; case 3: g_hs.melden = !g_hs.melden; cfg_save(); g_tcl = 0; break; case 4: cd_open(km_pinis() ? CD_OUD : CD_NIEUW, NULL, NULL, NULL, "Code voor slot en alarm"); return; case 5: g_ho.blad = HO_WEG; break;
 +        case 6: ha_set_token(""); settings.enable_ha = 0; settings_save(); hl_opnieuw(); g_ho.blad = HO_OVER; toast(ML_HUIS, "Losgekoppeld", "Trek de sleutel ook in bij je profiel in Home Assistant"); break; case 7: kamers_open(); return; default: if (k >= 10 && k < 10 + g_ho.zn && !g_ho.z[k - 10].https) ho_kies(k - 10); }
 +    A11_ASYNC(ho_vul);
 +}
@@ -6814,10 +6827,10 @@ index 0000000..aac3d01
 +#endif
 diff --git a/lvgl_ui_recovered/src/kamers.inc b/lvgl_ui_recovered/src/kamers.inc
 new file mode 100644
-index 0000000..8ab2f5f
+index 0000000..f0b7df3
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/kamers.inc
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,276 @@
 +/* kamers.inc (part of wxbg.c): Kamers. The rooms of the house as Home Assistant knows them (ha_live.h), live. A tap does the most ordinary thing: a lamp on or
 + * off. The arrow of a tile opens all of it: brightness, colour, position, volume. Opening a lock, the garage or a gate asks for a code, and without a code of
 + * your own the Toon does not open any. What HA says is what is shown: nothing is drawn as done before HA has said that it is. */
@@ -6906,12 +6919,13 @@ index 0000000..8ab2f5f
 +/* ---------- doing something ---------- */
 +static void km_fout(const char * t) { toast(ML_HUIS, t, "Home Assistant"); }
 +static int km_stuur(const hk_ent * e, const char * dienst, const char * data) { if (hl_doe(hk_domein(e), dienst, e->id, data)) return 1; km_fout("Dat kan nu niet, er is geen verbinding"); return 0; }
++static int vinger(void) { lv_indev_t * i = lv_indev_get_next(NULL); return i && i->proc.state == LV_INDEV_STATE_PRESSED; }      /* never pull something away from under a finger */
 +static int km_pak(const char * id, hk_ent * o) { hl_lock(); int i = hk_vind(hl_huis(), id); if (i >= 0) *o = hl_huis()->e[i]; hl_unlock(); return i >= 0; }
 +/* does this need a code? Only what lets somebody in */
 +static int km_streng(const hk_ent * e, const char * dienst) { return (e->dom == HD_SLOT && (!strcmp(dienst, "unlock") || !strcmp(dienst, "open"))) || (e->dom == HD_GORDIJN && (e->cls == HC_GARAGE || e->cls == HC_POORT || e->cls == HC_DEUR) && strcmp(dienst, "close_cover") && strcmp(dienst, "stop_cover")) || (e->dom == HD_ALARM && !strcmp(dienst, "alarm_disarm")); }
 +
 +/* a pad for a code. eigen: it is compared with our own; otherwise it goes to HA, which knows the code of its alarm */
-+static struct { lv_obj_t * r, * p, * s; char c[12], w[12]; int n, soort; char id[64], dienst[28]; } g_cd; enum { CD_EIGEN, CD_HA, CD_NIEUW, CD_NOG, CD_OUD };
++static struct { lv_obj_t * r, * p, * s; char c[12], w[12]; int n, soort; char id[64], dienst[28], data[40]; } g_cd; enum { CD_EIGEN, CD_HA, CD_NIEUW, CD_NOG, CD_OUD };
 +static struct { int fout; long tot; } g_cdf;
 +static void cd_del(lv_event_t * e) { (void)e; crypto_wipe(&g_cd, sizeof g_cd); }
 +static void cd_toon(const char * s) { char b[40] = ""; for (int i = 0; i < g_cd.n; i++) strcat(b, i ? "  *" : "*"); ui_label_set_text(g_cd.p, b); if (s) ui_label_set_text(g_cd.s, s); }
@@ -6923,19 +6937,19 @@ index 0000000..8ab2f5f
 +    if (g_cd.soort == CD_EIGEN || g_cd.soort == CD_OUD) { if (g_cdf.tot > nu) { char b[60]; snprintf(b, sizeof b, "Te vaak fout. Probeer het over %ld min weer", (g_cdf.tot - nu + 59) / 60); g_cd.n = 0; cd_toon(b); return; }
 +        if (!km_pint(g_cd.c)) { g_cd.n = 0; if (++g_cdf.fout >= 5) { g_cdf.fout = 0; g_cdf.tot = nu + 300; cd_toon("Te vaak fout. Probeer het over 5 min weer"); } else cd_toon("Dat is niet de code"); return; } g_cdf.fout = 0;
 +        if (g_cd.soort == CD_OUD) { g_cd.soort = CD_NIEUW; g_cd.n = 0; cd_toon("Kies een nieuwe code van 4 tot 8 cijfers"); return; } }
-+    hk_ent e; char d[40] = ""; if (g_cd.soort == CD_HA) snprintf(d, sizeof d, "\"code\":\"%s\"", g_cd.c); if (km_pak(g_cd.id, &e)) km_stuur(&e, g_cd.dienst, d[0] ? d : NULL); crypto_wipe(d, sizeof d); lv_async_call(cd_dicht, NULL);
++    hk_ent e; char d[80] = ""; if (g_cd.soort == CD_HA) snprintf(d, sizeof d, "%s%s\"code\":\"%s\"", g_cd.data, g_cd.data[0] ? "," : "", g_cd.c); else snprintf(d, sizeof d, "%s", g_cd.data); if (km_pak(g_cd.id, &e)) km_stuur(&e, g_cd.dienst, d[0] ? d : NULL); crypto_wipe(d, sizeof d); lv_async_call(cd_dicht, NULL);
 +}
-+static void cd_tik(lv_event_t * e) { int k = (int)(intptr_t)lv_event_get_user_data(e); if (k == 10) { if (g_cd.n) g_cd.n--; } else if (k == 11) { if (g_cd.n >= (g_cd.soort == CD_HA ? 1 : 4)) { cd_klaar(); return; } cd_toon("Een code heeft minstens 4 cijfers"); return; } else if (g_cd.n < 8) g_cd.c[g_cd.n++] = (char)('0' + k); cd_toon(NULL); }
-+static void cd_open(int soort, const char * id, const char * dienst, const char * titel) {
-+    if (g_cd.r) return; g_theme = mesh_id("Kamers"); lv_obj_t * r = g_cd.r = app_scr(NULL, cd_del); pn_lbl(r, &pn_big, PC_TXT, 46, 18, titel); g_cd.soort = soort; snprintf(g_cd.id, sizeof g_cd.id, "%s", id ? id : ""); snprintf(g_cd.dienst, sizeof g_cd.dienst, "%s", dienst ? dienst : ""); g_cd.s = app_txt(r, &pn_text, PC_SOFT, 212, 92, 600, 2); g_cd.p = app_txt(r, &pn_big, C_ACC, 0, 124, W, 2);
++static void cd_tik(lv_event_t * e) { int k = (int)(intptr_t)lv_event_get_user_data(e); if (k == 10) { if (g_cd.n) g_cd.n--; } else if (k == 11) { if (g_cd.n >= (g_cd.soort == CD_HA ? 1 : 4)) { cd_klaar(); return; } cd_toon("Een code heeft minstens 4 cijfers"); return; } else if (g_cd.n < (g_cd.soort == CD_HA ? 10 : 8)) g_cd.c[g_cd.n++] = (char)('0' + k); cd_toon(NULL); }
++static void cd_open(int soort, const char * id, const char * dienst, const char * data, const char * titel) {
++    if (g_cd.r) return; g_theme = mesh_id("Kamers"); lv_obj_t * r = g_cd.r = app_scr(NULL, cd_del); pn_lbl(r, &pn_big, PC_TXT, 46, 18, titel); g_cd.soort = soort; snprintf(g_cd.id, sizeof g_cd.id, "%s", id ? id : ""); snprintf(g_cd.dienst, sizeof g_cd.dienst, "%s", dienst ? dienst : ""); snprintf(g_cd.data, sizeof g_cd.data, "%s", data ? data : ""); g_cd.s = app_txt(r, &pn_text, PC_SOFT, 212, 92, 600, 2); g_cd.p = app_txt(r, &pn_big, C_ACC, 0, 124, W, 2);
 +    static const char * const T[12] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "Wis", "0", "Klaar" }; static const signed char K[12] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11 }; for (int i = 0; i < 12; i++) { lv_obj_t * z = pill(r, 292 + i % 3 * 150, 196 + i / 3 * 92, 140, 80, NULL, cd_tik, K[i]); lv_obj_center(pn_lbl(z, &pn_title, PC_TXT, 0, 0, T[i])); }
 +    cd_toon(soort == CD_HA ? "De code van je alarm of slot" : soort == CD_NIEUW ? "Kies een code van 4 tot 8 cijfers" : soort == CD_OUD ? "Eerst de code van nu" : "Jouw code"); ui_push_owned(r);
 +}
 +/* everything that is used goes through here: a code first when it lets somebody in */
-+static void km_doe(const hk_ent * e, const char * dienst, const char * data) {
-+    if (!km_streng(e, dienst) ) { if ((e->dom == HD_ALARM || e->dom == HD_SLOT) && e->code > 0) { cd_open(CD_HA, e->id, dienst, e->naam); return; } km_stuur(e, dienst, data); return; }
-+    if (hl_stand() != HLS_OK) { km_fout("Dat kan nu niet, er is geen verbinding"); return; } if (e->code > 0) { cd_open(CD_HA, e->id, dienst, e->naam); return; }
-+    if (!km_pinis()) { toast(ML_HUIS, "Kies eerst een code", "In Apps, Toon, Home Assistant"); return; } cd_open(CD_EIGEN, e->id, dienst, e->naam);
++static int km_doe(const hk_ent * e, const char * dienst, const char * data) {      /* -> 1: it has gone to HA */
++    if (!km_streng(e, dienst)) { if ((e->dom == HD_ALARM || e->dom == HD_SLOT) && e->code > 0) { cd_open(CD_HA, e->id, dienst, data, e->naam); return 0; } return km_stuur(e, dienst, data); }
++    if (hl_stand() != HLS_OK) { km_fout("Dat kan nu niet, er is geen verbinding"); return 0; } if (e->code > 0) { cd_open(CD_HA, e->id, dienst, data, e->naam); return 0; }
++    if (!km_pinis()) { toast(ML_HUIS, "Kies eerst een code", "In Apps, Toon, Home Assistant"); return 0; } cd_open(CD_EIGEN, e->id, dienst, data, e->naam); return 0;
 +}
 +
 +/* our own code: only a salted fingerprint is kept */
@@ -6949,26 +6963,29 @@ index 0000000..8ab2f5f
 +static int km_alleen(const hk_ent * e) { return e->dom == HD_SENSOR || e->dom == HD_BINAIR; }      /* only to look at */
 +static void km_tik(const char * id) {              /* the most ordinary thing */
 +    hk_ent e; if (!km_pak(id, &e)) return; if (hk_dood(&e) && e.dom != HD_SCENE && e.dom != HD_SCRIPT && e.dom != HD_KNOP) { km_fout("Dit apparaat geeft geen antwoord"); return; } const int aan = hk_isaan(&e);
-+    switch (e.dom) { case HD_LAMP: case HD_SCHAK: case HD_FAN: case HD_VOCHT: km_doe(&e, aan ? "turn_off" : "turn_on", NULL); break; case HD_SCENE: case HD_SCRIPT: km_doe(&e, "turn_on", NULL); toast(ML_HUIS, e.naam, "Gestart"); break; case HD_KNOP: km_doe(&e, "press", NULL); toast(ML_HUIS, e.naam, "Gestart"); break;
++    switch (e.dom) { case HD_LAMP: case HD_SCHAK: case HD_FAN: case HD_VOCHT: km_doe(&e, aan ? "turn_off" : "turn_on", NULL); break; case HD_SCENE: case HD_SCRIPT: if (km_doe(&e, "turn_on", NULL)) toast(ML_HUIS, e.naam, "Gestart"); break; case HD_KNOP: if (km_doe(&e, "press", NULL)) toast(ML_HUIS, e.naam, "Gestart"); break;
 +        case HD_MEDIA: if (aan) km_doe(&e, "media_play_pause", NULL); else kd_ding_open(id); break; case HD_SLOT: km_doe(&e, aan ? "lock" : "unlock", NULL); break; case HD_SENSOR: case HD_BINAIR: case HD_PERSOON: break; default: kd_ding_open(id); }
 +}
 +
 +/* ---------- one thing, all of it ---------- */
-+static struct { lv_obj_t * r, * box, * st, * ic, * bol, * sl, * pc, * au, * md[6]; lv_timer_t * tm; char id[64], vorig[60]; int vast, zag; } g_dgx;
-+static void dx_del(lv_event_t * e) { (void)e; if (g_dgx.tm) lv_timer_del(g_dgx.tm); memset(&g_dgx, 0, sizeof g_dgx); }
++static struct { lv_obj_t * r, * box, * st, * ic, * bol, * sl, * pc, * au, * md[6]; lv_timer_t * tm; char id[64], vorig[60]; int vast, zag, wf; float wens; uint32_t wt; } g_dgx;      /* wf: a goal was tapped: 1 = still to be sent, 2 = sent, waiting for HA to say it */
++static void dx_wens(void) {                       /* five quick taps are one order, not five times the same step */
++    hk_ent e; char d[40]; if (g_dgx.wf != 1) return; g_dgx.wf = 2; g_dgx.wt = lv_tick_get(); if (!km_pak(g_dgx.id, &e)) return; if (e.dom == HD_VOCHT) snprintf(d, sizeof d, "\"humidity\":%d", (int)lroundf(g_dgx.wens)); else snprintf(d, sizeof d, "\"temperature\":%.2f", (double)g_dgx.wens); if (!km_doe(&e, e.dom == HD_VOCHT ? "set_humidity" : "set_temperature", d)) g_dgx.wf = 0;
++}
++static void dx_del(lv_event_t * e) { (void)e; dx_wens(); if (g_dgx.tm) lv_timer_del(g_dgx.tm); memset(&g_dgx, 0, sizeof g_dgx); }
 +static void dx_vul(void);
 +static const struct { const char * n; uint32_t c; short h, s; } DGK[8] = { { "Rood", 0xff5a4a, 5, 90 }, { "Oranje", 0xff9a3a, 28, 85 }, { "Geel", 0xffd84a, 48, 80 }, { "Groen", 0x5ad87a, 130, 75 }, { "Turkoois", 0x4ad8d0, 176, 75 }, { "Blauw", 0x4a7aff, 225, 85 }, { "Paars", 0x9a5aff, 268, 75 }, { "Roze", 0xff7ac0, 325, 65 } };
 +static void dx_knop(lv_event_t * ev) {
 +    hk_ent e; int k = (int)(intptr_t)lv_event_get_user_data(ev); char d[64]; if (!km_pak(g_dgx.id, &e)) return;
 +    if (k >= 100 && k < 201) { snprintf(d, sizeof d, "\"brightness_pct\":%d", k - 100); km_doe(&e, "turn_on", d); return; } if (k >= 300 && k < 308) { snprintf(d, sizeof d, "\"hs_color\":[%d,%d]", DGK[k - 300].h, DGK[k - 300].s); km_doe(&e, "turn_on", d); return; } if (k >= 320 && k < 323) { static const short KV[3] = { 2700, 4000, 6000 }; int v = KV[k - 320]; if (e.kmin > 0 && v < e.kmin) v = e.kmin; if (e.kmax > 0 && v > e.kmax) v = e.kmax; snprintf(d, sizeof d, "\"color_temp_kelvin\":%d", v); km_doe(&e, "turn_on", d); return; }
-+    if (k == 40 || k == 41) { float s = isfinite(e.stap) && e.stap >= 0.1f && e.stap <= 5 ? e.stap : 0.5f, v = isfinite(e.doel) ? e.doel + (k == 41 ? s : -s) : 20; if (isfinite(e.lo) && v < e.lo) v = e.lo; if (isfinite(e.hi) && v > e.hi) v = e.hi; if (e.dom == HD_VOCHT) { snprintf(d, sizeof d, "\"humidity\":%d", (int)lroundf(v)); km_doe(&e, "set_humidity", d); } else { snprintf(d, sizeof d, "\"temperature\":%.1f", (double)v); km_doe(&e, "set_temperature", d); } return; }
++    if (k == 40 || k == 41) { const float s = isfinite(e.stap) && e.stap >= 0.1f && e.stap <= 5 ? e.stap : e.dom == HD_VOCHT ? 5 : 0.5f, nu = g_dgx.wf ? g_dgx.wens : e.doel; float v = isfinite(nu) ? nu + (k == 41 ? s : -s) : e.dom == HD_VOCHT ? 50 : 20; if (isfinite(e.lo) && v < e.lo) v = e.lo; if (isfinite(e.hi) && v > e.hi) v = e.hi; g_dgx.wens = v; g_dgx.wf = 1; g_dgx.wt = lv_tick_get(); dx_vul(); return; }
 +    if (k >= 50 && k < 56) { static const char * const M[6] = { "off", "heat", "cool", "auto", "dry", "fan_only" }; snprintf(d, sizeof d, "\"hvac_mode\":\"%s\"", k == 53 && !(e.modes & HM_AUTO) ? "heat_cool" : M[k - 50]); km_doe(&e, "set_hvac_mode", d); return; }
 +    switch (k) {
 +    case 0: km_tik(g_dgx.id); break; case 1: km_doe(&e, e.dom == HD_KLEP ? "open_valve" : "open_cover", NULL); break; case 2: km_doe(&e, e.dom == HD_KLEP ? "stop_valve" : "stop_cover", NULL); break; case 3: km_doe(&e, e.dom == HD_KLEP ? "close_valve" : "close_cover", NULL); break;
 +    case 10: km_doe(&e, "media_previous_track", NULL); break; case 11: km_doe(&e, "media_play_pause", NULL); break; case 12: km_doe(&e, "media_next_track", NULL); break; case 13: km_doe(&e, hk_isaan(&e) ? "turn_off" : "turn_on", NULL); break;
 +    case 20: km_doe(&e, "lock", NULL); break; case 21: km_doe(&e, "unlock", NULL); break; case 25: km_doe(&e, "alarm_disarm", NULL); break; case 26: km_doe(&e, "alarm_arm_home", NULL); break; case 27: km_doe(&e, "alarm_arm_away", NULL); break; case 28: km_doe(&e, "alarm_arm_night", NULL); break;
 +    case 30: km_doe(&e, e.dom == HD_MAAI ? "start_mowing" : "start", NULL); break; case 31: km_doe(&e, "pause", NULL); break; case 32: km_doe(&e, e.dom == HD_MAAI ? "dock" : "return_to_base", NULL); break;
-+    case 60: { int leeg = -1, is = -1; for (int i = 0; i < 6; i++) if (!strcmp(g_hs.kl[i], e.id)) is = i; else if (!g_hs.kl[i][0] && leeg < 0) leeg = i; if (is >= 0) g_hs.kl[is][0] = 0; else if (leeg >= 0) snprintf(g_hs.kl[leeg], sizeof g_hs.kl[0], "%s", e.id); else { toast(ML_HUIS, "Meer dan zes past er niet", "Zet eerst een andere uit"); return; } cfg_save(); g_dgx.zag = -1; dx_vul(); break; }
++    case 60: { int leeg = -1, is = -1; for (int i = 0; i < 6; i++) if (!strcmp(g_hs.kl[i], e.id)) is = i; else if (!g_hs.kl[i][0] && leeg < 0) leeg = i; if (is >= 0) g_hs.kl[is][0] = 0; else if (leeg >= 0) snprintf(g_hs.kl[leeg], sizeof g_hs.kl[0], "%s", e.id); else { toast(ML_HUIS, "Meer dan zes past er niet", "Zet eerst een andere uit"); return; } cfg_save(); g_dgx.zag = -1; A11_ASYNC(dx_vul); break; }
 +    default: break; }
 +}
 +static void dx_schuif(lv_event_t * ev) {
@@ -6979,7 +6996,7 @@ index 0000000..8ab2f5f
 +static int dx_schuifbaar(const hk_ent * e) { return (e->dom == HD_LAMP && e->dim) || (e->dom == HD_FAN && e->feat & 1) || (e->dom == HD_MEDIA && e->feat & 4) || (e->dom == HD_GORDIJN && e->feat & 4) || (e->dom == HD_KLEP && e->feat & 4); }
 +static lv_obj_t * dx_rond(lv_obj_t * o, int x, int y, int d, const char * ic, int k) { lv_obj_t * z = pill(o, x, y, d, d, NULL, dx_knop, k); lv_obj_center(pn_lbl(z, &pn_ic28, PC_TXT, 0, 0, ic)); return z; }
 +static void dx_bouw(const hk_ent * e) {
-+    lv_obj_t * o = a11_box(g_dgx.r, &g_dgx.box); uint32_t c; g_dgx.sl = g_dgx.pc = g_dgx.au = NULL; memset(g_dgx.md, 0, sizeof g_dgx.md); g_dgx.bol = card(o, 48, 42, 88, 88, 44, 0xffffff, 40); g_dgx.ic = pn_lbl(g_dgx.bol, &pn_ic28, PC_TXT, 0, 0, km_ic(e, &c)); lv_obj_set_style_transform_zoom(g_dgx.ic, 256, 0); lv_obj_center(g_dgx.ic); g_dgx.st = app_txt(o, &pn_big, PC_TXT, 162, 58, 814, 0); int y = 176;
++    lv_obj_t * o = a11_box(g_dgx.r, &g_dgx.box); uint32_t c; g_dgx.sl = g_dgx.pc = g_dgx.au = NULL; g_dgx.vast = 0; memset(g_dgx.md, 0, sizeof g_dgx.md); g_dgx.bol = card(o, 48, 42, 88, 88, 44, 0xffffff, 40); g_dgx.ic = pn_lbl(g_dgx.bol, &pn_ic28, PC_TXT, 0, 0, km_ic(e, &c)); lv_obj_set_style_transform_zoom(g_dgx.ic, 256, 0); lv_obj_center(g_dgx.ic); g_dgx.st = app_txt(o, &pn_big, PC_TXT, 162, 58, 814, 0); int y = 176;
 +    if (e->dom == HD_LAMP || e->dom == HD_SCHAK || e->dom == HD_FAN || e->dom == HD_VOCHT || e->dom == HD_MEDIA) { lv_obj_t * z = pill(o, 792, 50, 186, 72, NULL, dx_knop, e->dom == HD_MEDIA ? 13 : 0); lv_obj_center(g_dgx.au = pn_lbl(z, &pn_title, PC_TXT, 0, 0, "")); lv_obj_set_width(g_dgx.st, 610); }
 +    if (dx_schuifbaar(e)) {
 +        pn_lbl(o, &pn_text, PC_SOFT, 48, y, e->dom == HD_LAMP ? "Helderheid" : e->dom == HD_MEDIA ? "Volume" : e->dom == HD_FAN ? "Snelheid" : "Hoe ver open"); g_dgx.pc = app_txt(o, &pn_text, PC_TXT, 878, y, 100, 1); lv_obj_t * s = g_dgx.sl = lv_slider_create(o); lv_obj_remove_style_all(s); lv_obj_set_pos(s, 48, y + 34); lv_obj_set_size(s, 930, 64); lv_slider_set_range(s, 0, 100); lv_obj_set_ext_click_area(s, 8); lv_obj_add_flag(s, LV_OBJ_FLAG_ADV_HITTEST); lv_obj_clear_flag(s, LV_OBJ_FLAG_ADV_HITTEST); lv_obj_clear_flag(s, LV_OBJ_FLAG_GESTURE_BUBBLE);
@@ -6998,9 +7015,9 @@ index 0000000..8ab2f5f
 +static void dx_vul(void) {
 +    hk_ent e; if (!g_dgx.r) return; if (!km_pak(g_dgx.id, &e)) { lv_async_call(app_weg_as, g_dgx.r); return; } char b[60]; uint32_t c; const char * ic = km_ic(&e, &c); if (g_dgx.zag != 1 + (!strcmp(e.st, "playing")) + (e.feat != 0) * 2 + e.modes * 4) { g_dgx.zag = 1 + (!strcmp(e.st, "playing")) + (e.feat != 0) * 2 + e.modes * 4; dx_bouw(&e); g_dgx.vorig[0] = 0; }
 +    km_st(&e, b, sizeof b); dl_put(g_dgx.st, b, &pn_big, lv_obj_get_style_width(g_dgx.st, 0)); ui_label_set_text(g_dgx.ic, ic); if (g_dgx.au) { ui_label_set_text(g_dgx.au, hk_isaan(&e) ? "Zet uit" : "Zet aan"); lv_obj_center(g_dgx.au); } { static const char * const M[6] = { "off", "heat", "cool", "auto", "dry", "fan_only" }; for (int i = 0; i < 6; i++) if (g_dgx.md[i]) chip_on(g_dgx.md[i], !strcmp(e.st, M[i]) || (i == 3 && !strcmp(e.st, "heat_cool"))); } if (e.dom == HD_LAMP && hk_isaan(&e) && e.hue >= 0 && e.sat > 12) c = lv_color_to32(lv_color_hsv_to_rgb((uint16_t)e.hue, (uint8_t)e.sat, 100)) & 0xffffff; ui_obj_set_style_text_color(g_dgx.ic, lv_color_hex(c), 0); lv_obj_set_style_bg_color(g_dgx.bol, lv_color_hex(c), 0);
-+    if (g_dgx.sl && !g_dgx.vast) { int v = dx_stand(&e); if (v < 0) v = 0; if (lv_slider_get_value(g_dgx.sl) != v) lv_slider_set_value(g_dgx.sl, v, LV_ANIM_OFF); snprintf(b, sizeof b, "%d%%", v); ui_label_set_text(g_dgx.pc, b); } else if (!g_dgx.sl && g_dgx.pc) { if (isfinite(e.doel)) snprintf(b, sizeof b, e.dom == HD_VOCHT ? "%.0f%%" : "%.1f°", (double)e.doel); else snprintf(b, sizeof b, "-"); km_komma(b); ui_label_set_text(g_dgx.pc, b); }
++    if (g_dgx.sl && !g_dgx.vast) { int v = dx_stand(&e); if (v < 0) v = 0; if (lv_slider_get_value(g_dgx.sl) != v) lv_slider_set_value(g_dgx.sl, v, LV_ANIM_OFF); snprintf(b, sizeof b, "%d%%", v); ui_label_set_text(g_dgx.pc, b); } else if (!g_dgx.sl && g_dgx.pc) { const float dl = g_dgx.wf ? g_dgx.wens : e.doel; if (isfinite(dl)) snprintf(b, sizeof b, e.dom == HD_VOCHT ? "%.0f%%" : "%.1f°", (double)dl); else snprintf(b, sizeof b, "-"); km_komma(b); ui_label_set_text(g_dgx.pc, b); }
 +}
-+static void dx_tik(lv_timer_t * t) { (void)t; static int seq; if (g_dgx.r != lv_scr_act()) return; hl_lock(); int s = hl_huis()->seq, lz = hl_huis()->lezen; hl_unlock(); if (lz || (s == seq && g_dgx.vorig[0])) return; seq = s; dx_vul(); g_dgx.vorig[0] = 'x'; }
++static void dx_tik(lv_timer_t * t) { (void)t; static int seq; if (g_dgx.wf == 1 && lv_tick_elaps(g_dgx.wt) >= 800) dx_wens(); if (g_dgx.wf == 2) { hk_ent e; if (lv_tick_elaps(g_dgx.wt) > 6000 || (km_pak(g_dgx.id, &e) && isfinite(e.doel) && fabsf(e.doel - g_dgx.wens) < 0.06f)) { g_dgx.wf = 0; g_dgx.vorig[0] = 0; } } if (g_dgx.r != lv_scr_act() || vinger()) return; hl_lock(); int s = hl_huis()->seq, lz = hl_huis()->lezen; hl_unlock(); if (lz || (s == seq && g_dgx.vorig[0])) return; seq = s; dx_vul(); g_dgx.vorig[0] = 'x'; }
 +static void kd_ding_open(const char * id) {
 +    hk_ent e; if (g_dgx.r || !km_pak(id, &e)) return;
 +    if (e.dom == HD_CAM) { camera_open_entity(e.id, e.naam); return; } g_theme = mesh_id("Kamers"); memset(&g_dgx, 0, sizeof g_dgx); snprintf(g_dgx.id, sizeof g_dgx.id, "%s", id); g_dgx.r = app_scr(NULL, dx_del); lv_label_set_text(app_txt(g_dgx.r, &pn_big, PC_TXT, 46, 18, 860, 0), e.naam); dx_vul(); g_dgx.tm = lv_timer_create(dx_tik, 250, NULL); ui_push_owned(g_dgx.r);
@@ -7012,8 +7029,8 @@ index 0000000..8ab2f5f
 +static void kr_del(lv_event_t * e) { (void)e; if (g_kr.tm) lv_timer_del(g_kr.tm); memset(&g_kr, 0, sizeof g_kr); }
 +static void kr_tik(lv_event_t * e) { int i = (int)(intptr_t)lv_event_get_user_data(e); if (i < g_kr.n) km_tik(g_kr.id[i]); }
 +static void kr_meer(lv_event_t * e) { int i = (int)(intptr_t)lv_event_get_user_data(e); if (i < g_kr.n) kd_ding_open(g_kr.id[i]); }
-+static void lampen_uit(int area) {                 /* one order for each lamp that is on: a lamp that does not answer is told by its own name */
-+    char id[24][64]; int n = 0; hl_lock(); const hk_t * k = hl_huis(); for (int i = 0; i < k->en && n < 20; i++) if (k->e[i].dom == HD_LAMP && hk_isaan(&k->e[i]) && (area < 0 || k->e[i].area == area)) snprintf(id[n++], 64, "%s", k->e[i].id); hl_unlock(); int ok = 0; for (int i = 0; i < n; i++) ok += hl_doe("light", "turn_off", id[i], NULL); if (n && !ok) km_fout("Dat kan nu niet, er is geen verbinding");
++static int lampen_uit(int area) {                 /* one order for each lamp that is on: a lamp that does not answer is told by its own name */
++    static char id[60][64]; int n = 0; hl_lock(); const hk_t * k = hl_huis(); for (int i = 0; i < k->en && n < 60; i++) if (k->e[i].dom == HD_LAMP && hk_isaan(&k->e[i]) && (area < 0 || k->e[i].area == area)) snprintf(id[n++], 64, "%s", k->e[i].id); hl_unlock(); int ok = 0; for (int i = 0; i < n; i++) ok += hl_doe("light", "turn_off", id[i], NULL); if (n && !ok) km_fout("Dat kan nu niet, er is geen verbinding"); return ok;      /* how many got the order */
 +}
 +static int kr_area(void) { hl_lock(); int a = hk_areanr(hl_huis(), g_kr.aid); hl_unlock(); return a; }
 +static void kr_uit(lv_event_t * e) { (void)e; int a = kr_area(); if (a != 255) lampen_uit(a); }
@@ -7028,9 +7045,9 @@ index 0000000..8ab2f5f
 +            if (E[i].dom != HD_SCENE && E[i].dom != HD_SCRIPT && E[i].dom != HD_KNOP && E[i].dom != HD_CAM && !(E[i].dom == HD_BINAIR) && !(E[i].dom == HD_SENSOR && E[i].cls != HC_WATT && E[i].cls != HC_KLUS) && !(E[i].dom == HD_SCHAK)) { lv_obj_t * m = pn_zone(z, 164, 0, 66, 76, kr_meer, i); lv_obj_center(pn_lbl(m, &pn_ic28, PC_SOFT, 0, 0, KI_MEER)); } }
 +        lv_obj_scroll_to_y(x, (lv_coord_t)y0, LV_ANIM_OFF); if (!n) laad(x, W / 2, 180, g_kr.scene ? "Home Assistant heeft nog geen scènes of scripts." : "In deze kamer staat nog niets.", 0); }
 +    for (int i = 0; i < n; i++) { uint32_t c; const char * ic = km_ic(&E[i], &c); km_st(&E[i], t, sizeof t); const int aan = hk_isaan(&E[i]) && !(E[i].dom == HD_SLOT); unsigned h = hk_hash(t) ^ c ^ (unsigned)aan * 7919u ^ hk_hash(ic) * 31u; if (h == g_kr.sig[i]) continue; g_kr.sig[i] = h; ui_label_set_text(g_kr.ic[i], ic); lv_obj_center(g_kr.ic[i]); ui_obj_set_style_text_color(g_kr.ic[i], lv_color_hex(c), 0); lv_obj_set_style_bg_color(g_kr.bol[i], lv_color_hex(c), 0); ui_label_set_text(g_kr.st[i], t); lv_obj_set_style_bg_opa(g_kr.z[i], aan ? 62 : 24, 0); lv_obj_set_style_border_opa(g_kr.z[i], aan ? 110 : 40, 0); }
-+    size_t q = 0; b[0] = 0; if (isfinite(s.t) && s.t) { q += (size_t)snprintf(b + q, sizeof b - q, "%.1f°", (double)s.t); km_komma(b); } if (isfinite(s.v) && s.v) q += (size_t)snprintf(b + q, sizeof b - q, "%s%.0f%% vocht", q ? "   " : "", (double)s.v); if (s.lampen) q += (size_t)snprintf(b + q, sizeof b - q, "%s%s", q ? "   " : "", s.aan ? "" : "alle lampen uit"); if (s.aan) snprintf(b + q, sizeof b - q, s.aan == 1 ? "1 lamp aan" : "%d lampen aan", s.aan); ui_label_set_text(g_kr.kop, g_kr.scene ? "Eén tik, en het huis staat zoals jij het wilt" : b); hid(g_kr.uit, !s.aan || g_kr.scene);
++    size_t q = 0; b[0] = 0; if (isfinite(s.t) && s.t) { q += (size_t)snprintf(b + q, sizeof b - q, "%.1f°", (double)s.t); km_komma(b); } if (isfinite(s.v) && s.v) q += (size_t)snprintf(b + q, sizeof b - q, "%s%.0f%% vocht", q ? "   " : "", (double)s.v); if (s.lampen) q += (size_t)snprintf(b + q, sizeof b - q, "%s%s", q ? "   " : "", s.aan ? "" : "alle lampen uit"); if (s.aan) snprintf(b + q, sizeof b - q, s.aan == 1 ? "1 lamp aan" : "%d lampen aan", s.aan); dl_cap(b); ui_label_set_text(g_kr.kop, g_kr.scene ? "Eén tik, en het huis staat zoals jij het wilt" : b); hid(g_kr.uit, !s.aan || g_kr.scene);
 +}
-+static void kr_step(lv_timer_t * t) { (void)t; if (g_kr.r != lv_scr_act()) return; hl_lock(); int s = hl_huis()->seq; hl_unlock(); if (s == g_kr.seq) return; g_kr.seq = s; kr_vul(); }
++static void kr_step(lv_timer_t * t) { (void)t; if (g_kr.r != lv_scr_act() || vinger()) return; hl_lock(); int s = hl_huis()->seq; hl_unlock(); if (s == g_kr.seq) return; g_kr.seq = s; kr_vul(); }
 +static void kamer_open(const char * aid, const char * naam) {
 +    if (g_kr.r) return; g_theme = mesh_id("Kamers"); memset(&g_kr, 0, sizeof g_kr); g_kr.scene = !aid; snprintf(g_kr.aid, sizeof g_kr.aid, "%s", aid ? aid : ""); lv_obj_t * r = g_kr.r = app_scr(NULL, kr_del); lv_label_set_text(app_txt(r, &pn_big, PC_TXT, 46, 18, 620, 0), naam); g_kr.kop = app_txt(r, &pn_text, PC_SOFT, 48, 78, 880, 0); g_kr.uit = pill(r, 762, 14, 190, 46, "Lampen uit", kr_uit, 0); g_kr.seq = -1; kr_vul(); g_kr.tm = lv_timer_create(kr_step, 250, NULL); ui_push_owned(r);
 +}
@@ -7041,7 +7058,7 @@ index 0000000..8ab2f5f
 +static void km_kamer(lv_event_t * e) { int i = (int)(intptr_t)lv_event_get_user_data(e); if (i == 900) kamer_open(NULL, "Scènes"); else if (i == 901) lampen_uit(-1); else if (i == 902) hass_open(); else if (i < g_km.n) kamer_open(g_km.id[i], g_km.naam[i]); }
 +static const char * hl_zin(int st) { return st == HLS_UIT ? "Home Assistant staat uit in de instellingen van de Toon." : st == HLS_LEEG ? "Koppel Home Assistant, dan staan je kamers hier vanzelf." : st == HLS_SLEUTEL ? "Home Assistant laat de Toon niet meer binnen. Koppel opnieuw." : st == HLS_HTTPS ? "Kamers werkt met het gewone adres van Home Assistant in huis, zonder https." : "Home Assistant geeft geen antwoord. De Toon blijft het proberen."; }
 +static void km_vul(void) {
-+    if (!g_km.r) return; const int st = hl_stand(); char b[90]; static struct { char id[48], naam[32]; hk_som s; } A[HK_AN]; int n = 0, heeft; hk_som h; hl_lock(); const hk_t * k = hl_huis(); if (k->lezen && k->en && g_km.box) { hl_unlock(); return; } heeft = k->en; hk_kamer(k, -1, &h); int sc = 0; for (int i = 0; i < k->en; i++) sc += k->e[i].dom == HD_SCENE || k->e[i].dom == HD_SCRIPT;
++    if (!g_km.r) return; const int st = hl_stand(); char b[90]; static struct { char id[48], naam[32]; hk_som s; } A[HK_AN]; int n = 0, heeft; hk_som h; hl_lock(); const hk_t * k = hl_huis(); if (k->lezen && k->en && g_km.box) { hl_unlock(); if (st != HLS_OK && st != HLS_LEEST) { ui_label_set_text(g_km.kop, "Even geen verbinding, dit is hoe het was"); hid(g_km.uit, 1); } return; } heeft = k->en; hk_kamer(k, -1, &h); int sc = 0; for (int i = 0; i < k->en; i++) sc += k->e[i].dom == HD_SCENE || k->e[i].dom == HD_SCRIPT;
 +    for (int a = 0; a < k->an; a++) { hk_kamer(k, a, &A[n].s); int is = A[n].s.dingen || isfinite(A[n].s.t); for (int i = 0; i < k->en && !is; i++) is = k->e[i].area == a; if (!is) continue; snprintf(A[n].id, 48, "%s", k->a[a].id); snprintf(A[n].naam, 32, "%s", k->a[a].naam); n++; } hl_unlock();
 +    int y0 = g_km.box ? lv_obj_get_scroll_y(g_km.box) : 0; lv_obj_t * x = a11_box(g_km.r, &g_km.box); g_km.st = st;
 +    if (st != HLS_OK && !(heeft && (st == HLS_ZOEKT || st == HLS_LEEST))) { hid(g_km.uit, 1); ui_label_set_text(g_km.kop, ""); if (st == HLS_LEEST) { laad(x, W / 2, 220, "Je kamers worden gelezen", 1); return; } laad(x, W / 2, 190, hl_zin(st), 0); if (st != HLS_ZOEKT || !heeft) chip_on(pill(x, W / 2 - 150, 300, 300, 60, "Home Assistant koppelen", km_kamer, 902), 1); return; }
@@ -7054,7 +7071,7 @@ index 0000000..8ab2f5f
 +        const hk_som * s = &A[i].s; b[0] = 0; if (s->aan) snprintf(b, sizeof b, s->aan == 1 ? "1 lamp aan" : "%d lampen aan", s->aan); if (s->open) snprintf(b + strlen(b), sizeof b - strlen(b), "%s%s", b[0] ? ", " : "", "raam of deur open"); if (s->spelen) snprintf(b + strlen(b), sizeof b - strlen(b), "%smuziek", b[0] ? ", " : ""); if (!b[0]) snprintf(b, sizeof b, s->lampen ? "Alles uit" : s->dingen == 1 ? "1 apparaat" : "%d apparaten", s->dingen); dl_cap(b); lv_label_set_text(app_txt(z, &pn_small, PC_SOFT, 19, 112, 274, 0), b); }
 +    if (!tot) laad(x, W / 2, 180, "In Home Assistant heeft nog niets een kamer. Geef je apparaten daar een ruimte, dan staan ze hier vanzelf.", 0); lv_obj_scroll_to_y(x, (lv_coord_t)y0, LV_ANIM_OFF);
 +}
-+static void km_step(lv_timer_t * t) { (void)t; if (g_km.r != lv_scr_act()) return; hl_lock(); int s = hl_huis()->seq; hl_unlock(); if (s == g_km.seq && g_km.st == hl_stand()) return; if (g_km.box) { lv_indev_t * i = lv_indev_get_next(NULL); if (i && i->proc.state == LV_INDEV_STATE_PRESSED) return; } g_km.seq = s; km_vul(); }      /* never pull a card away from under a finger */
++static void km_step(lv_timer_t * t) { (void)t; if (g_km.r != lv_scr_act()) return; hl_lock(); int s = hl_huis()->seq; hl_unlock(); if (s == g_km.seq && g_km.st == hl_stand()) return; if (g_km.box && vinger()) return; g_km.seq = s; km_vul(); }      /* never pull a card away from under a finger */
 +static void kamers_open(void) {
 +    if (g_km.r) return; memset(&g_km, 0, sizeof g_km); lv_obj_t * r = g_km.r = app_scr("Kamers", km_del); g_km.kop = app_txt(r, &pn_text, PC_SOFT, 48, 78, 880, 0); g_km.uit = pill(r, 762, 14, 190, 46, "Lampen uit", km_kamer, 901); g_km.seq = -1; km_vul(); g_km.tm = lv_timer_create(km_step, 500, NULL); ui_push_owned(r);
 +}
@@ -7062,11 +7079,11 @@ index 0000000..8ab2f5f
 +/* ---------- what happened, and what matters now ---------- */
 +static struct { hk_was w; char id[64]; } g_hw[8]; static struct { char t[72]; long tot; int area; } g_hklaar; static char g_hgev[6][64]; static hk_let g_hlet; static char g_hletn[48], g_hletk[32], g_hletid[48]; static int g_hweg = -1;
 +static void huis_klaar(const hk_ent * e, const char * kamer) {
-+    char t[56]; long nu = (long)time(NULL); snprintf(t, sizeof t, "%.36s is klaar", e->naam); for (char * p = strstr(t, " vermogen"); p; p = NULL) memmove(p, p + 9, strlen(p + 9) + 1); for (char * p = strstr(t, " status"); p; p = NULL) memmove(p, p + 7, strlen(p + 7) + 1); if (g_hklaar.tot > nu + 7200 - 1500 && !strcmp(g_hklaar.t, t)) return;      /* the power and the state of one machine: one message */
++    char t[72]; long nu = (long)time(NULL); snprintf(t, sizeof t, "%s is klaar", e->naam); for (char * p = strstr(t, " vermogen"); p; p = NULL) memmove(p, p + 9, strlen(p + 9) + 1); for (char * p = strstr(t, " status"); p; p = NULL) memmove(p, p + 7, strlen(p + 7) + 1); if (g_hklaar.tot > nu + 7200 - 1500 && !strcmp(g_hklaar.t, t)) return;      /* the power and the state of one machine: one message */
 +    snprintf(g_hklaar.t, sizeof g_hklaar.t, "%s", t); g_hklaar.tot = nu + 7200; g_hklaar.area = e->area; ml_note(ML_HUIS, t, kamer[0] ? kamer : "Home Assistant", 0);
 +}
 +static void huis_tick(void) {                      /* once a second */
-+    static int n; hl_start(); hass_klaar(); toonha_tick(); slim_tick(); if (++n % 5 || hl_stand() != HLS_OK) return; const long nu = (long)time(NULL); static hk_ent kl[4], ge[4]; char kk[4][32], gk[4][32]; int kn = 0, gn = 0; time_t q = nu; struct tm m; localtime_r(&q, &m);
++    static int n; hl_start(); hass_klaar(); toonha_tick(); { char w[48], f[96]; const int m = hl_misging(w, sizeof w, f, sizeof f); if (m) { char t[80]; snprintf(t, sizeof t, "%s%s", w[0] ? w : "Dat", w[0] ? ": dat lukte niet" : " lukte niet"); toast(ML_HUIS, t, m == 2 ? "Klopt de code wel?" : f[0] ? f : "Home Assistant deed het niet"); } } slim_tick(); if (++n % 5 || hl_stand() != HLS_OK) return; const long nu = (long)time(NULL); static hk_ent kl[4], ge[4]; char kk[4][32], gk[4][32]; int kn = 0, gn = 0; time_t q = nu; struct tm m; localtime_r(&q, &m);
 +    hl_lock(); const hk_t * k = hl_huis(); if (k->lezen) { hl_unlock(); return; }
 +    for (int i = 0; i < k->en; i++) { const hk_ent * e = &k->e[i]; if (hk_gevaar(e) && gn < 4) { ge[gn] = *e; snprintf(gk[gn++], 32, "%s", e->area < k->an ? k->a[e->area].naam : ""); }
 +        if (e->dom != HD_SENSOR || (e->cls != HC_KLUS && e->cls != HC_WATT)) continue; int wil = hk_wasnaam(e->id) || hk_wasnaam(e->naam); for (int j = 0; j < 6; j++) wil |= !strcmp(g_hs.kl[j], e->id); if (!wil) continue;
@@ -7294,7 +7311,7 @@ index 0000000..4ca094e
 +}
 diff --git a/lvgl_ui_recovered/src/kind.inc b/lvgl_ui_recovered/src/kind.inc
 new file mode 100644
-index 0000000..ff83053
+index 0000000..93ee3db
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/kind.inc
 @@ -0,0 +1,84 @@
@@ -7326,7 +7343,7 @@ index 0000000..ff83053
 +/* ---------- the screen of the children ---------- */
 +static void kd1_del(lv_event_t * e) { (void)e; if (g_kd1.tm) lv_timer_del(g_kd1.tm); memset(&g_kd1, 0, sizeof g_kd1); }
 +static void kd_go(lv_event_t * e) { int k = (int)(intptr_t)lv_event_get_user_data(e); if (g_kpr.on && !kd_op()) KDA[k].go(); }
-+static void kd_weer(char * o, size_t n) { dl_wx_t w; const int h = now_min() / 60; if (dl_weather(0, h, h + 5 > 24 ? 24 : h + 5, &w)) snprintf(o, n, "Buiten is het %d graden. %s%s", (int)lroundf(w.lo), bh_clothes(w.lo, w.hi), w.mm >= 0.3f ? ", en het gaat regenen" : ""); else snprintf(o, n, "Veel plezier!"); }
++static void kd_weer(char * o, size_t n) { dl_wx_t w; const int h = now_min() / 60; if (weather_state.current_temp > -60 && dl_weather(0, h, h + 5 > 24 ? 24 : h + 5, &w)) { char g[32], k[90]; snprintf(k, sizeof k, "%s", bh_clothes(w.lo, w.hi)); dl_cap(k); snprintf(o, n, "Buiten is het %s. %s%s", gr_txt(g, sizeof g, weather_state.current_temp), k, w.mm >= 0.3f ? (w.hi < 3 ? ", en het gaat regenen of sneeuwen" : ", en het gaat regenen") : ""); } else snprintf(o, n, "Veel plezier!"); }
 +static void kd_fill(void) {
 +    if (!g_kd1.r) return; lv_obj_t * o = a11_box(g_kd1.r, &g_kd1.box), * l; g_kd1.arc = g_kd1.tl = NULL; g_kd1.klaar = kd_op(); char b[160];
 +    if (g_kd1.klaar) { ui_label_set_text(g_kd1.t, "Klaar voor vandaag"); laad(o, W / 2, 150, "", 0); a11_wrap(o, &pn_big, PC_TXT, 212, 130, 600, "De tijd zit erop. Goed gespeeld!"); l = a11_wrap(o, &pn_text, PC_SOFT, 212, 240, 600, "Morgen kun je weer. Een groot mens kan het slot rechtsboven openen."); (void)l; return; }
@@ -7340,7 +7357,7 @@ index 0000000..ff83053
 +static void kd_uit(void * u) { (void)u; g_kpr.on = 0; cfg_save(); kd_dek(); ui_go_home(); kind_open(); }
 +static void kd_som(void);
 +static void kd_slot(lv_event_t * e) {              /* three seconds without letting go */
-+    lv_event_code_t c = lv_event_get_code(e); if (c == LV_EVENT_PRESSED) g_kd1.hou = lv_tick_get() | 1; else if (c == LV_EVENT_PRESSING && g_kd1.hou && lv_tick_elaps(g_kd1.hou) > 3000u) { g_kd1.hou = 0; lv_indev_wait_release(lv_indev_get_act()); if (g_kpr.som) kd_som(); else lv_async_call(kd_uit, NULL); }
++    lv_event_code_t c = lv_event_get_code(e); if (c == LV_EVENT_PRESSED) g_kd1.hou = tik_nu(); else if (c == LV_EVENT_PRESSING && g_kd1.hou && lv_tick_elaps(g_kd1.hou) > 3000u) { g_kd1.hou = 0; lv_indev_wait_release(lv_indev_get_act()); if (g_kpr.som) kd_som(); else lv_async_call(kd_uit, NULL); }
 +    else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) { if (g_kd1.hou && g_kd1.w) ui_label_set_text(g_kd1.w, "3 tellen vasthouden"); g_kd1.hou = 0; }
 +}
 +static void kd_step(lv_timer_t * t) {
@@ -49268,7 +49285,7 @@ index 0000000..eaadafb
 +}
 diff --git a/lvgl_ui_recovered/src/mijn2.inc b/lvgl_ui_recovered/src/mijn2.inc
 new file mode 100644
-index 0000000..ba17b85
+index 0000000..1f8dad8
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/mijn2.inc
 @@ -0,0 +1,40 @@
@@ -49288,7 +49305,7 @@ index 0000000..ba17b85
 +static void my_m(lv_event_t * e) { g_fxm = 2 - (int)(intptr_t)lv_event_get_user_data(e); if (g_fxm && !settings.anim_enabled) { settings.anim_enabled = 1; settings_save(); } cfg_save(); my_show(); }
 +static void naam_set(const char * t) { snprintf(g_roep, sizeof g_roep, "%.23s", t); for (char * p = g_roep; *p; p++) if (*p == '\n' || *p == '\r') *p = ' '; cfg_save(); if (g_my.r) my_show(); tip_wake(); }      /* from a phone */
 +static void my_name(const char * t) { snprintf(g_roep, sizeof g_roep, "%.23s", t); g_groet = 1; cfg_save(); if (g_my.r) my_show(); tip_wake(); }
-+static void my_preview(void) { backlight_set(night_lvl(0)); g_my.pv = lv_tick_get() | 1; }      /* a look at how dark it will be */
++static void my_preview(void) { backlight_set(night_lvl(0)); g_my.pv = tik_nu(); }      /* a look at how dark it will be */
 +static void my_b(lv_event_t * e) {
 +    int k = (int)(intptr_t)lv_event_get_user_data(e); switch (k) { case 0: g_groet = !g_groet; tip_wake(); break; case 1: kb_open("Hoe heet je?", my_name); return; case 2: g_rimpel = !g_rimpel; break; case 3: g_nd.on = !g_nd.on; g_nf.st = 0; break; case 6: g_roep[0] = 0; break; case 7: case 8: case 9: g_nd.rust = k - 7; if (!g_nd.on && k > 7) { g_nd.on = 1; g_nf.st = 0; } break;
 +        case 10: g_nd.van = (g_nd.van + 1410) % 1440; break; case 11: g_nd.van = (g_nd.van + 30) % 1440; break; case 12: g_nd.tot = (g_nd.tot + 1410) % 1440; break; case 13: g_nd.tot = (g_nd.tot + 30) % 1440; break; default: break; }
@@ -114364,10 +114381,10 @@ index 0000000..3dd3432
 +}
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..237d03f
+index 0000000..e31fb47
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
-@@ -0,0 +1,1128 @@
+@@ -0,0 +1,1133 @@
 +/*
 + * pano.inc (part of wxbg.c): the home and the dim screen without tiles.
 + *
@@ -115207,16 +115224,21 @@ index 0000000..237d03f
 +}
 +
 +static int cmp_short(const void * a, const void * b) { return *(const short *)a - *(const short *)b; }
++/* what a kWh costs you on average: with a dynamic contract the mean of the hours that are known, all in; else your own price. One answer for every page that asks */
++static int night_watt(void); static double stroom_gem(void) {
++    static double g; static long at; const long nu = (long)time(NULL); if (!settings.dyn_elec) return settings.rate_elec_kwh; if (at && nu - at < 600 && nu >= at) return g;
++    double t = 0, q; int c = 0; const long h0 = nu - nu % 3600; for (int i = 0; i < 24; i++) if (ep_market_at(EP_ELEC, h0 + i * 3600L, &q)) { t += ep_allin(EP_ELEC, q); c++; } if (c <= 5) return settings.rate_elec_kwh; g = t / c; at = nu; return g;
++}
 +static void power_update(det_t * p) {
 +    char b[96], e1[24]; uint32_t now = (uint32_t)time(NULL), t0 = now - 86400; int n = g_rn, s = 0; double m;
 +    float w = energy_power_w(); double price = settings.rate_elec_kwh; if (settings.dyn_elec && ep_market_at(EP_ELEC, (long)now, &m)) price = ep_allin(EP_ELEC, m);
 +    int kw = fabsf(w) >= 1000; if (energy_connected()) snprintf(b, sizeof b, kw ? "%.1f" : "%.0f", kw ? w / 1000 : w); else snprintf(b, sizeof b, "--"); ui_label_set_text(p->a, comma(b)); ui_label_set_text(p->au, kw ? "kW" : "W"); lv_obj_update_layout(p->a); lv_obj_set_x(p->au, 44 + lv_obj_get_width(p->a) + 8);
 +    snprintf(b, sizeof b, w < 0 ? "Je levert nu terug" : "Kost nu %s per uur", euro(e1, sizeof e1, w / 1000 * price)); ui_label_set_text(p->b, b);
-+    double avgp = settings.rate_elec_kwh; if (settings.dyn_elec) { double t = 0, q; int c = 0; long h0 = (long)now - (long)now % 3600; for (int i = 0; i < 24; i++) if (ep_market_at(EP_ELEC, h0 + i * 3600L, &q)) { t += ep_allin(EP_ELEC, q); c++; } if (c > 5) avgp = t / c; }
++    const double avgp = stroom_gem();
 +    while (s < n && g_rec[s].ts < t0) s++;
 +    static short v[RN]; int k = 0, pk = -1; int neg = 0; for (int i = s; i < n; i++) if (g_rec[i].pw < -1) neg = 1; for (int i = s; i < n; i++) if (g_rec[i].pw != -1) { const time_t t = g_rec[i].ts; struct tm q; if (neg) localtime_r(&t, &q); if (g_rec[i].pw >= 0 && (!neg || q.tm_hour < 6)) v[k++] = g_rec[i].pw; if (pk < 0 || g_rec[i].pw > g_rec[pk].pw) pk = i; }      /* with panels only the night tells what is always on */
 +    if (k >= 180) {                                             /* what never goes off: the level of the quietest tenth */
-+        qsort(v, (size_t)k, sizeof v[0], cmp_short); int base = v[k / 10];
++        qsort(v, (size_t)k, sizeof v[0], cmp_short); int base = night_watt(); if (base <= 0) base = v[k / 10];      /* the same number as the app Sluipverbruik, once a night was measured */
 +        snprintf(b, sizeof b, "%d W altijd aan", base); char t[64]; snprintf(t, sizeof t, "sluipverbruik, € %.0f per jaar", base * 8.76 * avgp); fact(p, 0, b, t);
 +    } else { snprintf(b, sizeof b, "bekend over %d uur", (180 - k + 59) / 60); fact(p, 0, "Sluipverbruik", b); }
 +    if (pk >= 0) { time_t t = g_rec[pk].ts; struct tm q; localtime_r(&t, &q); char t2[48]; snprintf(b, sizeof b, "%d W piek", g_rec[pk].pw); snprintf(t2, sizeof t2, "om %02d:%02d, laatste 24 uur", q.tm_hour, q.tm_min); fact(p, 1, b, t2); } else fact(p, 1, "--", "hoogste piek");
@@ -115498,10 +115520,10 @@ index 0000000..237d03f
 +}
 diff --git a/lvgl_ui_recovered/src/plan.inc b/lvgl_ui_recovered/src/plan.inc
 new file mode 100644
-index 0000000..e6db766
+index 0000000..276c849
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/plan.inc
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,76 @@
 +/* plan.inc (part of wxbg.c): Samen slim. The day ahead in one picture: what electricity costs, when the sun is there, who is at home; and what may be done with that by
 + * itself. Everything that does something is off until somebody switches it on, and says what it did. The thinking is in plan_hart.h (make test-plan). */
 +#include "plan_hart.h"
@@ -115514,7 +115536,7 @@ index 0000000..e6db766
 +static void sl_wij_bewaar(void) { static int was = -1; if (g_slv.wij == was) return; was = g_slv.wij; if (!was) { remove(DATA_DIR "/pano_slim.txt"); return; } FILE * f = fopen(DATA_DIR "/pano_slim.txt", "w"); if (f) { fprintf(f, "%d %ld\n", g_slv.wij, (long)time(NULL)); fclose(f); } }      /* a restart in the middle: it is still ours to put back */
 +static void sl_wij_lees(void) { if (g_slld) return; g_slld = 1; sl_ap_lees(); FILE * f = fopen(DATA_DIR "/pano_slim.txt", "r"); int w = 0; long t = 0; if (f) { if (fscanf(f, "%d %ld", &w, &t) != 2) w = 0; fclose(f); } if ((w == PR_WEG || w == PR_RAAM) && (long)time(NULL) - t < 3 * 86400L) { g_slv.wij = w; g_slv.sinds = g_slv.opdracht = (long)sy_mono(); } }
 +/* what we switched on has to go off again, also when the Toon starts anew in the meantime */
-+static void sl_ap_bewaar(void) { static char was[400]; char b[400]; size_t n = 0; b[0] = 0; for (int i = 0; i < SL_N; i++) if (g_slm.a[i].id[0] && g_slm.a[i].p.st != PA_WACHT) n += (size_t)snprintf(b + n, sizeof b - n, "%s %d %d %ld %ld\n", g_slm.a[i].id, g_slm.a[i].p.st, g_slm.a[i].p.dag, g_slm.a[i].p.van, g_slm.a[i].p.tot); if (n >= sizeof b || !strcmp(b, was)) return; memcpy(was, b, sizeof was); FILE * f = fopen(DATA_DIR "/pano_slimapp.nw", "w"); if (!f) return; fputs(b, f); if (fclose(f) == 0) rename(DATA_DIR "/pano_slimapp.nw", DATA_DIR "/pano_slimapp.txt"); }
++static void sl_ap_bewaar(void) { static int eerst = 1; static char was[400]; char b[400]; size_t n = 0; b[0] = 0; for (int i = 0; i < SL_N; i++) if (g_slm.a[i].id[0] && g_slm.a[i].p.st != PA_WACHT) n += (size_t)snprintf(b + n, sizeof b - n, "%s %d %d %ld %ld\n", g_slm.a[i].id, g_slm.a[i].p.st, g_slm.a[i].p.dag, g_slm.a[i].p.van, g_slm.a[i].p.tot); if (n >= sizeof b || (!eerst && !strcmp(b, was))) return; eerst = 0; memcpy(was, b, sizeof was); FILE * f = fopen(DATA_DIR "/pano_slimapp.nw", "w"); if (!f) return; fputs(b, f); if (fclose(f) == 0) rename(DATA_DIR "/pano_slimapp.nw", DATA_DIR "/pano_slimapp.txt"); }
 +static void sl_ap_lees(void) { FILE * f = fopen(DATA_DIR "/pano_slimapp.txt", "r"); char s[64]; int st, dag; long van, tot; if (!f) return; while (fscanf(f, "%63s %d %d %ld %ld", s, &st, &dag, &van, &tot) == 5) for (int i = 0; i < SL_N; i++) if (!strcmp(g_slm.a[i].id, s) && (st == PA_LOOPT || st == PA_KLAAR)) { g_slm.a[i].p.st = st; g_slm.a[i].p.dag = dag; g_slm.a[i].p.van = van; g_slm.a[i].p.tot = tot; g_slm.a[i].p.gezien = 1; } fclose(f); }
 +static void sl_reken(void) {                       /* once in five minutes: the hours ahead */
 +    const long nu = (long)time(NULL); if (g_slp.at && nu - g_slp.at < 300 && nu / 3600 == g_slp.t0 / 3600) return; g_slp.at = nu; g_slp.t0 = nu / 3600 * 3600; const er_contract_t * c = e2_c(); g_slp.dyn = c->dyn; g_slp.zon = e2_zon(); static bh_t u[BH_N]; int un = g_slp.zon ? bu_now(u, NULL) : 0; g_slp.n = 0; if (g_slp.zon) bu_want();
@@ -115535,10 +115557,11 @@ index 0000000..e6db766
 +        int raam = 0; if (ha) { hl_lock(); const hk_t * k = hl_huis(); for (int i = 0; i < k->en; i++) raam |= k->e[i].dom == HD_BINAIR && (k->e[i].cls == HC_RAAM || k->e[i].cls == HC_DEUR) && hk_isaan(&k->e[i]); hl_unlock(); }
 +        pv_in in = { .nu = mo, .weg = ha ? g_hweg : -1, .ha = ha, .raam = raam && stookt, .stand = toon_state.active_state, .programma = toon_state.program_state, .r_weg = g_slm.weg, .r_raam = g_slm.raam }; const int was = g_slv.wij, a = toon_state.connected ? pv_stap(&g_slv, &in) : PV_NIETS;
 +        if (a == PV_WEG) { thermostat_set_program(3); sl_wat(g_slv.wij == PR_WEG ? "Niemand thuis: verwarming op Weg" : "Raam open: verwarming wacht even", g_slv.wij == PR_WEG ? "Zodra er iemand is gaat het programma verder" : "Dicht, of na een uur, gaat het programma verder"); } else if (a == PV_HERVAT) { thermostat_resume_schedule(); sl_wat(was == PR_WEG ? "Welkom thuis: verwarming volgt weer het programma" : "Verwarming volgt weer het programma", "Samen slim"); } sl_wij_bewaar(); }
-+    if (g_slm.lamp && ha) { static long weg; static int gedaan; if (g_hweg != 1) { weg = 0; gedaan = 0; } else { if (!weg) weg = mo; if (!gedaan && mo - weg >= 600) { gedaan = 1; hk_som s; hl_lock(); hk_kamer(hl_huis(), -1, &s); hl_unlock(); if (s.aan) { lampen_uit(-1); char b[60]; snprintf(b, sizeof b, s.aan == 1 ? "Niemand thuis: 1 lamp uitgedaan" : "Niemand thuis: %d lampen uitgedaan", s.aan); sl_wat(b, "Samen slim"); } } } }
-+    int heeft = 0; for (int i = 0; i < SL_N; i++) heeft |= g_slm.a[i].id[0]; if (!heeft) return; sl_reken(); time_t q = nu; struct tm m; localtime_r(&q, &m); const int dag = m.tm_yday + 1;
-+    for (int i = 0; i < SL_N; i++) { sl_ap * a = &g_slm.a[i]; if (!a->id[0]) continue; hk_ent e; int aan = ha && km_pak(a->id, &e) && !hk_dood(&e) ? hk_isaan(&e) : -1; const long kl = sl_moment(a, nu);
-+        const int d = pa_stap(&a->p, nu, dag, a->begin, kl, a->uren, aan); char b[90]; if (d == PA_AAN) { if (hl_doe(hk_domein(&e), "turn_on", a->id, NULL)) { snprintf(b, sizeof b, "%.40s is aangezet", e.naam); sl_wat(b, "Het beste moment van de dag"); } else memset(&a->p, 0, sizeof a->p); } else if (d == PA_UIT) { if (hl_doe(hk_domein(&e), "turn_off", a->id, NULL)) { snprintf(b, sizeof b, "%.40s is weer uit", e.naam); sl_wat(b, "Klaar voor vandaag"); } else a->p.st = PA_LOOPT; } }
++    if (g_slm.lamp && ha) { static long weg; static int gedaan; if (g_hweg != 1) { weg = 0; gedaan = 0; } else { if (!weg) weg = mo; if (!gedaan && mo - weg >= 600) { gedaan = 1; const int ln = lampen_uit(-1); if (ln) { char b[60]; snprintf(b, sizeof b, ln == 1 ? "Niemand thuis: 1 lamp uitgedaan" : "Niemand thuis: %d lampen uitgedaan", ln); sl_wat(b, "Samen slim"); } } } }
++    int heeft = 0; for (int i = 0; i < SL_N; i++) heeft |= g_slm.a[i].id[0]; if (!heeft) { sl_ap_bewaar(); return; } sl_reken();
++    for (int i = 0; i < SL_N; i++) { sl_ap * a = &g_slm.a[i]; if (!a->id[0]) continue; hk_ent e; int aan = ha && km_pak(a->id, &e) && !hk_dood(&e) ? hk_isaan(&e) : -1; const long kl = sl_moment(a, nu); time_t q = kl; struct tm m; localtime_r(&q, &m); const int dag = m.tm_year * 400 + m.tm_yday, liep = a->p.st == PA_LOOPT, gz = a->p.gezien;
++        const int d = pa_stap(&a->p, nu, dag, a->begin, kl, a->uren, aan); char b[90]; if (d == PA_AAN) { if (!hl_doe(hk_domein(&e), "turn_on", a->id, NULL)) memset(&a->p, 0, sizeof a->p); } else if (d == PA_UIT) { if (hl_doe(hk_domein(&e), "turn_off", a->id, NULL)) { snprintf(b, sizeof b, "%s is weer uit", e.naam); sl_wat(b, "Klaar voor vandaag"); } else a->p.st = PA_LOOPT; }
++        else if (liep && a->p.gezien && !gz) { snprintf(b, sizeof b, "%s is aangezet", e.naam); sl_wat(b, "Het beste moment van de dag"); } else if (liep && a->p.st == PA_KLAAR && !a->p.gezien) { snprintf(b, sizeof b, "%s ging niet aan", e.naam); sl_wat(b, "Kijk of het apparaat het nog doet"); } }      /* only told when it really is so */
 +    sl_ap_bewaar();
 +}
 +
@@ -115563,12 +115586,12 @@ index 0000000..e6db766
 +    if (g_slo.pg == SL_PLAN) {
 +        if (!g_slp.dyn && !g_slp.zon) snprintf(b, sizeof b, "Jouw stroomprijs is de hele dag gelijk. Welk uur je iets aanzet maakt dan niet uit."); else if (!g_slp.n) snprintf(b, sizeof b, "De prijzen van vandaag zijn er nog niet."); else if (g_slp.beste < 0) snprintf(b, sizeof b, "Vandaag maakt het uur weinig uit."); else { char e[24]; sl_uur(g_slp.t0 + g_slp.beste * 3600L, c, sizeof c); sl_uur(g_slp.t0 + (g_slp.beste + 3) * 3600L, d, sizeof d); sl_ct(g_slp.gem, e, sizeof e); snprintf(b, sizeof b, "Het beste van %s tot %s, voor %s per kWh", c, d, e); if (!g_slp.beste) snprintf(b, sizeof b, "Nu is het beste moment, tot %s, voor %s per kWh", d, e); }
 +        dl_put(app_txt(o, &pn_title, PC_TXT, 48, 4, 930, 0), b, &pn_title, 930); if (g_slp.n) { sl_grafiek(o); if (!isnan(g_slp.p[0])) { sl_ct(g_slp.p[0], c, sizeof c); snprintf(b, sizeof b, "Nu %s%s", c, g_slp.zon ? ". Bij zon telt je eigen stroom mee" : ""); lv_label_set_text(app_txt(o, &pn_text, PC_SOFT, 48, 38, 930, 0), b); } }
-+        int y = 316; p2_line(o, 48, y - 6, 930); for (int i = 0; i < 3; i++) { const char * ic, * t; char s[120]; switch (i) { case 0: ic = KI_MENSEN; if (!ok) snprintf(s, sizeof s, "Home Assistant is niet verbonden"); else { char wie[70] = ""; int th = 0, al = 0; hl_lock(); const hk_t * k = hl_huis(); for (int j = 0; j < k->en; j++) if (k->e[j].dom == HD_PERSOON) { al++; if (!strcmp(k->e[j].st, "home")) { size_t q = strlen(wie); snprintf(wie + q, sizeof wie - q, "%s%.20s", th ? ", " : "", k->e[j].naam); th++; } } hl_unlock(); if (!al) snprintf(s, sizeof s, "Home Assistant kent nog geen personen"); else snprintf(s, sizeof s, th ? "Thuis: %s" : "Er is niemand thuis", wie); } t = s; break;
++        int y = 316; p2_line(o, 48, y - 6, 930); for (int i = 0; i < 3; i++) { const char * ic, * t; char s[120]; switch (i) { case 0: ic = KI_MENSEN; if (!ok) snprintf(s, sizeof s, "Home Assistant is niet verbonden"); else { char wie[70] = ""; int th = 0, al = 0, wn = 0; hl_lock(); const hk_t * k = hl_huis(); for (int j = 0; j < k->en; j++) if (k->e[j].dom == HD_PERSOON) { al++; if (hk_dood(&k->e[j])) { wn++; continue; } if (!strcmp(k->e[j].st, "home")) { size_t q = strlen(wie); char nm[21]; hk_cpy(nm, sizeof nm, k->e[j].naam); if (q + strlen(nm) + 3 < sizeof wie) snprintf(wie + q, sizeof wie - q, "%s%s", th ? ", " : "", nm); th++; } } hl_unlock(); if (!al) snprintf(s, sizeof s, "Home Assistant kent nog geen personen"); else if (!th && wn) snprintf(s, sizeof s, wn == al ? "Home Assistant weet nog niet wie er thuis is" : "Home Assistant weet niet van iedereen waar die is"); else snprintf(s, sizeof s, th ? "Thuis: %s" : "Er is niemand thuis", wie); } t = s; break;
 +            case 1: ic = I_FLAME; { const int as = toon_state.active_state; static const char * const S[4] = { "Comfort", "Thuis", "Slapen", "Weg" }; char g[16]; snprintf(g, sizeof g, "%.1f°", (double)toon_state.setpoint); km_komma(g); if (toon_state.next_time > time(NULL) && toon_state.program_state == 1) { time_t q = toon_state.next_time; struct tm m; localtime_r(&q, &m); char h[16]; snprintf(h, sizeof h, "%.1f°", (double)toon_state.next_setpoint); km_komma(h); snprintf(s, sizeof s, "%s, %s. Om %d:%02d wordt het %s", as >= 0 && as < 4 ? S[as] : "Zelf gekozen", g, m.tm_hour, m.tm_min, h); } else snprintf(s, sizeof s, "%s, %s%s", as >= 0 && as < 4 ? S[as] : "Zelf gekozen", g, g_slv.wij == PR_WEG ? ", omdat er niemand thuis is" : g_slv.wij == PR_RAAM ? ", tot het raam dicht is" : ""); } t = s; break;
-+            default: ic = KI_PLUG; { int nn = 0; s[0] = 0; for (int j = 0; j < SL_N; j++) if (g_slm.a[j].id[0]) { hk_ent e; nn++; if (s[0] || !km_pak(g_slm.a[j].id, &e)) continue; if (g_slm.a[j].p.st == PA_LOOPT) { sl_uur(g_slm.a[j].p.tot, c, sizeof c); snprintf(s, sizeof s, "%.40s staat aan tot %s", e.naam, c); } else if (g_slm.a[j].p.st == PA_KLAAR) snprintf(s, sizeof s, "%.40s is klaar voor vandaag", e.naam); else if (g_slm.a[j].begin) { sl_uur(g_slm.a[j].begin, c, sizeof c); snprintf(s, sizeof s, "%.40s gaat aan om %s", e.naam, c); } } if (!nn) snprintf(s, sizeof s, "Geen apparaten gekozen"); else if (!s[0]) snprintf(s, sizeof s, "Wacht op de prijzen"); } t = s; }
++            default: ic = KI_PLUG; { int nn = 0; s[0] = 0; for (int j = 0; j < SL_N; j++) if (g_slm.a[j].id[0]) { hk_ent e; nn++; if (s[0] || !km_pak(g_slm.a[j].id, &e)) continue; if (g_slm.a[j].p.st == PA_LOOPT) { sl_uur(g_slm.a[j].p.tot, c, sizeof c); snprintf(s, sizeof s, "%s staat aan tot %s", e.naam, c); } else if (g_slm.a[j].p.st == PA_KLAAR) snprintf(s, sizeof s, "%s is klaar voor vandaag", e.naam); else if (g_slm.a[j].begin) { sl_uur(g_slm.a[j].begin, c, sizeof c); snprintf(s, sizeof s, "%s gaat aan om %s", e.naam, c); } } if (!nn) snprintf(s, sizeof s, "Geen apparaten gekozen"); else if (!s[0]) snprintf(s, sizeof s, "Wacht op de prijzen"); } t = s; }
 +            lv_obj_center(pn_lbl(card(o, 48, y + i * 56, 44, 44, 22, 0x9df0a8, 40), &pn_ic28, 0x9df0a8, 0, 0, ic)); lv_label_set_text(app_txt(o, &pn_text, PC_TXT, 110, y + 10 + i * 56, 860, 0), t); } return; }
 +    if (g_slo.pg == SL_REGELS) { a11_wrap(o, &pn_text, PC_SOFT, 48, 2, 920, ok ? "Dit doet de Toon alleen als jij het aanzet, en hij vertelt het bij Meldingen. Koos je zelf een temperatuur, dan blijft hij ervan af." : "Hiervoor moet Home Assistant verbonden zijn. Valt de verbinding weg, dan volgt de verwarming gewoon het programma."); p2_line(o, 48, 66, 930);
-+        int al = 0; hl_lock(); for (int i = 0; i < hl_huis()->en; i++) al += hl_huis()->e[i].dom == HD_PERSOON; hl_unlock(); sl_regel(o, 80, "Niemand thuis", ok && !al ? "Home Assistant kent nog geen personen; voeg ze daar toe." : "Verwarming na een half uur op Weg, en terug als de eerste thuiskomt.", 10, g_slm.weg); p2_line(o, 48, 178, 930); sl_regel(o, 192, "Raam of deur open", "Na vijf minuten wacht de verwarming, tot alles dicht is. Hooguit een uur.", 11, g_slm.raam); p2_line(o, 48, 290, 930); sl_regel(o, 304, "Lampen uit", "Is iedereen tien minuten weg, dan gaan de lampen uit.", 12, g_slm.lamp); if (!ok) chip_on(pill(o, 48, 424, 280, 54, "Home Assistant", sl_tik, 13), 1); return; }
++        int al = 0, wn = 0; hl_lock(); for (int i = 0; i < hl_huis()->en; i++) if (hl_huis()->e[i].dom == HD_PERSOON) { al++; wn += hk_dood(&hl_huis()->e[i]); } hl_unlock(); sl_regel(o, 80, "Niemand thuis", ok && !al ? "Home Assistant kent nog geen personen; voeg ze daar toe." : ok && wn ? "Werkt pas als Home Assistant van iedereen weet waar die is. Geef elke persoon daar een telefoon." : "Verwarming na een half uur op Weg, en terug als de eerste thuiskomt.", 10, g_slm.weg); p2_line(o, 48, 178, 930); sl_regel(o, 192, "Raam of deur open", "Na vijf minuten wacht de verwarming, tot alles dicht is. Hooguit een uur.", 11, g_slm.raam); p2_line(o, 48, 290, 930); sl_regel(o, 304, "Lampen uit", "Is iedereen tien minuten weg, dan gaan de lampen uit.", 12, g_slm.lamp); if (!ok) chip_on(pill(o, 48, 424, 280, 54, "Home Assistant", sl_tik, 13), 1); return; }
 +    if (g_slo.pg == SL_KIES) { a11_wrap(o, &pn_text, PC_SOFT, 48, 2, 920, "Kies een stekker of schakelaar. Niet voor kachels, dekens, koelkasten en alles wat zonder toezicht gevaarlijk is."); lv_obj_t * x = lv_obj_create(o); lv_obj_remove_style_all(x); lv_obj_set_pos(x, 0, 66); lv_obj_set_size(x, W, H - 140); lv_obj_set_scroll_dir(x, LV_DIR_VER); int n = 0; hl_lock(); const hk_t * k = hl_huis(); for (int i = 0; i < k->en && n < 60; i++) { if (k->e[i].dom != HD_SCHAK) continue; int is = 0; for (int j = 0; j < SL_N; j++) is |= !strcmp(g_slm.a[j].id, k->e[i].id); if (is) continue; lv_obj_t * z = a11_tap(x, 48 + n % 3 * 314, n / 3 * 84, 302, 74, 28, sl_tik, 1000 + i); lv_label_set_text(app_txt(z, &pn_text, PC_TXT, 20, 12, 264, 0), k->e[i].naam); lv_label_set_text(app_txt(z, &pn_small, PC_SOFT, 20, 42, 264, 0), k->e[i].area < k->an ? k->a[k->e[i].area].naam : ""); n++; } hl_unlock(); if (!n) laad(x, W / 2, 150, "Er zijn geen schakelaars in Home Assistant met een kamer.", 0); return; }
 +    int n = 0; a11_wrap(o, &pn_text, PC_SOFT, 48, 2, 920, g_slp.dyn || g_slp.zon ? "De Toon zet ze een keer per dag aan, op het goedkoopste moment voordat ze klaar moeten zijn, en daarna weer uit." : "Bij een vaste stroomprijs zonder zonnepanelen maakt het moment niet uit. Dan heeft dit geen zin."); for (int i = 0; i < SL_N; i++) { if (!g_slm.a[i].id[0]) continue; hk_ent e; const int is = km_pak(g_slm.a[i].id, &e), y = 70 + n++ * 88; if (g_slm.a[i].p.st == PA_WACHT) sl_moment(&g_slm.a[i], (long)time(NULL)); gcard(o, 48, y, 930, 78); lv_label_set_text(app_txt(o, &pn_title, PC_TXT, 72, y + 8, 340, 0), is ? e.naam : g_slm.a[i].id); if (g_slm.a[i].p.st == PA_LOOPT) { sl_uur(g_slm.a[i].p.tot, c, sizeof c); snprintf(b, sizeof b, "Aan tot %s", c); } else if (g_slm.a[i].p.st == PA_KLAAR) snprintf(b, sizeof b, "Klaar voor vandaag"); else if (g_slm.a[i].begin) { sl_uur(g_slm.a[i].begin, c, sizeof c); snprintf(b, sizeof b, "Gaat aan om %s", c); } else snprintf(b, sizeof b, "Nog geen moment"); lv_label_set_text(app_txt(o, &pn_small, PC_SOFT, 73, y + 46, 340, 0), b); snprintf(b, sizeof b, "%d uur", g_slm.a[i].uren); pill(o, 440, y + 14, 130, 50, b, sl_tik, 30 + i); snprintf(b, sizeof b, "Klaar om %d:00", g_slm.a[i].klaar); pill(o, 584, y + 14, 210, 50, b, sl_tik, 40 + i); pill(o, 808, y + 14, 150, 50, "Weg", sl_tik, 20 + i); }
 +    if (n < SL_N) chip_on(pill(o, 48, 74 + n * 88, 300, 56, "Apparaat kiezen", sl_tik, SL_KIES), !n);
@@ -115579,7 +115602,7 @@ index 0000000..e6db766
 +static void sl_write(FILE * f) { fprintf(f, "slim=%d,%d,%d\n", g_slm.weg, g_slm.raam, g_slm.lamp); for (int i = 0; i < SL_N; i++) if (g_slm.a[i].id[0]) fprintf(f, "slimapp=%s %d %d\n", g_slm.a[i].id, g_slm.a[i].uren, g_slm.a[i].klaar); }
 diff --git a/lvgl_ui_recovered/src/plan_hart.h b/lvgl_ui_recovered/src/plan_hart.h
 new file mode 100644
-index 0000000..72cf561
+index 0000000..25b87d3
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/plan_hart.h
 @@ -0,0 +1,59 @@
@@ -115628,18 +115651,18 @@ index 0000000..72cf561
 +
 +/* ---------- a device at the best moment ---------- */
 +enum { PA_WACHT, PA_LOOPT, PA_KLAAR };
-+typedef struct { int st, dag; long van, tot; int gezien; } pa_t;      /* dag: the day (as a number) for which it is done; gezien: it really came on */
++typedef struct { int st, dag; long van, tot; int gezien; } pa_t;      /* dag: the deadline (the day of it, as a number) for which it runs or has run, so once for every deadline, also when it runs through midnight; gezien: it really came on */
 +enum { PA_NIETS, PA_AAN, PA_UIT };
 +/* begin: when the best block starts (0 = not known). klaar: the moment it has to be finished today. uren: how long. is_aan: 1, 0, or -1 when it does not answer */
 +static inline int pa_stap(pa_t * a, long nu, int dag, long begin, long klaar, int uren, int is_aan) {
 +    if (a->st == PA_KLAAR && a->dag != dag) memset(a, 0, sizeof *a);
 +    if (a->st == PA_LOOPT) {
-+        if (is_aan == 1) a->gezien = 1; if (is_aan == 0 && a->gezien) { a->st = PA_KLAAR; a->dag = dag; return PA_NIETS; }      /* somebody switched it off: then that is how it is */
-+        if (is_aan == 0 && nu - a->van > 120) { a->st = PA_KLAAR; a->dag = dag; return PA_NIETS; }      /* it never came on */
++        if (is_aan == 1) a->gezien = 1; if (is_aan == 0 && a->gezien) { a->st = PA_KLAAR; return PA_NIETS; }      /* somebody switched it off: then that is how it is */
++        if (is_aan == 0 && nu - a->van > 120) { a->st = PA_KLAAR; return PA_NIETS; }      /* it never came on */
 +        if (nu < a->tot) return PA_NIETS; if (is_aan == -1) return PA_NIETS;      /* no answer: wait until there is one, and then switch it off after all */
-+        a->st = PA_KLAAR; a->dag = dag; return PA_UIT; }
++        a->st = PA_KLAAR; return PA_UIT; }
 +    if (a->st == PA_KLAAR || !begin || is_aan != 0 || nu < begin || nu >= begin + 1800 || nu + uren * 3600L > klaar + 600) return PA_NIETS;      /* on already: somebody else's business */
-+    a->st = PA_LOOPT; a->van = nu; a->tot = nu + uren * 3600L; a->gezien = 0; return PA_AAN;
++    a->st = PA_LOOPT; a->dag = dag; a->van = nu; a->tot = nu + uren * 3600L; a->gezien = 0; return PA_AAN;
 +}
 +#endif
 diff --git a/lvgl_ui_recovered/src/pn_big.c b/lvgl_ui_recovered/src/pn_big.c
@@ -233887,7 +233910,7 @@ index 5547f83..a660c93 100644
  }
 diff --git a/lvgl_ui_recovered/src/regels.inc b/lvgl_ui_recovered/src/regels.inc
 new file mode 100644
-index 0000000..65242ff
+index 0000000..8339af7
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/regels.inc
 @@ -0,0 +1,83 @@
@@ -233944,7 +233967,7 @@ index 0000000..65242ff
 +        case R_AFTEL: { int k; char w[60]; *ic = "\xEE\xA2\xB0"; if (!next_day(w, sizeof w, &k)) return; if (k == 0) { snprintf(v, n, "Vandaag"); snprintf(t, m, "%s", w); *col = C_ACC; } else { snprintf(v, n, k == 1 ? "%d nachtje" : "%d nachtjes", k); snprintf(t, m, "tot %s", w); } return; }
 +        case R_NIEUWS: { *ic = I_NEWS; char h[160]; extern int pano_headline(char *, size_t); if (pano_headline(h, sizeof h)) snprintf(v, n, "%s", h); else snprintf(v, n, "Nieuws ophalen"); return; }
 +        case R_ZON: { char up[6] = "", dn[6] = ""; weather_lock(); if (weather_ext_count > 0) { memcpy(up, weather_ext[0].sunrise, 6); memcpy(dn, weather_ext[0].sunset, 6); } weather_unlock(); up[5] = dn[5] = 0; time_t q = time(NULL); struct tm tm; localtime_r(&q, &tm); int now = tm.tm_hour * 60 + tm.tm_min, a = hm(up), b = hm(dn); *ic = I_RISE; if (a < 0 || b < 0) { snprintf(v, n, "--"); return; } if (now >= a && now < b) { snprintf(v, n, "%d:%02d", b / 60, b % 60); snprintf(t, m, "zon onder"); } else { snprintf(v, n, "%d:%02d", a / 60, a % 60); snprintf(t, m, "zon op"); } return; }
-+        case R_NACHT: { int w = night_watt(); *ic = I_MOON; if (w <= 0) { snprintf(v, n, "Nog even"); snprintf(t, m, "na één nacht meten"); return; } snprintf(v, n, "%d W", w); snprintf(g1, sizeof g1, "%.0f", w * 8.76 * settings.rate_elec_kwh); snprintf(t, m, "dag en nacht, € %s per jaar", g1); return; }
++        case R_NACHT: { int w = night_watt(); *ic = I_MOON; if (w <= 0) { snprintf(v, n, "Nog even"); snprintf(t, m, "na één nacht meten"); return; } snprintf(v, n, "%d W", w); snprintf(g1, sizeof g1, "%.0f", w * 8.76 * stroom_gem()); snprintf(t, m, "dag en nacht, € %s per jaar", g1); return; }
 +        case R_AGENDA: *ic = "\xEE\xA2\xB0"; ag_row(v, n, t, m, col); return;
 +        case R_KETEL: ket_row(v, n, t, m, ic, col); return;
 +        case R_DRUK: bar_row(v, n, t, m, ic, col); return;
@@ -235574,7 +235597,7 @@ index 0000000..3f0d9a9
 +}
 diff --git a/lvgl_ui_recovered/src/sluip.inc b/lvgl_ui_recovered/src/sluip.inc
 new file mode 100644
-index 0000000..b2a4da5
+index 0000000..672a06b
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/sluip.inc
 @@ -0,0 +1,95 @@
@@ -235606,7 +235629,7 @@ index 0000000..b2a4da5
 +#endif
 +    return g_nwn ? g_nac[g_nwn - 1].w : 0;
 +}
-+static double sl_year(int w) { return w * 8.76 * settings.rate_elec_kwh; }
++static double sl_year(int w) { return w * 8.76 * stroom_gem(); }
 +#define SLN 180
 +static struct { lv_obj_t * r, * box, * w, * im, * hint, * card, * sum; lv_img_dsc_t d; lv_timer_t * tm; int mode, n, found, base, hold, dir; short v[SLN]; } g_su;
 +static void sl_build(int mode);
@@ -235675,7 +235698,7 @@ index 0000000..b2a4da5
 +static void sluip_open(void) { if (g_su.r) return; g_su.r = app_scr("Sluipverbruik", sl_del); sl_build(0); g_su.tm = lv_timer_create(sl_tick, 1000, NULL); ui_push_owned(g_su.r); }
 diff --git a/lvgl_ui_recovered/src/snel.inc b/lvgl_ui_recovered/src/snel.inc
 new file mode 100644
-index 0000000..d3f60f9
+index 0000000..71ee031
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/snel.inc
 @@ -0,0 +1,200 @@
@@ -235762,8 +235785,8 @@ index 0000000..d3f60f9
 +}
 +static void lk_async(void * u) { (void)u; if (g_lock || g_lk.open) lk_show(); if (g_lk.open && g_lk.o) { g_lk.open = 0; ui_label_set_text(g_lk.t, "Open. Alles doet het weer."); lv_arc_set_value(g_lk.arc, 1000); g_lk.seen = lv_tick_get() - 1500; } }
 +static void lock_touch(int down, int held) {      /* from the reading of the glass: only light things here */
-+    static int was; if (down && !was) { g_unlock = lv_tick_get() | 1; lv_async_call(lk_async, NULL); } was = down; if (!down) { g_unlock = 0; if (g_lk.arc) lv_arc_set_value(g_lk.arc, 0); return; } (void)held;
-+    if (abs(g_tc.x - g_tc.x0) + abs(g_tc.y - g_tc.y0) > 60) { g_tc.x0 = g_tc.x; g_tc.y0 = g_tc.y; g_unlock = lv_tick_get() | 1; } int ms = (int)lv_tick_elaps(g_unlock); if (g_lk.arc) { g_lk.seen = lv_tick_get(); lv_arc_set_value(g_lk.arc, ms * 1000 / LK_MS); }
++    static int was; if (down && !was) { g_unlock = tik_nu(); lv_async_call(lk_async, NULL); } was = down; if (!down) { g_unlock = 0; if (g_lk.arc) lv_arc_set_value(g_lk.arc, 0); return; } (void)held;
++    if (abs(g_tc.x - g_tc.x0) + abs(g_tc.y - g_tc.y0) > 60) { g_tc.x0 = g_tc.x; g_tc.y0 = g_tc.y; g_unlock = tik_nu(); } int ms = (int)lv_tick_elaps(g_unlock); if (g_lk.arc) { g_lk.seen = lv_tick_get(); lv_arc_set_value(g_lk.arc, ms * 1000 / LK_MS); }
 +    if (ms >= LK_MS) { g_lock = 0; was = 0; g_tc.swallow = 1; g_lk.open = 1; lv_async_call(lk_async, NULL); }
 +}
 +
@@ -236753,7 +236776,7 @@ index d8af779..5ed72c2 100644
  }
 diff --git a/lvgl_ui_recovered/src/tip.inc b/lvgl_ui_recovered/src/tip.inc
 new file mode 100644
-index 0000000..294e2c3
+index 0000000..99583fd
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tip.inc
 @@ -0,0 +1,179 @@
@@ -236917,7 +236940,7 @@ index 0000000..294e2c3
 +    kaart_dots(g_tp.now.id != TP_NONE); if (!g_tp.busy) { lv_opa_t a = (lv_opa_t)kaart_opa(); if (lv_obj_get_style_text_opa(g_tp.v, 0) != a) { lv_obj_set_style_text_opa(g_tp.ic, a, 0); lv_obj_set_style_text_opa(g_tp.v, a, 0); lv_obj_set_style_text_opa(g_tp.t, a, 0); } } }
 +static void tip_opa(void * o, int32_t q) { (void)o; if (!g_tp.o) return; int32_t v = q * kaart_opa() / 255; lv_obj_set_style_text_opa(g_tp.ic, (lv_opa_t)v, 0); lv_obj_set_style_text_opa(g_tp.v, (lv_opa_t)v, 0); lv_obj_set_style_text_opa(g_tp.t, (lv_opa_t)v, 0); lv_obj_set_style_translate_y(g_tp.v, (lv_coord_t)((255 - v) / 32), 0); lv_obj_set_style_translate_y(g_tp.t, (lv_coord_t)((255 - v) / 32), 0); }
 +static void tip_half(lv_anim_t * a) { (void)a; if (!g_tp.o) return; tip_put(); lv_anim_t b; lv_anim_init(&b); lv_anim_set_var(&b, g_tp.o); lv_anim_set_exec_cb(&b, tip_opa); lv_anim_set_values(&b, 0, 255); lv_anim_set_time(&b, 260); lv_anim_start(&b); g_tp.busy = 0; }
-+static void tip_wake(void) { g_tp.wake = lv_tick_get() | 1; g_tcl = 0; moment_wake(); }
++static void tip_wake(void) { g_tp.wake = tik_nu(); g_tcl = 0; moment_wake(); }
 +static void tip_show(void) {
 +    if (!g_tp.o || !g_bl[B_TIP].on) return; long now = (long)time(NULL); int hi = g_groet && g_tp.wake && lv_tick_elaps(g_tp.wake) < 7000;
 +    if (g_tp.busy) return; const int have = tip_now(); const tip_t t = g_tc1;
@@ -236992,10 +237015,10 @@ index e541bb8..3252076 100644
          report_pressed = 1;
 diff --git a/lvgl_ui_recovered/src/toonha.inc b/lvgl_ui_recovered/src/toonha.inc
 new file mode 100644
-index 0000000..76266cd
+index 0000000..6e51696
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/toonha.inc
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,60 @@
 +/* toonha.inc (part of wxbg.c): this Toon as a device in Home Assistant (the integration uitzicht_toon). What it tells about itself, and what it does when HA
 + * asks: a message with buttons, a camera, an app, the screen, the thermostat. Everything that comes in is looked at first; the thermostat only when it is allowed. */
 +#include "backlight.h"
@@ -237021,9 +237044,11 @@ index 0000000..76266cd
 +}
 +
 +/* ---------- a message with buttons ---------- */
-+static struct { lv_obj_t * r; lv_timer_t * tm; char id[64], knop[3][32], titel[64], tekst[200]; int n, open, dringend; long tot; } g_hb;
-+static void hb_zeg(const char * soort, const char * knop) { char a[130], b[70], o[260]; if (!hk_js(a, sizeof a, g_hb.id)) return; if (!hk_js(b, sizeof b, knop)) return; snprintf(o, sizeof o, "\"soort\":\"%s\",\"id\":%s,\"knop\":%s", soort, a, b); hl_toon_actie(o); }
-+static void hb_del(lv_event_t * e) { (void)e; if (g_hb.tm) lv_timer_del(g_hb.tm); if (g_hb.open) hb_zeg("gesloten", ""); memset(&g_hb, 0, sizeof g_hb); }
++static struct { lv_obj_t * r; lv_timer_t * tm; char id[64], knop[3][32], titel[64], tekst[256]; int n, open, dringend; long tot; } g_hb;
++static void hb_zeg(const char * soort, const char * knop) { char a[130], b[70], o[260]; if (!g_hb.id[0]) return; if (!hk_js(a, sizeof a, g_hb.id)) return; if (!hk_js(b, sizeof b, knop)) return; snprintf(o, sizeof o, "\"soort\":\"%s\",\"id\":%s,\"knop\":%s", soort, a, b); hl_toon_actie(o); }
++static void hb_los(void) { if (g_hb.tm) lv_timer_del(g_hb.tm); if (g_hb.open) hb_zeg("gesloten", ""); memset(&g_hb, 0, sizeof g_hb); }
++/* a screen is thrown away a moment after it was closed, and by then the next message may be there: only what belongs to this screen goes */
++static void hb_del(lv_event_t * e) { if (lv_event_get_target(e) == g_hb.r) hb_los(); }
 +static void hb_tik(lv_event_t * e) { int k = (int)(intptr_t)lv_event_get_user_data(e); if (!g_hb.open) return; if (k < g_hb.n) { hb_zeg("knop", g_hb.knop[k]); g_hb.open = 0; } ui_pop(); }
 +static void hb_step(lv_timer_t * t) { (void)t; if (!g_hb.r || g_hb.r != lv_scr_act()) return; ui_mark_activity(); if (!g_hb.dringend && (long)sy_mono() >= g_hb.tot) ui_pop(); }
 +static void hb_scherm(void) {
@@ -237031,26 +237056,27 @@ index 0000000..76266cd
 +    lv_obj_t * l = a11_wrap(r, &pn_title, PC_SOFT, 112, 222, W - 224, g_hb.tekst); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0); lv_obj_set_height(l, 176); lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); const int n = g_hb.n ? g_hb.n : 1, w = n == 3 ? 280 : 320; for (int i = 0; i < n; i++) { lv_obj_t * z = pill(r, (W - n * w - (n - 1) * 16) / 2 + i * (w + 16), 440, w, 84, NULL, hb_tik, i); lv_obj_t * t = pn_lbl(z, &pn_title, PC_TXT, 0, 0, g_hb.n ? g_hb.knop[i] : "Gezien"); lv_label_set_long_mode(t, LV_LABEL_LONG_DOT); lv_obj_set_width(t, w - 30); lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0); lv_obj_center(t); if (!i) chip_on(z, 1); }
 +    g_hb.tm = lv_timer_create(hb_step, 1000, NULL); ui_push_owned(r);
 +}
-+static void hb_weg(void) { if (!g_hb.open) return; if (g_hb.r) { if (lv_scr_act() == g_hb.r) ui_pop(); else { g_hb.tot = 0; g_hb.dringend = 0; } } else { hb_zeg("gesloten", ""); memset(&g_hb, 0, sizeof g_hb); } }
++static void hb_weg(void) { if (!g_hb.open) return; if (g_hb.r) { if (lv_scr_act() == g_hb.r) ui_pop(); else { g_hb.tot = 0; g_hb.dringend = 0; } } else hb_los(); }
 +static void hb_toon(void) { if (g_to.o) lv_obj_del(g_to.o); if (ui_is_dimmed()) ui_wake_then(hb_scherm); else hb_scherm(); }
-+static void hb_leeg(void) { if (g_hb.open) hb_weg(); if (g_hb.open) ui_go_home(); memset(&g_hb, 0, sizeof g_hb); }
++static void hb_leeg(void) { lv_obj_t * r = g_hb.r; hb_los(); if (!r) return; if (lv_scr_act() == r) ui_pop(); else ui_go_home(); }
 +/* smoke, water, gas: always in sight, whatever is switched off, at night and over the children's screen; it stays until somebody taps */
-+static void hb_gevaar(const char * t, const char * s) { hb_leeg(); snprintf(g_hb.titel, sizeof g_hb.titel, "%.63s", t); snprintf(g_hb.tekst, sizeof g_hb.tekst, "%.199s", s); g_hb.open = g_hb.dringend = 1; sound_play(SOUND_DOORBELL, "gevaar"); hb_toon(); }
++static void hb_gevaar(const char * t, const char * s) { hb_leeg(); hk_cpy(g_hb.titel, sizeof g_hb.titel, t); hk_cpy(g_hb.tekst, sizeof g_hb.tekst, s); g_hb.open = g_hb.dringend = 1; sound_play(SOUND_DOORBELL, "gevaar"); hb_toon(); }
 +static void th_bericht(const hl_op * o) {
-+    char t[64], x[200], id[64]; hk_cpy(t, sizeof t, hl_op_v(o, "titel")); hk_cpy(x, sizeof x, hl_op_v(o, "tekst")); hk_cpy(id, sizeof id, hl_op_v(o, "id")); web_clean(t); web_clean(x); const int dr = !strcmp(hl_op_v(o, "dringend"), "true"); int duur = atoi(hl_op_v(o, "duur")); if (duur < 5 || duur > 3600) duur = 60; if (!x[0] && !t[0]) return;
++    char t[64], x[256], id[64]; hk_cpy(t, sizeof t, hl_op_v(o, "titel")); hk_cpy(x, sizeof x, hl_op_v(o, "tekst")); hk_cpy(id, sizeof id, hl_op_v(o, "id")); web_clean(t); web_clean(x); const int dr = !strcmp(hl_op_v(o, "dringend"), "true"); int duur = atoi(hl_op_v(o, "duur")); if (duur < 5 || duur > 3600) duur = 60; if (!x[0] && !t[0]) return;
 +    if (!hl_op_v(o, "knop1")[0] && notify_ext_post(t[0] ? t : "Home Assistant", x, dr ? "urgent" : "normal", "bell", "Home Assistant", id[0] ? id : NULL) == NOTIFY_OK) return;
 +    ml_note(ML_HUIS, t[0] ? t : x, t[0] ? x : "Home Assistant", 0); const int stil = !dr && ui_is_dimmed() && night_on(); hb_leeg(); snprintf(g_hb.id, sizeof g_hb.id, "%s", id); g_hb.open = 1; if (stil || (kd_on() && !dr)) { hb_zeg("gesloten", ""); memset(&g_hb, 0, sizeof g_hb); return; }      /* nobody is woken for a question that can wait */
 +    snprintf(g_hb.titel, sizeof g_hb.titel, "%s", t); snprintf(g_hb.tekst, sizeof g_hb.tekst, "%s", x); g_hb.dringend = dr; g_hb.tot = (long)sy_mono() + duur; for (int i = 0; i < 3; i++) { char k[8]; snprintf(k, sizeof k, "knop%d", i + 1); const char * v = hl_op_v(o, k); if (!v[0]) break; hk_cpy(g_hb.knop[g_hb.n++], sizeof g_hb.knop[0], v); } hb_toon();
 +}
 +/* ---------- what HA asks ---------- */
-+static void (*g_thgo)(void); static void th_go(void) { void (*f)(void) = g_thgo; g_thgo = NULL; if (f) f(); }
++static void (*g_thgo)(void); static void th_nu(lv_timer_t * t) { (void)t; ui_mark_activity(); void (*f)(void) = g_thgo; g_thgo = NULL; if (f && !kd_on()) f(); }
++static void th_go(void) { ui_go_home(); lv_timer_set_repeat_count(lv_timer_create(th_nu, 80, NULL), 1); }      /* not at once: the same app may still be open, and an app opens only once */
 +static void th_doe(const hl_op * o) {
 +    const char * s = hl_op_v(o, "soort"), * v = hl_op_v(o, "waarde"); const double w = atof(v); fprintf(stderr, "[huis] Home Assistant vraagt: %s\n", s);
 +    if (!strcmp(s, "bericht")) th_bericht(o); else if (!strcmp(s, "weg")) { char b[160], q[130]; if (g_hb.open && !strcmp(g_hb.id, hl_op_v(o, "id"))) hb_weg(); if (hk_js(q, sizeof q, hl_op_v(o, "id"))) { int n = snprintf(b, sizeof b, "{\"id\":%s,\"clear\":true}", q); if (n < (int)sizeof b) notify_ext_post_json(b, (size_t)n, "Home Assistant"); } }
 +    else if (!strcmp(s, "doel")) { if (g_hs.af && w >= 6 && w <= 30) thermostat_setpoint_user((float)w); } else if (!strcmp(s, "stand")) { if (g_hs.af && v[0] && w >= 0 && w <= 3) thermostat_set_program((int)w); }
 +    else if (!strcmp(s, "scherm")) { if (w > 0) ui_wake_now(); else if (!ui_is_dimmed()) { if (!kd_on()) ui_go_home(); ui_dim_now(); } } else if (!strcmp(s, "helderheid")) { if (w >= 10 && w <= 100) { settings.active_brightness = (int)w * 10; settings_save(); ui_apply_brightness(); } }
 +    else if (!strcmp(s, "kinderscherm")) { if (w > 0 && !kd_on()) kd2_aan(NULL); else if (!(w > 0) && kd_on()) { kd_uit(NULL); ui_go_home(); } } else if (!strcmp(s, "camera")) { const char * c = hl_op_v(o, "camera"); if (!strncmp(c, "camera.", 7) && hk_idok(c)) { int d = atoi(hl_op_v(o, "duur")); doorbell_next(d >= 5 && d <= 600 ? d : 60); camera_open_entity(c, hl_op_v(o, "naam")); } }
-+    else if (!strcmp(s, "app")) { const char * a = hl_op_v(o, "app"); if (kd_on()) return; for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, a) && !g_ap_weg[i]) { g_thgo = AP[i].go; if (ui_is_dimmed()) ui_wake_then(th_go); else { ui_go_home(); th_go(); } break; } }
++    else if (!strcmp(s, "app")) { const char * a = hl_op_v(o, "app"); if (kd_on()) return; for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, a) && !g_ap_weg[i]) { g_thgo = AP[i].go; if (ui_is_dimmed()) ui_wake_then(th_go); else th_go(); break; } }
 +}
 +static void toonha_tick(void) { th_vertel(); hl_op o; while (hl_opdracht(&o)) th_doe(&o); }
 diff --git a/lvgl_ui_recovered/src/toonui_good.c b/lvgl_ui_recovered/src/toonui_good.c
@@ -237761,14 +237787,14 @@ index 0000000..3cf44a9
 +;
 diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
 new file mode 100644
-index 0000000..85f1348
+index 0000000..b147bd2
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_versie.h
 @@ -0,0 +1,4 @@
 +/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
-+#define UZ_VERSIE 7
++#define UZ_VERSIE 8
 +/* What people see. UZ_VERSIE only counts up, so that older Uitzicht versions (1 to 4) recognise it as newer. */
-+#define UZ_NAAM "7"
++#define UZ_NAAM "8"
 diff --git a/lvgl_ui_recovered/src/uzafval.js b/lvgl_ui_recovered/src/uzafval.js
 new file mode 100644
 index 0000000..c2af085
@@ -240105,10 +240131,10 @@ index 0000000..6e26bc4
 +#define JD_FASTDECODE 2
 diff --git a/lvgl_ui_recovered/src/wxbg.c b/lvgl_ui_recovered/src/wxbg.c
 new file mode 100644
-index 0000000..e98d151
+index 0000000..9cbdd2d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.c
-@@ -0,0 +1,1267 @@
+@@ -0,0 +1,1274 @@
 +/*
 + * wxbg.c: the moving weather background.
 + *
@@ -240240,13 +240266,16 @@ index 0000000..e98d151
 +    float m = wd / 2 + 1;
 +    int xa = (int)(fminf(x0, x1) - m), xb = (int)(fmaxf(x0, x1) + m) + 1;
 +    int ya = (int)(fminf(y0, y1) - m), yb = (int)(fmaxf(y0, y1) + m) + 1;
-+    for (int y = ya; y <= yb; y++)
-+        for (int x = xa; x <= xb; x++) {
++    const int sch = fabsf(dy) > 0.5f; const float hk = sch ? dx / dy : 0, hw = sch ? m * sqrtf(L2) / fabsf(dy) + 1.5f : 0;      /* in each row only what lies along the line: the rest of the box is empty */
++    for (int y = ya; y <= yb; y++) {
++        int va = xa, vb = xb; if (sch) { const float xc = x0 + (y - y0) * hk; if (xc - hw > va) va = (int)(xc - hw); if (xc + hw < vb) vb = (int)(xc + hw) + 1; }
++        for (int x = va; x <= vb; x++) {
 +            float t = L2 > 0 ? cl01(((x - x0) * dx + (y - y0) * dy) / L2) : 0;
 +            float ex = x - (x0 + t * dx), ey = y - (y0 + t * dy);
 +            float d = sqrtf(ex * ex + ey * ey);
 +            px(s, x, y, c, cl01(wd / 2 + 0.5f - d) * (a0 + (a1 - a0) * t));
 +        }
++    }
 +}
 +/* a shape with a flat top and bottom: x0..x1 at y0, x2..x3 at y1 */
 +static void trap(pic_t * s, int y0, float x0, float x1, int y1, float x2, float x3, uint32_t c) {
@@ -240354,6 +240383,10 @@ index 0000000..e98d151
 +#endif
 +}
 +static int      g_dorp = 1;                    /* people in the picture */
++/* a temperature in words: "3 graden", "1 graad", "2 graden onder nul" */
++static const char * gr_txt(char * o, size_t n, float t) { const int k = (int)lroundf(t), a = k < 0 ? -k : k; snprintf(o, n, "%d %s%s", a, a == 1 ? "graad" : "graden", k < 0 ? " onder nul" : ""); return o; }
++/* the moment something began, to measure from; never 0 (that means: not begun) and never later than now */
++static uint32_t tik_nu(void) { const uint32_t t = lv_tick_get(); return t ? t : UINT32_MAX; }
 +#include "streek.inc"
 +static int g_fxm;                                  /* fx.inc */
 +#include "stijl.inc"
@@ -242969,7 +243002,7 @@ index 0000000..07b115a
 +}
 diff --git a/lvgl_ui_recovered/tests/ha_live_test.c b/lvgl_ui_recovered/tests/ha_live_test.c
 new file mode 100644
-index 0000000..3ccf8a8
+index 0000000..e7bd935
 --- /dev/null
 +++ b/lvgl_ui_recovered/tests/ha_live_test.c
 @@ -0,0 +1,24 @@
@@ -242985,14 +243018,14 @@ index 0000000..3ccf8a8
 +static int isok(void) { return hl_stand() == HLS_OK; } static int sleutel(void) { return hl_stand() == HLS_SLEUTEL; }
 +static const char * g_e; static char g_w[32]; static hk_ent ent(const char * id) { hl_lock(); int i = hk_vind(hl_huis(), id); hk_ent e; hk_leeg(&e); if (i >= 0) e = hl_huis()->e[i]; hl_unlock(); return e; } static int staat(void) { return !strcmp(ent(g_e).st, g_w); }
 +static int wordt(const char * id, const char * st) { g_e = id; snprintf(g_w, sizeof g_w, "%s", st); return wacht(staat, 5); }
-+static int g_bri; static int brib(void) { return ent("light.kitchen_lights").bri == g_bri; } static char g_m[160]; static int mis(void) { return hl_misging(g_m, sizeof g_m); } static hl_op g_o; static int opd(void) { return hl_opdracht(&g_o); } static int gek(void) { return hl_toon() == HLT_JA; }
++static int g_bri; static int brib(void) { return ent("light.kitchen_lights").bri == g_bri; } static char g_m[160]; static char g_wi[48]; static int g_mc; static int mis(void) { return g_mc = hl_misging(g_wi, sizeof g_wi, g_m, sizeof g_m); } static hl_op g_o; static int opd(void) { return hl_opdracht(&g_o); } static int gek(void) { return hl_toon() == HLT_JA; }
 +int main(int argc, char ** argv) {
 +    char h[80], p[8]; T(hl_adres("192.168.1.2:8123", h, 80, p, 8) == 1 && !strcmp(h, "192.168.1.2") && !strcmp(p, "8123"), "adres"); T(hl_adres("http://ha.thuis/lovelace", h, 80, p, 8) == 1 && !strcmp(p, "8123"), "adres met pad"); T(hl_adres("https://ha.thuis", h, 80, p, 8) == -1, "https"); T(!hl_adres("a;rm -rf", h, 80, p, 8) && !hl_adres("", h, 80, p, 8) && !hl_adres("x:99999", h, 80, p, 8), "onzin geweigerd");
 +    settings.enable_ha = 1; snprintf(settings.ha_host, sizeof settings.ha_host, "%s", getenv("HA")); snprintf(g_t, sizeof g_t, "onzin.sleutel"); hl_toon_wie("\"id\":\"proef123456789ab\",\"naam\":\"Toon\",\"model\":\"Toon 2\",\"versie\":\"7\""); hl_start(); T(wacht(sleutel, 20), "verkeerde sleutel: geweigerd"); sleep(8); T(sleutel(), "en niet steeds opnieuw geprobeerd");
-+    FILE * f = fopen(getenv("TOK"), "r"); if (f) { if (!fgets(g_t, sizeof g_t, f)) g_t[0] = 0; fclose(f); g_t[strcspn(g_t, "\r\n")] = 0; } hl_opnieuw(); T(wacht(isok, 30), "verbonden"); hl_lock(); const hk_t * k = hl_huis(); T(k->an >= 6 && k->en > 40 && !k->k, "%d kamers, %d dingen", k->an, k->en); int gek_ = 0; for (int i = 0; i < k->en; i++) if (!hk_nut(&k->e[i]) || k->e[i].oud) gek_++; T(!gek_, "alleen wat op een muur hoort"); hl_unlock();
++    FILE * f = fopen(getenv("TOK"), "r"); if (f) { if (!fgets(g_t, sizeof g_t, f)) g_t[0] = 0; fclose(f); g_t[strcspn(g_t, "\r\n")] = 0; } hl_opnieuw(); T(wacht(isok, 30), "verbonden"); hl_lock(); const hk_t * k = hl_huis(); T(k->an >= 6 && k->en > 30 && !k->k, "%d kamers, %d dingen", k->an, k->en); int gek_ = 0; for (int i = 0; i < k->en; i++) if (!hk_nut(&k->e[i]) || k->e[i].oud) gek_++; T(!gek_, "alleen wat op een muur hoort"); hl_unlock();
 +    hk_ent e = ent("light.kitchen_lights"); T(e.id[0] && e.dim, "keukenlamp"); hl_doe("light", "turn_off", "light.kitchen_lights", NULL); T(wordt("light.kitchen_lights", "off"), "lamp uit"); T(hl_doe("light", "turn_on", "light.kitchen_lights", "\"brightness\":100"), "aan op 100"); g_bri = 100; T(wacht(brib, 5), "helderheid komt terug: %d", ent("light.kitchen_lights").bri);
-+    hl_doe("lock", "unlock", "lock.voordeur", NULL); T(wordt("lock.voordeur", "unlocked"), "slot open"); hl_doe("lock", "lock", "lock.voordeur", NULL); T(wordt("lock.voordeur", "locked"), "slot dicht"); hl_doe("cover", "set_cover_position", "cover.hall_window", "\"position\":40"); sleep(4); T(ent("cover.hall_window").pos >= 0 && ent("cover.hall_window").pos != 100, "gordijn beweegt: %d", ent("cover.hall_window").pos);
-+    T(!hl_doe("light", "turn_on", "light.bestaat_niet", NULL) && !hl_doe("light", "turn_on\"", "light.kitchen_lights", NULL) && !hl_doe("light", "turn_on", "light.x\"},\"a\":{", NULL), "onbekend of vreemd: gaat de deur niet uit"); hl_misging(g_m, sizeof g_m); hl_doe("light", "bestaat_niet", "light.kitchen_lights", NULL); T(wacht(mis, 5) && strstr(g_m, "not found"), "weigering komt terug: %s", g_m);
++    hl_doe("lock", "unlock", "lock.voordeur", NULL); T(wordt("lock.voordeur", "unlocked"), "slot open"); hl_doe("lock", "lock", "lock.voordeur", NULL); T(wordt("lock.voordeur", "locked"), "slot dicht"); hl_doe("cover", "set_cover_position", "cover.living_room_window", "\"position\":40"); sleep(4); T(ent("cover.living_room_window").pos >= 0 && ent("cover.living_room_window").pos != 100, "gordijn beweegt: %d", ent("cover.living_room_window").pos);
++    T(!hl_doe("light", "turn_on", "light.bestaat_niet", NULL) && !hl_doe("light", "turn_on\"", "light.kitchen_lights", NULL) && !hl_doe("light", "turn_on", "light.x\"},\"a\":{", NULL), "onbekend of vreemd: gaat de deur niet uit"); mis(); hl_doe("light", "bestaat_niet", "light.kitchen_lights", NULL); T(wacht(mis, 5) && strstr(g_m, "not found"), "weigering komt terug: %s", g_m);
 +    if (argc > 1 && !strcmp(argv[1], "toon")) { T(wacht(gek, 40), "integratie gekoppeld"); hl_toon_stand("\"binnen\":20.5,\"doel\":19.0"); printf("KLAAR VOOR OPDRACHT\n"); fflush(stdout); T(wacht(opd, 60), "opdracht ontvangen"); for (int i = 0; i < g_o.n; i++) printf("      %s=%s\n", g_o.f[i].k, g_o.f[i].v); hl_toon_actie("\"soort\":\"knop\",\"bericht\":\"x\",\"knop\":\"ja\""); sleep(2); }
 +    if (argc > 1 && !strcmp(argv[1], "weg")) { printf("HA GAAT WEG\n"); fflush(stdout); int i; for (i = 0; i < 1200 && isok(); i++) usleep(100000); T(!isok(), "gemerkt dat HA weg is"); T(!hl_doe("light", "turn_on", "light.kitchen_lights", NULL), "niets in de wacht"); T(wacht(isok, 150), "weer verbonden"); T(ent("light.kitchen_lights").id[0], "huis weer gelezen"); }
 +    printf("ha_live: %d controles, %d fout\n", N, F); return F != 0;
@@ -243543,10 +243576,10 @@ index 0000000..e880f0a
 +int main(int c, char ** v) { g_dir = c > 1 ? v[1] : "../tests/fixtures"; g_tab = c > 2 ? v[2] : "../../beelden-nieuw"; files(); ov(); water(); printf("onderweg: %d controles, %d fout\n", g_n, g_bad); return g_bad != 0; }
 diff --git a/lvgl_ui_recovered/tests/plan_hart_test.c b/lvgl_ui_recovered/tests/plan_hart_test.c
 new file mode 100644
-index 0000000..5d1e974
+index 0000000..7044842
 --- /dev/null
 +++ b/lvgl_ui_recovered/tests/plan_hart_test.c
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,34 @@
 +/* tests/plan_hart_test.c: days of a family, played minute by minute, against plan_hart.h */
 +#include "../src/plan_hart.h"
 +#include <stdio.h>
@@ -243575,6 +243608,9 @@ index 0000000..5d1e974
 +    /* a thousand random weeks: it never ends on Weg with somebody home, and never touches a choice by hand */
 +    { unsigned r = 99; for (int w = 0; w < 400; w++) { nieuw(1); long hd = 0; for (int k = 0; k < 200; k++) { r = r * 1103515245u + 12345u; int x = (r >> 16) % 12; if (x < 3) I.weg = (int)(r >> 20) % 3 - 1; else if (x < 5) I.raam = !I.raam; else if (x == 5) I.ha = !I.ha; else if (x == 6) { hand((int)(r >> 21) % 4); hd = nu; } else if (x < 9) blok((int)(r >> 22) % 4); int s = O.stand, was = V.wij, pg = O.prog; loop_(1 + (int)((r >> 8) % 50)); if (pg == 2 && !was && O.prog == 2) T(O.stand == s, "keuze met de hand veranderd (%d -> %d, %ld)", s, O.stand, nu - hd); } I.ha = 1; I.weg = 0; I.raam = 0; blok(1); loop_(400); T(O.stand == 1, "eindigt niet op thuis: %d", O.stand); } }
 +    /* a device */
++    /* seven nights in a row, deadline 7:00, best at 23:00, 01:00 or the last hours: exactly one run for every deadline, and never past it */
++    for (int bu = 0; bu < 24; bu++) for (int uren = 1; uren <= 6; uren++) for (int kl = 0; kl < 24; kl++) { pa_t a; memset(&a, 0, sizeof a); int aan = 0, n = 0, uit = 0; long lang = 0; for (long t = 86400 + kl * 3600L; t <= 8 * 86400L + kl * 3600L; t += 30) { long k = t / 86400 * 86400 + kl * 3600L; if (k <= t) k += 86400; long b = 0; if (t < 8 * 86400L + kl * 3600L) for (long h = t / 3600 * 3600; h + uren * 3600L <= k; h += 3600) if (h / 3600 % 24 == bu) { b = h; break; } int d = pa_stap(&a, t, (int)(k / 86400), b, k, uren, aan); if (d == PA_AAN) { aan = 1; n++; } if (d == PA_UIT) { aan = 0; uit++; } lang += aan * 30; }
++        const int past = ((kl - bu + 24) % 24 ? (kl - bu + 24) % 24 : 24) >= uren; T(n == (past ? 7 : 0) && uit == n && lang == n * uren * 3600L, "nachten: beste %d, %d uur, klaar %d: %d keer aan, %d uit, %ld s", bu, uren, kl, n, uit, lang); }
 +    { pa_t a; memset(&a, 0, sizeof a); long t = 1000000; int aan = 0; T(pa_stap(&a, t, 5, t + 600, t + 40000, 2, aan) == PA_NIETS, "nog niet"); t += 600; T(pa_stap(&a, t, 5, t, t + 40000, 2, 0) == PA_AAN, "aan"); aan = 1; t += 60; T(pa_stap(&a, t, 5, t - 60, t + 40000, 2, aan) == PA_NIETS, "loopt"); t += 7000; T(pa_stap(&a, t, 5, 0, 0, 2, aan) == PA_NIETS, "nog niet klaar"); t += 200; T(pa_stap(&a, t, 5, 0, 0, 2, -1) == PA_NIETS, "geen antwoord: wachten"); T(pa_stap(&a, t, 5, 0, 0, 2, 1) == PA_UIT && a.st == PA_KLAAR, "uit"); T(pa_stap(&a, t, 5, t, t + 40000, 2, 0) == PA_NIETS, "vandaag niet nog eens"); T(pa_stap(&a, t, 6, t, t + 40000, 2, 0) == PA_AAN, "morgen weer"); pa_stap(&a, t + 10, 6, t, t + 40000, 2, 1); T(pa_stap(&a, t + 20, 6, t, t + 40000, 2, 0) == PA_NIETS && a.st == PA_KLAAR, "met de hand uit: klaar"); memset(&a, 0, sizeof a); T(pa_stap(&a, t, 6, t, t + 40000, 2, 1) == PA_NIETS && a.st == PA_WACHT, "stond al aan: afblijven"); T(pa_stap(&a, t, 6, t, t + 3000, 2, 0) == PA_NIETS, "kan niet op tijd klaar"); T(pa_stap(&a, t + 2000, 6, t, t + 40000, 2, 0) == PA_NIETS, "te laat voor dit blok"); T(pa_stap(&a, t, 6, t, t + 40000, 2, -1) == PA_NIETS, "geen contact"); }
 +    printf("plan_hart: %d controles, %d fout\n", N, F); return F != 0;
 +}
