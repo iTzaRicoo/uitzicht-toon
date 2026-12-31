@@ -16,7 +16,7 @@ Alles gecontroleerd op 30-12-2026 met losse leesverzoeken voor een algemene plaa
 | OVapi, `stops.txt` en `routes.txt` uit `gtfs-nl.zip` | `ov_stations.txt`, `ov_lijnen.txt`, `ov_haltes.bin` (samen 210 kB) | niet door de Toon | CC0 1.0 (`licenses.txt` in het bestand) |
 | Rijkswaterstaat Waterwebservices, `ddapi20-waterwebservices.rijkswaterstaat.nl` (OphalenWaarnemingen) | Waterstanden: metingen en verwachting | elke 10 min als de app open is; voor de kaart elk uur, alleen als dat aanstaat | open, zonder sleutel. rijkswaterstaatdata.nl vraagt de bron en de datum te noemen; geen garantie op juistheid. Beide staan op het scherm |
 
-**User-Agent.** De Toon noemt zich bij NDW, OVapi en Rijkswaterstaat `Uitzicht/6`: de naam van het programma, geen naam of adres. OVapi vraagt erin te zetten wie je bent, zodat ze contact kunnen opnemen. Met alleen een programmanaam is dat half voldaan. Een webadres van het project zou netter zijn; dat is aan de maker.
+**User-Agent.** De Toon noemt zich bij NDW, OVapi en Rijkswaterstaat `Uitzicht/7 (+https://github.com/iTzaRicoo/uitzicht-toon)`: het programma en waar je de maker vindt, zoals OVapi vraagt. Niets over het huis. Certificaten worden gecontroleerd (tot en met versie 6 niet).
 
 De bron staat onderaan de app Buiten: "open-meteo.com (CC BY 4.0), lucht en pollen: CAMS".
 

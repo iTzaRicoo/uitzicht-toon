@@ -17,6 +17,7 @@ Verbruik, temperaturen, boodschappen, briefjes, klusjes, foto's, tekeningen, age
 | Nieuws | de nieuwsbron die je kiest | niets |
 | Bustijden en OV-storingen | OVapi | de halte die je kiest; storingen: niets |
 | Files | NDW | niets, je wegen blijven op de Toon |
+| Kamers, meldingen, de Toon als apparaat | jouw eigen Home Assistant, in huis | wat je op de Toon doet, en de stand van de Toon; alleen als je hem koppelt |
 | Waterstanden | Rijkswaterstaat | het meetpunt dat je bekijkt |
 | Is er een nieuwe FreeToon? | GitHub, als je de app FreeToon opent | niets |
 | Agenda | de link die jij zelf koppelt | die link |
@@ -41,3 +42,9 @@ Een nieuwe versie wordt nooit vanzelf geinstalleerd. De Toon neemt alleen bestan
 
 ## Van buitenshuis
 De telefoon-app werkt standaard alleen thuis. Zet je Buitenshuis aan, dan loopt dat via Tailscale en je eigen account daar. Zet nooit poorten van je Toon open in je router.
+
+## Home Assistant
+
+De Toon praat rechtstreeks met jouw Home Assistant, binnen je eigen netwerk. Je naam en wachtwoord typ je bij Home Assistant zelf; de Toon krijgt een eigen sleutel met de naam "Toon Uitzicht". Die staat op de Toon in `/mnt/data/ha.cfg` en is alleen voor de beheerder van de Toon te lezen. Intrekken: in Home Assistant, je profiel, Beveiliging. Van de code voor sloten bewaart de Toon alleen een vingerafdruk.
+
+Bij Files, OV-storingen en Waterstanden noemt de Toon de naam en het webadres van dit project, omdat OVapi wil weten wie zijn gegevens gebruikt. Niets over jou of je huis.

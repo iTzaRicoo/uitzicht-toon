@@ -2,7 +2,7 @@
 
 ![Toon 2 aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
-**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En bijna zestig apps voor het hele gezin, zonder abonnement en zonder reclame.
+**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En ruim zestig apps voor het hele gezin, zonder abonnement en zonder reclame.
 
 Voor een geroote **Toon 1** of **Toon 2**. Nog niet geroot? [Dat doe ik voor je](https://toonrootentwente.nl). Gratis, open source, gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl).
 
@@ -14,19 +14,56 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
-## Nieuw in 6
+## Nieuw in 7
 
-![Files, OV-storingen, Waterstanden, Kinderen, Telefoon en FreeToon](beelden/nieuw6.jpg)
+![Een zelf ingedeeld hoofdscherm, en hoe je dat maakt](beelden/indelen.jpg)
 
-- **Je telefoon als afstandsbediening:** de app Toon op Afstand zit er nu echt in, ook op een Toon 1. Scan de code op het scherm en klaar
-- **Files, OV-storingen en Waterstanden,** met echte gegevens van NDW, de vervoerders en Rijkswaterstaat
-- **Een kinderprofiel:** hun eigen scherm met alleen wat jij goed vindt, een speeltijd per dag, en een slot op de thermostaat
-- **Een nieuw 3D-landschap:** de Bollenstreek
-- **FreeToon bijwerken kan nu ook,** en Uitzicht komt daarna vanzelf terug
-- **Altijd terug:** probeer een kwartier de gewone FreeToon, of ga voorgoed terug, met een tik
-- **Gebouwd op FreeToon 1.0.52,** met alle verbeteringen van de makers
+- **Je hoofdscherm, helemaal van jou:** zet elke app erop, zo groot als je wilt, en rond, zacht, recht of zonder rand
+- **Je hele huis op de Toon:** koppel Home Assistant door een code te scannen, en je kamers staan er
+- **Je Toon in Home Assistant:** als thermostaat, met sensoren, berichten met knoppen en je deurbelcamera in beeld
+- **Samen slim:** het goedkoopste moment van de dag, en verwarming die meedenkt als er niemand thuis is
+- **Hersteld:** bij een nieuwe installatie op de Toon zelf lag er een oude tegel van FreeToon over het scherm
 
 [Alles wat er veranderd is](CHANGELOG.md)
+
+## Zelf indelen, zonder iets te hoeven weten
+
+Hou je vinger op het landschap. Dan kan alles:
+
+1. **Tik op App erbij** en kies uit alle apps
+2. **Sleep** hem naar zijn plek
+3. **Trek aan het gele bolletje** om hem groter of kleiner te maken, en kies een vorm
+
+Een kleine tegel is een plaatje. Maak hem groter en hij vertelt iets: de temperatuur, je volgende afspraak, wat de stroom nu doet. Past iets niet, dan kleurt het rood en gaat het vanzelf terug. Foutje? **Ongedaan maken.** Liever snel klaar? Kies een van de voorbeelden.
+
+## Je hele huis, met Home Assistant
+
+![Kamers, een kamer, een lamp en een bericht](beelden/kamers.jpg)
+
+Open op de Toon Apps, Toon, **Home Assistant**. De Toon zoekt hem op je netwerk, jij scant een code en logt in op Home Assistant zelf. De Toon ziet je wachtwoord nooit en krijgt een eigen sleutel, die je altijd kunt intrekken.
+
+- **Kamers:** lampen, gordijnen, muziek, ventilatoren, sloten, camera's en sensoren, vanzelf ingedeeld zoals in Home Assistant, en live
+- **Een seintje als het ertoe doet:** raam open terwijl je stookt, de was is klaar, lampen aan terwijl er niemand is, garage nog open. Water, rook en gas komen altijd groot in beeld
+- **Een code** voor alles waarmee iemand binnenkomt: sloten, garage, poort en alarm
+- **Valt Home Assistant uit?** Dan werken je thermostaat en je programma gewoon door
+
+De Toon maakt geen geluid bij een alarm. Hij komt erbij, en vervangt je rookmelder niet.
+
+### Je Toon in Home Assistant
+
+Met de gratis integratie **[Uitzicht voor Home Assistant](https://github.com/iTzaRicoo/uitzicht-homeassistant)** verschijnen je Toons daar vanzelf. Laat een bericht met knoppen zien en doe iets met het antwoord, zet de deurbelcamera in beeld, of gebruik de thermostaat in je automatiseringen.
+
+## Samen slim
+
+![Samen slim: de prijs van elk uur en het beste moment](beelden/samenslim.jpg)
+
+Wat kost stroom vandaag, wanneer schijnt de zon op je panelen, wie is er thuis? Samen slim zet het op een rij. En als jij het aanzet, doet hij ook iets:
+
+- niemand thuis: de verwarming naar Weg, en terug zodra de eerste thuiskomt
+- een raam open: de verwarming wacht even
+- een apparaat op het goedkoopste moment aan, en daarna weer uit
+
+Alles staat uit tot jij het aanzet, en koos je zelf een temperatuur, dan blijft hij ervan af.
 
 ## Bedien je Toon met je telefoon
 
@@ -75,6 +112,8 @@ Rotterdam, Utrecht, Den Haag, Groningen, Maastricht, Eindhoven, Nijmegen, Amster
 ## Apps waar je echt iets aan hebt
 
 ![Alle apps](beelden/apps.jpg)
+
+![Files, OV-storingen, Waterstanden, Kinderen, Telefoon en FreeToon](beelden/nieuw6.jpg)
 
 ![Energiestroom, Buiten en Systeem](beelden/nieuw05.jpg)
 

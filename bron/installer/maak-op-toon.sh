@@ -35,7 +35,7 @@ tekenen() {
 [ $TEKEN = 0 ] || { [ -n "$K" ] || fout "geef --sleutel"; tekenen; exit 0; }
 [ -d "$B1" ] && [ -d "$B2" ] || fout "geef --beeld1 en --beeld2 (de mappen wxart1 en wxart)"
 V=$(sed -n 's/^versie=//p' "$U/versie.txt"); echo "Uitgave $V"
-[ -n "$LAY" ] || LAY="tile=12,1,0,0,4,2,1,4~tile=12,1,4,0,4,2,1,5~tile=12,1,8,0,4,2,1,6~tile=12,1,0,2,6,2,1,7~tile=12,1,6,2,6,2,1,8~tile=12,2,0,0,5,3,1,21"
+[ -n "$LAY" ] || LAY="tile=1,0,0,2,4,4,0,-1~tile=12,1,0,0,4,2,1,4~tile=12,1,4,0,4,2,1,5~tile=12,1,8,0,4,2,1,6~tile=12,1,0,2,6,2,1,7~tile=12,1,6,2,6,2,1,8~tile=12,2,0,0,5,3,1,21"
 find "$U" -maxdepth 1 \( -name 'volledig-toon*' -o -name 'inhoud-toon*' -o -name 'pakket.*' -o -name toon-pwa.tgz -o -name freetoon-install.sh -o -name op-toon.sh \) -delete
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 set_van() {                                      # bestandsnaam -> set. Dezelfde verdeling als beelden_van in kop.sh

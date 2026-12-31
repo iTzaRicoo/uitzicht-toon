@@ -1,5 +1,26 @@
 # Wat is er veranderd
 
+## 7, 31 december 2026
+
+### Nieuw
+- **Indeling, helemaal opnieuw**: elke app kan op het hoofdscherm, hoogstens zestien, in elke maat en vier vormen. Slepen, een bolletje om de maat te veranderen, voorbeelden, en Ongedaan maken. Wat niet past gaat terug.
+- **Home Assistant koppelen zonder typen**: de Toon zoekt hem op het netwerk, je scant een code en logt in op Home Assistant zelf.
+- **Kamers**: je huis zoals het in Home Assistant is ingedeeld, live. Sloten, garage, poort en alarm vragen een code.
+- **Slimme kaart en meldingen**: raam open tijdens het stoken, was klaar, niemand thuis en lampen aan, garage open. Water, rook, koolmonoxide en gas komen altijd schermvullend.
+- **De Toon in Home Assistant**, met de integratie [uitzicht-homeassistant](https://github.com/iTzaRicoo/uitzicht-homeassistant): thermostaat, sensoren, scherm, berichten met knoppen, camera in beeld.
+- **Samen slim**: de prijs van elk uur, het beste moment, en drie regels en vier apparaten die je kunt aanzetten.
+
+### Hersteld
+- Bij een nieuwe installatie op de Toon zelf (0.5 en 6) lag een oude thermostaattegel van FreeToon over het hoofdscherm. Na bijwerken is hij weg.
+- Files, OV-storingen en Waterstanden controleren nu het certificaat van de bron. In versie 6 gebeurde dat niet.
+- Een regel erbij op het hoofdscherm kon over een ander blok heen vallen.
+- Een camerabeeld dat de Toon niet kan lezen gaf eeuwig "Bezig met verbinden".
+
+### Goed om te weten
+- Kamers werkt met het gewone adres van Home Assistant in huis (http). Heb je alleen https, dan kan het nog niet.
+- Apparaten zonder kamer in Home Assistant staan niet in Kamers; geef ze daar een ruimte.
+- De regels van Samen slim voor de verwarming zijn uitgebreid nagespeeld, maar nog niet een winter lang in een huis gebruikt.
+
 ## 6, 31 december 2026
 
 ### Nieuw

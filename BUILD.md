@@ -17,7 +17,7 @@ De twee cross-compilers staan beschreven in de README van FreeToon. `make TARGET
 
 ## Tests
 ```bash
-make -C lvgl_ui_recovered/src test-dagelijks test-energie-reken test-onderweg      # rekenharten en onlinebronnen
+make -C lvgl_ui_recovered/src test-dagelijks test-energie-reken test-onderweg test-ha test-plan      # rekenharten en onlinebronnen
 bash lvgl_ui_recovered/tests/omvormers/test.sh                        # omvormers tegen een namaakserver
 python3 lvgl_ui_recovered/tests/zon_dag_test.py                       # dagwissel van de zonneteller
 bash installer/test-op-toon.sh                                          # installer op de Toon, in een container (zet eerst bron/installer en bron/pwa in de FreeToon-map)

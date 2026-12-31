@@ -37,6 +37,19 @@ Begin altijd hiermee, op de Toon: `sh /mnt/data/op-toon.sh --status`. Beschadigd
 - **Uitzicht wil niet op een nieuwe FreeToon**: dan blijft FreeToon staan. Kijk of er een nieuwe Uitzicht is.
 - **"De Toon is zelf al bezig"**: hij is aan het bijwerken of wisselen. Wacht tien minuten.
 
+## Home Assistant
+
+- **De Toon vindt Home Assistant niet**: zitten ze op hetzelfde netwerk, en niet op een gastnetwerk? Anders: `http://ADRES-VAN-DE-TOON:10081/ha`.
+- **"Home Assistant laat de Toon niet meer binnen"**: de sleutel is ingetrokken. Kies Opnieuw koppelen.
+- **Een apparaat ontbreekt in Kamers**: geef het in Home Assistant een ruimte, en kijk of het daar niet verborgen is. Oude apparaten uit een YAML-bestand zonder `unique_id` kan Home Assistant niet in een ruimte zetten.
+- **De camera blijft zwart**: sommige camera's geven een soort JPEG (progressive) dat de Toon niet kan tonen. Dan staat dat er.
+- **Home Assistant ziet de Toon niet**: voeg de integratie Uitzicht voor Toon toe, en kijk in de app Home Assistant op de Toon of er "Gekoppeld" staat.
+
+## Indelen
+
+- **Iets gaat steeds terug**: het past daar niet. Maak het kleiner, of haal eerst iets weg.
+- **Opnieuw beginnen**: hou je vinger op het landschap, kies Voorbeelden, Standaard.
+
 ## Het kinderscherm
 
 - **Hoe kom ik eruit?** Hou het slot rechtsboven drie tellen vast. Zette je de rekensom aan, dan komt die daarna.

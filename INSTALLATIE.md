@@ -118,6 +118,20 @@ Daarna: op de Toon Apps, Toon, Telefoon, en scan de code. Of open op je telefoon
 
 Er weer af: `sh /mnt/data/toon-pwa/app/uninstall.sh`
 
+## Home Assistant koppelen
+
+1. Op de Toon: Apps, Toon, **Home Assistant**, Zoek Home Assistant. Tik op de jouwe.
+2. Scan de code met je telefoon, op de wifi van thuis, en log in op Home Assistant.
+3. Klaar. Open Apps, Huis en geld, **Kamers**.
+
+Staat er weinig in Kamers? Geef je apparaten in Home Assistant een ruimte (Instellingen, Ruimtes). De Toon volgt vanzelf.
+
+Wil je sloten, een garage of een poort openen, kies dan eerst een code in dezelfde app. Zonder code doet de Toon dat niet.
+
+Vindt de Toon niets, dan kun je op `http://ADRES-VAN-DE-TOON:10081/ha` het adres en een sleutel zelf invullen.
+
+**De Toon ook in Home Assistant:** zie [uitzicht-homeassistant](https://github.com/iTzaRicoo/uitzicht-homeassistant).
+
 ## FreeToon bijwerken, of terug naar FreeToon
 
 Alles staat in Apps, Toon, FreeToon:

@@ -74,6 +74,10 @@ Een voorlaatste bouw van 0.5 draaide twee uur zonder ingreep, 's nachts. Geen va
 
 De voorlaatste bouw van versie 6 is op een Toon 1 acht minuten in rust gemeten: mediaan 15,0% processor (0.5: 15,3%), gemiddeld 19,3% (0.5: 18,6%), en Uitzicht zelf 2,5% (0.5: 3,3%). Dat verschil valt binnen de ruis: versie 6 is even zuinig. Op een Toon 2 is versie 6 niet opnieuw gemeten.
 
+## Versie 7, met Home Assistant
+
+Op een Toon 1, vier minuten in rust, direct na elkaar gemeten. Met een Home Assistant die elke twee seconden een nieuwe meterwaarde stuurt: 19,2% processor (mediaan). Zonder Home Assistant: 19,4%. De verbinding kost dus niets merkbaars. Het geheugen groeide in acht minuten niet, en na het wegvallen van Home Assistant kwam alles vanzelf terug.
+
 ## Niet gemeten
 - Reactietijd vanaf de vinger tot het beeld, en opstarttijd na het aanzetten.
 - Temperatuur op Toon 1: dat model heeft geen meter die uit te lezen is.
