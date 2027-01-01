@@ -1,0 +1,29 @@
+#!/bin/bash
+# veertien.sh: versie 14 in de simulator: twee tarieven, warm water op de klok, ketelstoring, weekscore. Met een versnelde klok waar dat nodig is.
+cd "$(dirname "$(readlink -f "$0")")/.."; WT=$(basename "$PWD"); Z=$(cd ..; pwd); docker run --rm -i --user $(id -u) --security-opt seccomp=unconfined -v "$Z:/h" -w /h/$WT/lvgl_ui_recovered freetoon-sim:1 bash -s <<'I'
+export HOME=/tmp TZ=CET-1CEST,M3.5.0,M10.5.0/3 WXART_DIR=/h/wxart ASAN_OPTIONS=detect_leaks=0:halt_on_error=0; G=0; F=0
+t() { if [ "$2" = "$3" ]; then G=$((G+1)); echo "  goed  $1"; else F=$((F+1)); echo "  FOUT  $1: kreeg '$2', verwacht '$3'"; fi; }
+S=build-sim-asan/toonui-sim-asan
+# run NAAM "bestanden" "omgeving" opdrachten: in een eigen map
+run() { D=/tmp/nik; rm -rf $D /tmp/$1; cp -r nik $D; echo "zon=1" > $D/pano.cfg; ( cd $D; eval "$2" ); n=$1; e=(); for x in $3; do case $x in SIM_KLOK=*) x="${x%_*} ${x##*_}" ;; esac; e+=("$x"); done; shift 3; env "${e[@]}" TOONUI_DATA_DIR=$D setarch -R $S home /tmp/$n.ppm "$@" < /dev/null > /tmp/log-$n 2>&1; cp -r $D /tmp/$n; }
+ST='printf "termijn=165\njaar=14,3\nkwh=2700\nm3=1100\n" > pano_status.cfg'; V='printf "vast=62.50\n" > pano_contract.cfg'
+# twee gelijke tarieven moeten precies dezelfde schermen geven als een tarief
+for w in een:'printf "vast=62.50\n" > pano_contract.cfg' twee:'printf "vast=62.50\ndubbel=1\ndalu=23\nlaagtarief=0.30000\n" > pano_contract.cfg' laag:'printf "vast=62.50\ndubbel=1\ndalu=23\nlaagtarief=0.20000\n" > pano_contract.cfg' half:'printf "vast=62.50\ndubbel=1\ndalu=23\n" > pano_contract.cfg'; do
+  run ${w%%:*} "$ST; ${w#*:}" "SIM_E2=net" wait:3500 app:26 wait:1500 ppm:/tmp/s-${w%%:*}.ppm app:-1 wait:400 app:25 wait:900 670,39 wait:900 ppm:/tmp/v-${w%%:*}.ppm; done
+c() { cmp -s $1 $2 && echo gelijk || echo anders; }
+t "status: gelijk tarief is hetzelfde bedrag" "$(c /tmp/s-een.ppm /tmp/s-twee.ppm)" gelijk; t "vooruitzicht: gelijk tarief is hetzelfde bedrag" "$(c /tmp/v-een.ppm /tmp/v-twee.ppm)" gelijk
+t "status: een lager daltarief telt mee" "$(c /tmp/s-een.ppm /tmp/s-laag.ppm)" anders; t "vooruitzicht: een lager daltarief telt mee" "$(c /tmp/v-een.ppm /tmp/v-laag.ppm)" anders; t "zonder daltarief: gewoon een prijs" "$(c /tmp/s-een.ppm /tmp/s-half.ppm)" gelijk
+# warm water: een dinsdag van vijf uur tot na middernacht, een seconde is tien minuten
+W='printf "water=1\nwerk=12-18,34-44\nweekend=14-20,34-46\nstand=-1,0,-1\n" > pano_ketelpas.cfg'; seq_() { grep -ao 'SetDhwSettings dhwEnabled=[01]' /tmp/log-$1 | grep -o '.$' | tr '\n' ' '; }; Y() { sed -n 's/^stand=//p' /tmp/$1/pano_ketelpas.cfg; }
+run dag "$W" "SIM_KLOK=2027-01-05_05:00:00,1200 SIM_SNEL=1 SIM_PAS=o SIM_DHW=1" wait:66000; run uit ":" "SIM_KLOK=2027-01-05_05:00:00,600 SIM_SNEL=1 SIM_PAS=o SIM_DHW=1" wait:24000; run geenot "$W" "SIM_KLOK=2027-01-05_05:00:00,600 SIM_SNEL=1 SIM_PAS=v SIM_DHW=1" wait:24000
+run stil "$W" "SIM_KLOK=2027-01-05_05:00:00,600 SIM_SNEL=1 SIM_PAS=o" wait:24000; run weer 'printf "water=0\nstand=0,1,1\n" > pano_ketelpas.cfg' "SIM_KLOK=2027-01-05_12:00:00,1 SIM_SNEL=1 SIM_PAS=o SIM_DHW=0" wait:15000; run kapot 'printf "water=1\nwerk=99-3,x\nweekend=1-1,1-1\nstand=7,7,7\nlaatst=20261399\nbouw=-4\nelke=99\nmerk=%%s%%n\n" > pano_ketelpas.cfg; printf "rommel\n-5 1 1 1 1 1\n20000 9999999 1 1 1 1\n" > pano_score.txt' "SIM_KLOK=2027-01-05_12:00:00,1 SIM_SNEL=1 SIM_PAS=o SIM_DHW=1" wait:9000 app:23 wait:900 805,39 wait:900 app:-1 wait:400 app:21 wait:900 587,39 wait:900
+run storing ':' "SIM_KLOK=2027-01-05_12:00:00,1 SIM_SNEL=1 SIM_PAS=s" wait:12000; run score 'printf "20451 6000 3000 4000 4000 0\n20458 5000 4500 4000 4000 0\n" > pano_score.txt; printf "cijfer=1,20451\nblad=1\n" > pano_zuinig.cfg' "SIM_KLOK=2026-01-12_10:00:00,60 SIM_SNEL=1 SIM_OUT_TEMP=4" wait:15000; run geencijfer 'printf "20451 6000 3000 4000 4000 0\n20458 5000 4500 4000 4000 0\n" > pano_score.txt' "SIM_KLOK=2026-01-12_10:00:00,60 SIM_SNEL=1 SIM_OUT_TEMP=4" wait:15000
+run beurt 'printf "laatst=20250110\nelke=2\nwie=Jansen\ntel=0123-456789\n" > pano_ketelpas.cfg' "SIM_KLOK=2027-01-05_12:00:00,1 SIM_SNEL=1" wait:9000
+t "warm water volgt de klok" "$(seq_ dag | cut -c1-10)" "0 1 0 1 0 "; t "nooit aangezet: er gaat niets naar de ketel" "$(seq_ uit)" ""; t "zonder OpenTherm gaat er niets naar de ketel" "$(seq_ geenot)" ""; t "zegt de thermostaat niets, dan ook niets sturen" "$(seq_ stil)" ""; t "uitgezet: warm water gaat weer aan" "$(seq_ weer)" "1 "; t "en daarna is het klaar" "$(Y weer)" "-1,0,-1"
+B() { grep -ac "$2" /tmp/$1/pano_meld*.txt 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}'; }
+t "storing: een bericht" "$(B storing 'ketel meldt een storing')" 1; t "storing: met de code erbij" "$(B storing 'Code 12')" 1; t "onderhoud: een bericht, met de installateur" "$(B beurt 'Jansen, 0123-456789')" 1; t "weekscore als bericht" "$(B score 'Vorige week 94% zuinig')" 1; t "weekscore staat standaard uit" "$(B geencijfer 'Vorige week')" 0; t "de nieuwe week begint op maandag" "$(awk 'END{print $1}' /tmp/score/pano_score.txt)" 20465
+t "kapotte bestanden: geen geheugenfouten" "$(cat /tmp/log-* | grep -caE 'ERROR: Addr|runtime error')" 0
+# verwijderen of terugschakelen terwijl warm water uit staat
+U=/tmp/terug; for f in src/uzbij.sh ../installer/op-toon.sh ../installer/toon.sh; do mkdir -p $U; printf '#!/bin/sh\necho "$@" >> /tmp/terug/gestuurd\n' > $U/bxt; chmod 755 $U/bxt; for s in "0,1,1" "0,0,1" "1,1,1" "0,1,0" "-1,0,-1"; do rm -f $U/gestuurd; printf "water=1\nstand=$s\n" > $U/pano_ketelpas.cfg; sed -n '/^water_terug() {/,/^}/p' $f > $U/f.sh; ( D=$U UZ_BXT=$U/bxt; . $U/f.sh; water_terug ); r="$r$(grep -c 'SetDhwSettings -a dhwEnabled -v 1' $U/gestuurd 2>/dev/null || echo 0)"; done; r="$r "; done; t "terugschakelen: warm water aan, alleen als wij het uitzetten" "$(echo $r | tr -d '\n')" "11000 11000 11000"
+echo "$G goed, $F fout"; [ $F = 0 ]
+I

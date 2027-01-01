@@ -1,5 +1,27 @@
 # Wat is er veranderd
 
+## 14, 1 januari 2027
+
+Eerlijk rekenen met twee stroomtarieven, elke maand tegenover de verwachting, een weekscore voor je verwarming en een pas voor je ketel. Ideeën uit de tijd dat Toon nog van de energieleverancier kwam, helemaal opnieuw gebouwd.
+
+### Nieuw
+- **Normaal- en daltarief.** Heb je twee stroomprijzen, dan telt Uitzicht ze nu apart mee: in je kosten van vandaag, Energiestroom, Status verbruik, Maandbudget, Wat kost het? en Samen slim. Met de tellers van je eigen meter, daluren van 23 of 21 uur, het weekend en de feestdagen. Instellen: Energiestroom, Contract, tik op Stroomcontract.
+- **Status verbruik per maand.** De laatste twaalf maanden naast elkaar: wat je gebruikte tegenover wat je leverancier verwacht, of tegenover dezelfde maand een jaar eerder. Ontbreken er metingen, dan staat dat erbij. Dat telt nooit als besparing.
+- **Weekscore** bij Zuinig stoken: hoeveel procent van de tijd stond de verwarming zuinig? Twaalf weken op een rij, een cijfer voor het stookseizoen, en waar je het meeste kunt winnen. Elke maandag als bericht, als je dat aanzet.
+- **Ketelpas**, een nieuwe app: merk, bouwjaar, laatste onderhoud en het nummer van je installateur. Met een bericht als het tijd is voor onderhoud, en als de ketel een storing meldt.
+- **Warm water op tijden**, in de Ketelpas: de ketel houdt alleen water warm als jij het nodig hebt. Staat uit tot je het aanzet, en werkt alleen met een ketel die OpenTherm met de Toon praat.
+- **Zonnepanelen per maand**: vul in wat er beloofd is, en zie of je panelen dat ook doen.
+
+### Hersteld
+- Wie een normaal- en daltarief heeft kon in 13 maar een prijs invullen. De bedragen in Status verbruik konden daardoor te hoog of te laag zijn. Vul je daltarief in, dan klopt het.
+
+### Goed om te weten
+- Heb je een vast contract met een prijs, of een dynamisch contract, dan verandert er niets aan je bedragen.
+- Warm water op tijden verandert de temperatuur van het water niet. De meeste combiketels geven ook buiten die tijden warm water, het duurt alleen langer. Een boilervat koelt echt af: laat het elke dag lang genoeg aan om op 60 graden te komen. Minder dan twee uur per dag kan daarom niet.
+- Zet je warm water op tijden uit, of ga je terug naar FreeToon, dan staat warm water weer zoals het stond.
+- Warm water op tijden is getest in een nagebootste Toon, nog niet met een echte OpenTherm-ketel. Probeer het als je thuis bent, en laat het weten als er iets niet klopt.
+- Hangt je ketel aan een andere thermostaat, dan krijg je geen weekscore. Een cijfer zou dan niet eerlijk zijn.
+
 ## 13, 1 januari 2027
 
 Weten of je uitkomt met je termijnbedrag, zuiniger stoken, en een eenvoudig scherm voor wie dat fijn vindt.

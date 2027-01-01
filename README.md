@@ -14,6 +14,17 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 14
+
+![Status verbruik per maand, normaal- en daltarief, de weekscore en de ketelpas](beelden/nieuw14.jpg)
+
+- **Normaal- en daltarief.** Twee stroomprijzen? Ze tellen nu overal apart mee, met de tellers van je eigen meter. Zo klopt je bedrag.
+- **Status verbruik per maand.** Twaalf maanden naast elkaar: wat je gebruikte tegenover wat er verwacht was. Ontbreekt er een meting, dan zegt hij dat.
+- **Weekscore.** Hoe zuinig stond je verwarming deze week? Met een cijfer voor het hele stookseizoen, en waar je het meeste wint.
+- **Ketelpas.** Merk, bouwjaar, laatste onderhoud en het nummer van je installateur. Met een bericht bij onderhoud of een storing.
+- **Warm water op tijden.** De ketel houdt alleen water warm als jij het nodig hebt. Voor ketels met OpenTherm, en uit tot jij het aanzet.
+- **Zonnepanelen per maand.** Doen ze wat er op de offerte stond?
+
 ## Nieuw in 13
 
 ![Status verbruik op het hoofdscherm en als app, Zuinig stoken en het eenvoudige scherm](beelden/nieuw13.jpg)
@@ -195,7 +206,7 @@ Rotterdam, Utrecht, Den Haag, Groningen, Maastricht, Eindhoven, Nijmegen, Amster
 - **Weer en Buienradar:** veertien dagen vooruit, en wanneer het droog is
 - **Afval:** vul je postcode in, de Toon vindt zelf je inzamelaar
 - **Zonnepanelen:** leest je omvormer rechtstreeks uit, zonder cloud
-- **Energie en ketel:** waar komt je stroom vandaan, wat gaat de maand kosten, en wat gebruikt er stiekem stroom
+- **Energie en ketel:** waar komt je stroom vandaan, kom je uit met je termijnbedrag, wat gebruikt er stiekem stroom, en wanneer moet de ketel een beurt
 - **Gezin:** agenda van Google, iPhone of Outlook, boodschappen, klusjes, briefjes, wat eten we
 - **Kinderen:** tafels oefenen, memory, tekenen, en een ochtendlijstje met plaatjes
 - **En meer:** foto's, sterrenhemel, voetbal, timer, slaapritme van de baby

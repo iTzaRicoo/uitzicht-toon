@@ -605,6 +605,11 @@ installeer() {
   pwa_erbij; script_bewaren && zeg "Dit script staat voor later in $D/op-toon.sh"
   kop "Klaar. Veel plezier met je Toon!"; [ "$(pcfg start)" != 1 ] || [ $NIEUW = 0 ] || zeg "Loop nu naar de Toon: daar staan vijf korte vragen klaar."
 }
+water_terug() {                                  # zette de Ketelpas warm water volgens de klok uit, dan gaat het weer aan: niemand blijft met koud water zitten
+  z=$D/pano_ketelpas.cfg; [ -f "$z" ] && grep -q '^stand=0,[01],1$' "$z" || return 0; b=${UZ_BXT:-/qmf/bin/bxt}; [ -x "$b" ] || b=/HCBv2/bin/bxt; [ -x "$b" ] || return 0
+  "$b" -d :happ_thermstat -s Thermostat -n SetDhwSettings -a dhwEnabled -v 1 > /dev/null 2>&1 & p=$!; i=0; while kill -0 $p 2>/dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done; kill $p 2>/dev/null || :
+  sed 's/^stand=.*/stand=-1,0,-1/' "$z" > "$z.t" && mv -f "$z.t" "$z" || rm -f "$z.t"; return 0
+}
 weg_terug() {                                    # stuurde Uitzicht de Weg-stand (Zuinig stoken), dan komt je eigen temperatuur terug. Alleen als niemand hem intussen veranderde
   z=$D/pano_zuinig.cfg; [ -f "$z" ] || return 0; b=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\1/p' "$z" | head -n 1); o=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\2/p' "$z" | head -n 1); [ "${b:-0}" -ge 500 ] && [ "${b:-0}" -le 3000 ] && [ "${o:-0}" -ge 500 ] || return 0
   u=${UZ_THERM:-http://127.0.0.1}/happ_thermstat; n=$(curl -s -m 8 "$u?action=getStateValue&stateId=3" 2>/dev/null | sed -n 's/.*stateValue[^0-9]*\([0-9][0-9]*\).*/\1/p'); [ "$n" != "$o" ] || curl -s -m 8 "$u?action=updateStateValue&stateId=3&newValue=$b" > /dev/null 2>&1 || return 0
@@ -618,7 +623,7 @@ naar_freetoon() {                                # de bewaarde FreeToon terug; l
     zet_vast || mis "De instellingen veiligstellen lukte niet."; ln "$D/toonui" "$D/toonui.prev" 2>/dev/null || cp -p "$D/toonui" "$D/toonui.prev" || mis "Te weinig ruimte."; ORIG=""; V=0; trap '' HUP INT TERM PIPE; FASE=wissel; mv -f "$D/toonui.uz" "$D/toonui"; fi
   for f in toonui_layout.cfg toonui_dim_layout.cfg toonui.tag; do if [ -f "$D/$f.origineel" ]; then cp -p "$D/$f.origineel" "$D/$f"; else rm -f "${D:?}/${f:?}"; fi; done
   for x in auto_update_enabled wx_background; do n=$(sed -n "s/^$x=//p" "$D/toonui.cfg.origineel" 2>/dev/null | head -n 1); sleutel "$D/toonui.cfg" $x "${n:-0}"; done; rm -f "${D:?}/uz_nieuw.txt" "${D:?}/uz_klaar.txt"; sync
-  weg_terug; herstart; zeg "Ik kijk of FreeToon goed start."; loopt || mis "FreeToon bleef niet draaien."
+  weg_terug; water_terug; herstart; zeg "Ik kijk of FreeToon goed start."; loopt || mis "FreeToon bleef niet draaien."
   FASE=klaar; rm -f "${D:?}/toonui.prev" "${D:?}/uz_inhoud.gz"; rm -rf "${T:?}" "${D:?}/wxart"; sync; trap 'exit 130' HUP INT TERM; goed "De gewone FreeToon is terug"
 }
 terug() {
