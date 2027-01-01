@@ -33,7 +33,7 @@ T
 cat > "$W/img/grep" <<'T'
 #!/bin/sh
 # de Toon heeft glibc: herhalen mag daar tot 32767 keer, hier (musl) tot 255. De proef hoeft alleen te weten dat het patroon klopt
-n=$#; while [ $n -gt 0 ]; do a=$1; shift; case "$a" in *"{8,900}"*) a="${a%%"{8,900}"*}{8,255}${a#*"{8,900}"}" ;; esac; set -- "$@" "$a"; n=$((n - 1)); done; exec busybox grep "$@"
+n=$#; while [ $n -gt 0 ]; do a=$1; shift; case "$a" in *8,900*) a=$(printf '%s' "$a" | sed 's/{8,900}/{8,255}/g') ;; esac; set -- "$@" "$a"; n=$((n - 1)); done; exec busybox grep "$@"
 T
 cat > "$W/img/Dockerfile" <<'T'
 FROM alpine:3.7

@@ -1,5 +1,28 @@
 # Wat is er veranderd
 
+## 13, 1 januari 2027
+
+Weten of je uitkomt met je termijnbedrag, zuiniger stoken, en een eenvoudig scherm voor wie dat fijn vindt.
+
+### Nieuw
+- **Status verbruik**, zoals de Toon het vroeger had: een duim of een uitroepteken. Krijg je straks geld terug of betaal je bij? Hier telt alles mee: stroom, gas, al je vaste kosten en de belastingvermindering. Zolang er iets ontbreekt zegt hij dat, in plaats van te gokken. Ook als tegel en als regel op je hoofdscherm.
+- **Zuinig stoken**: een groen blaadje als de verwarming zuinig staat, en af en toe een kleine stap om te proberen. Jij zegt ja of nee, en terugzetten kan altijd.
+- **Stookdagboek**: hoe lang de ketel de laatste tien dagen brandde, met een blaadje bij zuinige dagen. Ziet je Toon de ketel niet, dan staat er het gas uit je meter.
+- **Slimme Weg-stand**: Weg wordt niet kouder dan je huis in 1, 2 of 3 uur weer kan opwarmen. Staat uit tot je het aanzet.
+- **Raam open? Even wachten**: koelt het snel af terwijl de ketel brandt, dan wacht de verwarming hooguit een half uur. Ook zonder sensoren. Staat uit tot je het aanzet.
+- **Schimmelwacht**: hoe vochtig is het tegen je koudste muur? Met een bericht als het dagen te vochtig blijft. Werkt met de vochtsensor van de Toon 2, of een sensor via Home Assistant.
+- **Scherm op tijd**: 's avonds vanzelf uit en 's morgens vanzelf aan, met een eigen tijd voor het weekend. Op de klok, of met de zon mee: bijvoorbeeld een uur na zonsondergang. Staat uit tot je het aanzet: Mijn Toon, Klok, kleur en nacht, **Scherm op tijd**.
+- **Eenvoudig scherm**, voor wie al het andere te veel is, bijvoorbeeld opa of oma: welke dag en welk dagdeel het is, een heel grote klok, de datum en twee grote knoppen voor warmer en kouder. Familie kan er een briefje op zetten met de telefoon.
+- **Huischeck**: welke batterij is bijna leeg, welke sensor zwijgt, wordt de vriezer te warm? Met Home Assistant.
+- **Albumhoes en artiest** bij de muziek die speelt, en de **ventilatiestand van je airco**. Ook met Home Assistant.
+
+### Goed om te weten
+- Vaste kosten vul je in per maand, per jaar of per dag, zoals ze op je rekening staan. Ze tellen daarna ook mee bij Energiestroom.
+- Status verbruik heeft minstens dertig dagen metingen nodig, en met zonnepanelen een heel jaar. Het blijft een schatting: je leverancier rekent af met de echte meterstanden.
+- Zet je de slimme Weg-stand uit of ga je terug naar FreeToon, dan komt je eigen temperatuur terug.
+- Het eenvoudige scherm verlaat je door het slotje drie tellen vast te houden. Het is een klok die helpt, geen medisch hulpmiddel.
+- Weercode staat nu bij Elke dag.
+
 ## 12, 1 januari 2027
 
 Je hoofdscherm inrichten vanaf SSH, strak neergezet. En de agenda waar je hem wilt.

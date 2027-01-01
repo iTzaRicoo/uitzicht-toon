@@ -605,6 +605,11 @@ installeer() {
   pwa_erbij; script_bewaren && zeg "Dit script staat voor later in $D/op-toon.sh"
   kop "Klaar. Veel plezier met je Toon!"; [ "$(pcfg start)" != 1 ] || [ $NIEUW = 0 ] || zeg "Loop nu naar de Toon: daar staan vijf korte vragen klaar."
 }
+weg_terug() {                                    # stuurde Uitzicht de Weg-stand (Zuinig stoken), dan komt je eigen temperatuur terug. Alleen als niemand hem intussen veranderde
+  z=$D/pano_zuinig.cfg; [ -f "$z" ] || return 0; b=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\1/p' "$z" | head -n 1); o=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\2/p' "$z" | head -n 1); [ "${b:-0}" -ge 500 ] && [ "${b:-0}" -le 3000 ] && [ "${o:-0}" -ge 500 ] || return 0
+  u=${UZ_THERM:-http://127.0.0.1}/happ_thermstat; n=$(curl -s -m 8 "$u?action=getStateValue&stateId=3" 2>/dev/null | sed -n 's/.*stateValue[^0-9]*\([0-9][0-9]*\).*/\1/p'); [ "$n" != "$o" ] || curl -s -m 8 "$u?action=updateStateValue&stateId=3&newValue=$b" > /dev/null 2>&1 || return 0
+  sed 's/^basis=.*/basis=0,0/' "$z" > "$z.t" && mv -f "$z.t" "$z" || rm -f "$z.t"; return 0
+}
 naar_freetoon() {                                # de bewaarde FreeToon terug; lukt dat niet, dan blijft Uitzicht staan
   wachter_weg
   o=$D/toonui.origineel; if [ ! -f "$o" ]; then
@@ -613,7 +618,7 @@ naar_freetoon() {                                # de bewaarde FreeToon terug; l
     zet_vast || mis "De instellingen veiligstellen lukte niet."; ln "$D/toonui" "$D/toonui.prev" 2>/dev/null || cp -p "$D/toonui" "$D/toonui.prev" || mis "Te weinig ruimte."; ORIG=""; V=0; trap '' HUP INT TERM PIPE; FASE=wissel; mv -f "$D/toonui.uz" "$D/toonui"; fi
   for f in toonui_layout.cfg toonui_dim_layout.cfg toonui.tag; do if [ -f "$D/$f.origineel" ]; then cp -p "$D/$f.origineel" "$D/$f"; else rm -f "${D:?}/${f:?}"; fi; done
   for x in auto_update_enabled wx_background; do n=$(sed -n "s/^$x=//p" "$D/toonui.cfg.origineel" 2>/dev/null | head -n 1); sleutel "$D/toonui.cfg" $x "${n:-0}"; done; rm -f "${D:?}/uz_nieuw.txt" "${D:?}/uz_klaar.txt"; sync
-  herstart; zeg "Ik kijk of FreeToon goed start."; loopt || mis "FreeToon bleef niet draaien."
+  weg_terug; herstart; zeg "Ik kijk of FreeToon goed start."; loopt || mis "FreeToon bleef niet draaien."
   FASE=klaar; rm -f "${D:?}/toonui.prev" "${D:?}/uz_inhoud.gz"; rm -rf "${T:?}" "${D:?}/wxart"; sync; trap 'exit 130' HUP INT TERM; goed "De gewone FreeToon is terug"
 }
 terug() {
@@ -679,5 +684,5 @@ hoofd() {
   start_werk; if [ -z "$WAT" ]; then status; case "$MODEL" in 1|2) ;; *) exit 1 ;; esac; WAT=install; fi
   case "$WAT" in install|update|herstel) installeer ;; terug|verwijder) terug ;; status) status ;; diagnose) diagnose ;; pwa) alleen_pwa ;; esac; exit 0
 }
-APPS="vandaag weer radar agenda aftel vertrek boodschap timer herinner brief nieuws klus ballon reken eten verwarming ketel energie sluip kosten week klimaat slim onderhoud baby code wifi voetbal formule routine beurt dier teken foto memory vier tafels score dobbel sterren rust woord buiten files ovstoring water pakket stroom slimplan budget vorigjaar isolatie kamers zonnepaneel dagboek kind telefoon"
+APPS="vandaag weer radar agenda aftel vertrek boodschap timer herinner brief nieuws klus ballon reken eten verwarming ketel energie sluip kosten week klimaat slim onderhoud baby code wifi voetbal formule routine beurt dier teken foto memory vier tafels score dobbel sterren rust woord buiten files ovstoring water pakket stroom slimplan budget vorigjaar isolatie kamers zonnepaneel dagboek kind telefoon status zuinig schimmel huischeck eenvoudig"
 hoofd "$@"

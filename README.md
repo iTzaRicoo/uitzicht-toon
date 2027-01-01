@@ -2,7 +2,7 @@
 
 ![Toon 2 aan de muur, met Rotterdam bij zonsondergang](beelden/hero.jpg)
 
-**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En ruim zestig apps voor het hele gezin, zonder abonnement en zonder reclame.
+**Je oude Toon wordt het mooiste ding in je woonkamer.** Een levend landschap dat meebeweegt met de echte zon, het weer en de seizoenen. Een thermostaat die je in een oogopslag begrijpt. En ruim zeventig apps voor het hele gezin, zonder abonnement en zonder reclame.
 
 Voor een geroote **Toon 1** of **Toon 2**. Nog niet geroot? [Dat doe ik voor je](https://toonrootentwente.nl). Gratis, open source, gebouwd op [FreeToon](https://github.com/ToonzDev/freetoon-lvgl).
 
@@ -13,6 +13,18 @@ Voor een geroote **Toon 1** of **Toon 2**. Nog niet geroot? [Dat doe ik voor je]
 En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
+
+## Nieuw in 13
+
+![Status verbruik op het hoofdscherm en als app, Zuinig stoken en het eenvoudige scherm](beelden/nieuw13.jpg)
+
+- **Status verbruik.** Een duim of een uitroepteken: kom je uit met je termijnbedrag? Alles telt mee, ook al je vaste kosten en de belastingvermindering. Als app, als tegel en als regel op je hoofdscherm.
+- **Zuinig stoken.** Een groen blaadje, af en toe een kleine stap om te proberen, en een stookdagboek.
+- **Twee dingen die de Toon zelf kan doen**, als jij ze aanzet: Weg nooit te koud laten worden, en even wachten als er een raam openstaat.
+- **Schimmelwacht.** Waarschuwt als het dagen te vochtig is tegen koude muren.
+- **Scherm op tijd.** 's Avonds vanzelf uit, 's morgens vanzelf aan, op de klok of met de zon mee. Ook via SSH: `sh /mnt/data/scherm.sh tijd 22:30 7:00 8:30`, of `tijd zon+1:00 zon`.
+- **Eenvoudig scherm.** Alleen de dag, een heel grote klok en twee grote knoppen. Voor wie al het andere te veel is.
+- **Huischeck, albumhoezen en de ventilatie van je airco**, met Home Assistant.
 
 ## Nieuw in 12
 

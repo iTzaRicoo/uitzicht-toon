@@ -49,8 +49,13 @@ wachter_weg() {                                  # FreeToon gekozen: niets zet U
 }
 slot() { bezet_slot || fout "de Toon is zelf al bezig (bijwerken of wisselen). Wacht tot dat klaar is"; trap '[ -z "${SLOT2:-}" ] || rm -rf "${SLOT2:?}"' EXIT; ! grep -q " $D/toonui " /proc/mounts 2>/dev/null || fout "de Toon laat nu een kwartier FreeToon zien. Wacht tot Uitzicht terug is"; }
 is_uz() { grep -q '/mnt/data/wxart' "$1" 2>/dev/null; }
+weg_terug() {                                    # stuurde Uitzicht de Weg-stand (Zuinig stoken), dan komt je eigen temperatuur terug. Alleen als niemand hem intussen veranderde
+  z=$D/pano_zuinig.cfg; [ -f "$z" ] || return 0; b=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\1/p' "$z" | head -n 1); o=$(sed -n 's/^basis=\([0-9]*\),\([0-9]*\)$/\2/p' "$z" | head -n 1); [ "${b:-0}" -ge 500 ] && [ "${b:-0}" -le 3000 ] && [ "${o:-0}" -ge 500 ] || return 0
+  u=${UZ_THERM:-http://127.0.0.1}/happ_thermstat; n=$(curl -s -m 8 "$u?action=getStateValue&stateId=3" 2>/dev/null | sed -n 's/.*stateValue[^0-9]*\([0-9][0-9]*\).*/\1/p'); [ "$n" != "$o" ] || curl -s -m 8 "$u?action=updateStateValue&stateId=3&newValue=$b" > /dev/null 2>&1 || return 0
+  sed 's/^basis=.*/basis=0,0/' "$z" > "$z.t" && mv -f "$z.t" "$z" || rm -f "$z.t"; return 0
+}
 terugzetten() {
-  wachter_weg
+  wachter_weg; weg_terug
   cp -p "$D/toonui.origineel" "$D/toonui.uz" && chmod 755 "$D/toonui.uz" || return 1
   for f in toonui_layout.cfg toonui_dim_layout.cfg; do if [ -f "$D/$f.origineel" ]; then cp -p "$D/$f.origineel" "$D/$f"; elif [ -f "$D/toonui.origineel" ]; then rm -f "$D/$f"; fi; done
   mv -f "$D/toonui.uz" "$D/toonui"; for k in auto_update_enabled wx_background; do v=$(sed -n "s/^$k=//p" "$D/toonui.cfg.origineel" 2>/dev/null | head -n 1); sleutel "$D/toonui.cfg" $k "${v:-0}"; done; sync; herstart

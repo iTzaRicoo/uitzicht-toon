@@ -8,6 +8,7 @@ g pn_temp o300.ttf 78 -r 0x2c-0x39 -r 0xb0
 g pn_mid o300.ttf 54 -r 0x2c-0x39 -r 0xb0
 g pn_title o300.ttf 27 $L
 g pn_big o200.ttf 40 $L
+g pn_groot o300.ttf 84 -r 0x20 -r 0x61-0x7a
 g pn_word o500.ttf 33 -r 0x41-0x5a
 g pn_text o400.ttf 19 $L
 g pn_small o400.ttf 15 $L
