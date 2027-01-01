@@ -282,10 +282,10 @@ index 8d184a2..7cb1015 100644
 +__xstat@GLIBC_2.4
 diff --git a/lvgl_ui_recovered/src/agenda.inc b/lvgl_ui_recovered/src/agenda.inc
 new file mode 100644
-index 0000000..048a177
+index 0000000..c7db9a1
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/agenda.inc
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +/* agenda.inc (part of wxbg.c): the calendar. Shown on the main screen (a block, or one of the lines), as an app of its own, and
 + * coupled in a way that asks for no knowledge: scan the code, follow three pictures, paste, and the Toon says at once whether
 + * it worked. The page /koppel (pwa_server.c) is only open while the six digits are on this screen. */
@@ -297,7 +297,7 @@ index 0000000..048a177
 +static int ag_list(ag_t * o, int max) {           /* what is still to come, in order */
 +    time_t q = time(NULL); struct tm m; localtime_r(&q, &m); long t0 = dayno(m.tm_year + 1900, m.tm_mon + 1, m.tm_mday); int now = m.tm_hour * 60 + m.tm_min, n = 0;
 +    for (int i = 0; i < calendar_state.count && i < CAL_MAX && n < max; i++) { const calendar_event_t * e = &calendar_state.ev[i]; int y, mo, d; if (sscanf(e->date, "%d-%d-%d", &y, &mo, &d) != 3 || !e->summary[0]) continue;
-+        long k = dayno(y, mo, d) - t0; int a = hm(e->time), b = hm(e->end_time); if (k < 0) continue; if (k == 0 && e->time[0]) { int end = b > a ? b : a + 30; if (now > end) continue; }
++        long k = dayno(y, mo, d) - t0; int a = hm(e->time), b = hm(e->end_time); if (k < 0) continue; if (k == 0 && e->time[0]) { int end = b > a ? b : b >= 0 && b < a ? 1440 : a + 30;      /* an evening that goes on after midnight stays until then */ if (now > end) continue; }
 +        o[n].e = e; o[n].day = (int)k; o[n].min = k == 0 && a >= 0 ? a - now : 9999; n++; }
 +    return n;
 +}
@@ -358,7 +358,7 @@ index 0000000..048a177
 +static void kk_tick(lv_timer_t * t) {
 +    (void)t; if (!g_kk.r) return; if (g_kk.r == lv_scr_act() && time(NULL) < g_kp.until) ui_mark_activity(); pthread_mutex_lock(&g_kpm); int s = g_kp.state, n = g_kp.n; char nm[48], why[160]; snprintf(nm, sizeof nm, "%s", g_kp.name); snprintf(why, sizeof why, "%s", g_kp.why); int over = !kp_live(); pthread_mutex_unlock(&g_kpm); char b[200];
 +    static const char * const S[5] = { "Wachten op je telefoon of computer", "Verbonden. Volg de stappen op je scherm.", "Even kijken of de link klopt", "Gelukt!", "Dat was hem nog niet" }; if (over && s != 3) { ui_label_set_text(g_kk.say, "De code is verlopen"); ui_label_set_text(g_kk.sub, "Sluit dit scherm en open het opnieuw voor een nieuwe code."); return; }
-+    ui_label_set_text(g_kk.say, S[s]); ui_obj_set_style_text_color(g_kk.say, lv_color_hex(s == 3 ? 0x9dffc4 : s == 4 ? 0xffd98a : PC_TXT), 0); if (s == 3) { if (nm[0]) snprintf(b, sizeof b, "%d afspraken uit %s. Ze staan nu op je hoofdscherm.", n, nm); else snprintf(b, sizeof b, "%d afspraken gevonden. Ze staan nu op je hoofdscherm.", n); } else snprintf(b, sizeof b, "%s", s == 4 ? why : s == 2 ? "Een ogenblik." : ""); ui_label_set_text(g_kk.sub, b);
++    ui_label_set_text(g_kk.say, S[s]); ui_obj_set_style_text_color(g_kk.say, lv_color_hex(s == 3 ? 0x9dffc4 : s == 4 ? 0xffd98a : PC_TXT), 0); if (s == 3) { if (nm[0]) snprintf(b, sizeof b, n == 1 ? "%d afspraak uit %s. Hij staat nu op je hoofdscherm." : "%d afspraken uit %s. Ze staan nu op je hoofdscherm.", n, nm); else snprintf(b, sizeof b, n == 1 ? "%d afspraak gevonden. Hij staat nu op je hoofdscherm." : "%d afspraken gevonden. Ze staan nu op je hoofdscherm.", n); } else snprintf(b, sizeof b, "%s", s == 4 ? why : s == 2 ? "Een ogenblik." : ""); ui_label_set_text(g_kk.sub, b);
 +    if (s == 3 && !g_kk.shown) { g_kk.shown = 1; lv_obj_clear_flag(g_kk.home, LV_OBJ_FLAG_HIDDEN); anim_overlay_trigger_by_name("confetti", 7); }
 +}
 +static void kk_del(lv_event_t * e) { (void)e; if (g_kk.tm) lv_timer_del(g_kk.tm); memset(&g_kk, 0, sizeof g_kk); pthread_mutex_lock(&g_kpm); g_kp.code[0] = 0; pthread_mutex_unlock(&g_kpm); }
@@ -404,6 +404,7 @@ index 0000000..048a177
 +    if (g_gzn) { lv_obj_add_flag(o, LV_OBJ_FLAG_OVERFLOW_VISIBLE); int x = 230; for (int i = -1; i < g_gzn; i++) { const char * nm = i < 0 ? "Iedereen" : g_gz[i].n; const int w = lv_txt_get_width(nm, (uint32_t)strlen(nm), &pn_text, 0, 0) + (i < 0 ? 36 : 58); if (x + w > 948) break; lv_obj_t * z = pill(o, x, -60, w, 46, NULL, ag_man, 601 + i); lv_obj_t * q = pn_lbl(z, &pn_text, PC_TXT, 0, 0, nm); lv_obj_align(q, LV_ALIGN_LEFT_MID, i < 0 ? 18 : 38, 0); chip_on(z, g_gzf == i); if (i >= 0) card(z, 15, 16, 14, 14, 7, GZ_K[g_gz[i].k], 255); x += w + 8; } }
 +    snprintf(b, sizeof b, "%d", m.tm_mday); l = pn_lbl(o, &pn_clock, PC_TXT, 40, 8, b); lv_obj_update_layout(l); int x = 40 + lv_obj_get_width(l) + 18; snprintf(b, sizeof b, "%s", AG_WD[m.tm_wday]); b[0] -= 32; pn_lbl(o, &pn_big, PC_TXT, x, 28, b); static const char * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" }; pn_lbl(o, &pn_title, PC_SOFT, x + 2, 82, MN[m.tm_mon]);
 +    int t = 0, y = 150, i = 0; for (; i < n && a[i].day == 0; i++) { if (t >= 4) continue; t++; card(o, 48, y + 4, 5, 56, 3, gz_kleur(a[i].e), 255); if (!a[i].e->time[0]) snprintf(b, sizeof b, "Hele dag"); else if (a[i].min <= 0) snprintf(b, sizeof b, "Nu, tot %s", a[i].e->end_time[0] ? a[i].e->end_time : "straks"); else if (a[i].e->end_time[0]) snprintf(b, sizeof b, "%s tot %s", a[i].e->time, a[i].e->end_time); else snprintf(b, sizeof b, "%s", a[i].e->time); { const int w = gz_wie(a[i].e); if (w >= 0 && g_gzf < 0) { const size_t q = strlen(b); snprintf(b + q, sizeof b - q, "  ·  %s", g_gz[w].n); } } l = app_txt(o, &pn_text, a[i].min <= 60 ? C_ACC : PC_SOFT, 70, y, 390, 0); lv_label_set_text(l, b); l = app_txt(o, &pn_title, PC_TXT, 70, y + 25, 396, 0); lv_label_set_text(l, a[i].e->summary); y += 76; }
++    { int rest = -t; for (int k = 0; k < n && a[k].day == 0; k++) rest++; if (rest > 0) { snprintf(b, sizeof b, "en nog %d vandaag", rest); l = app_txt(o, &pn_text, PC_SOFT, 70, y - 2, 390, 0); lv_label_set_text(l, b); } }
 +    if (!t) { l = app_txt(o, &pn_title, PC_TXT, 48, 158, 420, 0); lv_label_set_text(l, g_gzf >= 0 ? "Niets gepland vandaag" : "Vandaag niets gepland"); }
 +    int yy = 18, last = -1; for (; i < n && yy + (a[i].day != last ? 72 : 32) <= 456; i++) { if (a[i].day != last) { if (last >= 0) yy += 8; last = a[i].day; ag_day(a[i].day, a[i].e->date, d, sizeof d, 1); p2_line(o, 528, yy - 4, 450); l = app_txt(o, &pn_text, C_ACC, 528, yy + 2, 450, 0); lv_label_set_text(l, d); yy += 32; } card(o, 528, yy + 3, 4, 22, 2, gz_kleur(a[i].e), 255); l = app_txt(o, &pn_text, PC_SOFT, 544, yy + 1, 66, 0); lv_label_set_text(l, a[i].e->time[0] ? a[i].e->time : "dag"); l = app_txt(o, &pn_text, PC_TXT, 612, yy + 1, 366, 0); lv_label_set_text(l, a[i].e->summary); yy += 32; }
 +    if (last < 0) { l = app_txt(o, &pn_text, PC_SOFT, 528, 24, 440, 0); lv_label_set_text(l, calendar_state.connected ? "De komende tijd staat er niets" : "Afspraken worden opgehaald"); }
@@ -414,10 +415,10 @@ index 0000000..048a177
 +static void agenda_open(void) { if (g_ag.r) return; g_gzf = -1; g_ag.r = app_scr("Agenda", ag_del); ag_fill(); g_ag.tm = lv_timer_create(ag_tick, 1500, NULL); ui_push_owned(g_ag.r); }
 diff --git a/lvgl_ui_recovered/src/apps.inc b/lvgl_ui_recovered/src/apps.inc
 new file mode 100644
-index 0000000..82f0ac1
+index 0000000..7d4b4f9
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps.inc
-@@ -0,0 +1,733 @@
+@@ -0,0 +1,736 @@
 +/*
 + * apps.inc (part of wxbg.c): the app screen and the small apps in the style of the rendered world.
 + */
@@ -529,10 +530,11 @@ index 0000000..82f0ac1
 +    }
 +    if (k) { pthread_mutex_lock(&g_nm); memcpy(g_net.n, v, sizeof v); g_net.nn = k; g_net.nts = time(NULL); char (*old)[NBODY] = g_nbody; g_nbody = bd; pthread_mutex_unlock(&g_nm); free(old); } else free(bd);
 +}
-+static double jnum(const char * b, const char * k) { char q[48]; snprintf(q, sizeof q, "\"%s\":", k); const char * c = strstr(b, "\"current\":"); c = c ? strstr(c, q) : NULL; return c ? atof(c + strlen(q)) : -1; }
++static double jnum(const char * b, const char * k) { char q[48]; snprintf(q, sizeof q, "\"%s\":", k); const char * c = strstr(b, "\"current\":"); c = c ? strstr(c, q) : NULL; if (c) c += strlen(q); return c && strncmp(c, "null", 4) && strncmp(c, " null", 5) ? atof(c) : -1; }
 +static void net_air(char * b, size_t n) {
 +    char u[240]; double la = g_lat, lo = g_lon; snprintf(u, sizeof u, "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.2f&longitude=%.2f&current=european_aqi,uv_index,birch_pollen,grass_pollen,alder_pollen,mugwort_pollen", la, lo);
 +    if (http_fetch_to(u, b, n, 20) != 0 || !strstr(b, "\"current\":")) return;
++    if (jnum(b, "european_aqi") < 0) return;      /* nothing measured is not the same as clean */
 +    double p = 0, g; static const char * const P[4] = { "birch_pollen", "grass_pollen", "alder_pollen", "mugwort_pollen" }; for (int i = 0; i < 4; i++) if ((g = jnum(b, P[i])) > p) p = g;
 +    pthread_mutex_lock(&g_nm); g_net.aqi = (int)(jnum(b, "european_aqi") + 0.5); g_net.uv = (int)(jnum(b, "uv_index") + 0.5); g_net.pol = (int)(p + 0.5); g_net.ats = time(NULL); pthread_mutex_unlock(&g_nm);
 +}
@@ -602,6 +604,7 @@ index 0000000..82f0ac1
 +        float s = 0; int n = 0, wet = 0; for (int i = 0; i < w.days[d].hour_count; i++) { const weather_hourly_slot_t * h = &w.days[d].hours[i]; int hh = atoi(h->label); if (hh < 10 || hh > 17 || (d == 0 && hh < tm.tm_hour)) continue; if (h->rain_mm >= 0.1f) wet++; s += h->temperature * 0.5f + h->wind_bft * 1.5f; n++; }
 +        if (n >= 4 && wet == 0 && s / n > bs) { bs = s / n; best = d; }
 +    }
++    if (!w.day_count && !w.hour_count) { for (int i = 2; i < 4; i++) { ui_label_set_text(g_wa.f[i], ""); ui_label_set_text(g_wa.g[i], ""); } return; }      /* no weather yet: then it is not calm either */
 +    ui_label_set_text(g_wa.f[2], best < 0 ? "Was binnen" : best == 0 ? (tm.tm_hour < 10 ? "Was buiten: vandaag" : "Was buiten: nu") : best == 1 ? "Was buiten: morgen" : "Was buiten: overmorgen"); ui_label_set_text(g_wa.g[2], best < 0 ? "drie dagen kans op regen" : best == 0 && tm.tm_hour < 10 ? (bs > 9 ? "vanaf 10 uur, droogt goed" : "vanaf 10 uur, droogt langzaam") : bs > 9 ? "droogt goed" : "droogt langzaam");
 +    { char wt[56], ws[72]; if (bu_wash(wt, sizeof wt, ws, sizeof ws) >= 0) { ui_label_set_text(g_wa.f[2], wt); ui_label_set_text(g_wa.g[2], ws); } }      /* the same answer as the app Buiten */
 +    static const char * const BF[13] = { "Windstil", "Zwakke wind", "Zwakke wind", "Matige wind", "Matige wind", "Vrij krachtig", "Krachtige wind", "Harde wind", "Stormachtig", "Storm", "Zware storm", "Zeer zware storm", "Orkaan" };
@@ -677,7 +680,7 @@ index 0000000..82f0ac1
 +/* ---------- Vertrek: the bus from the stop ---------- */
 +static struct { lv_obj_t * r, * m[5], * l[5], * a[5], * msg, * st, * im, * ld; lv_img_dsc_t d; lv_timer_t * tm; } g_vt; static void halte_open(lv_event_t * e);
 +static void vt_tick(lv_timer_t * t) {
-+    (void)t; static int n; if (n++ % 10 == 0) net_want(4);
++    static int n; if (!t) n = 0; if (n++ % 10 == 0) net_want(4);
 +    char b[96]; time_t now = time(NULL); pthread_mutex_lock(&g_nm);
 +    int k = 0; for (int i = 0; i < g_net.nd && k < 5; i++) {
 +        dep_t * d = &g_net.d[i]; int m = (int)((d->ts - now) / 60); if (d->ts < now - 20) continue;
@@ -687,7 +690,7 @@ index 0000000..82f0ac1
 +        lv_obj_set_style_text_color(g_vt.a[k], lv_color_hex(d->late > 1 ? 0xffb27a : d->late < -1 ? C_ACC : 0xb9f0b0), 0); k++;
 +    }
 +    for (int i = k; i < 5; i++) { ui_label_set_text(g_vt.m[i], ""); ui_label_set_text(g_vt.l[i], ""); ui_label_set_text(g_vt.a[i], ""); }
-+    ui_label_set_text(g_vt.msg, k ? "" : !g_cfg.halte[0] ? "Kies eerst je halte" : now - g_net.dts < 900 ? "Er rijdt nu geen bus. Morgenvroeg weer." : "");
++    ui_label_set_text(g_vt.msg, k ? "" : !g_cfg.halte[0] ? "Kies eerst je halte" : now - g_net.dts < 900 ? "Hier vertrekt voorlopig niets" : "");
 +    { static int was; const int st = k || !g_cfg.halte[0] || now - g_net.dts < 900 ? 0 : g_vterr ? 2 : 1; if (g_vt.ld && st != was) { lv_obj_del(g_vt.ld); g_vt.ld = NULL; } was = st; if (st && !g_vt.ld) g_vt.ld = laad(g_vt.r, 340, 260, st == 2 ? "De vertrektijden zijn nu niet te krijgen. Straks weer." : "Vertrektijden ophalen", st == 1); }      /* old times say nothing about now */
 +    pthread_mutex_unlock(&g_nm);
 +}
@@ -960,7 +963,8 @@ index 0000000..82f0ac1
 +    if (g_wk.r) return;
 +    day_tick(NULL); lv_obj_t * r = g_wk.r = app_scr("Weekrapport", wk_del); char b[96], q[32]; int n = g_dn < 7 ? g_dn : 7, s0 = g_dn - n; float mx = 1, tot = 0, gas = 0, kwh = 0;
 +    for (int i = s0; i < g_dn; i++) { if (g_day[i].cost > mx) mx = g_day[i].cost; tot += g_day[i].cost; gas += g_day[i].gas; kwh += g_day[i].kwh; }
-+    num_run(pn_lbl(r, &pn_big, 0xffffff, 46, 92, euro(q, sizeof q, tot)), 0, tot, "€ %.2f", 0.01f, 800); snprintf(b, sizeof b, n < 7 ? "in %d %s, dit rapport groeit vanzelf naar een week" : "in de laatste zeven dagen", n, n == 1 ? "dag" : "dagen"); if (g_dn >= 14) { float o = 0; for (int i = g_dn - 14; i < g_dn - 7; i++) o += g_day[i].cost; float d = tot - o; if (fabsf(d) < 0.5f) snprintf(b, sizeof b, "in de laatste zeven dagen, net zoveel als de zeven ervoor"); else snprintf(b, sizeof b, "in de laatste zeven dagen, %s %s dan de zeven ervoor", euro(q, sizeof q, fabsf(d)), d < 0 ? "minder" : "meer"); } pn_lbl(r, &pn_text, PC_SOFT, 48, 152, b);
++    num_run(pn_lbl(r, &pn_big, 0xffffff, 46, 92, euro(q, sizeof q, tot)), 0, tot, "€ %.2f", 0.01f, 800); snprintf(b, sizeof b, n < 7 ? "in %d %s, dit rapport groeit vanzelf naar een week" : "in de laatste zeven dagen", n, n == 1 ? "dag" : "dagen"); { const int af = g_dn && g_day[g_dn - 1].ymd == ymd_of(time(NULL)), h = g_dn - af; if (h >= 14) { float o = 0, v = 0; for (int i = h - 14; i < h; i++) if (i < h - 7) o += g_day[i].cost; else v += g_day[i].cost; const float d = v - o;      /* whole days only: today is not over yet, and made every morning look thrifty */
++        if (fabsf(d) < 0.5f) snprintf(b, sizeof b, "in de laatste zeven dagen. Tot en met gisteren net zoveel als de week ervoor"); else snprintf(b, sizeof b, "in de laatste zeven dagen. Tot en met gisteren %s %s dan de week ervoor", euro(q, sizeof q, fabsf(d)), d < 0 ? "minder" : "meer"); } } pn_lbl(r, &pn_text, PC_SOFT, 48, 152, b);
 +    snprintf(b, sizeof b, "%.1f kWh", kwh); pn_lbl(r, &pn_title, C_ACC, 480, 96, comma(b)); snprintf(b, sizeof b, "%.1f m³ gas", gas); pn_lbl(r, &pn_title, 0xffa67a, 700, 96, comma(b));
 +    pic_t s; g_wk.pic = lv_img_create(r); lv_obj_set_pos(g_wk.pic, 0, 190); lv_obj_clear_flag(g_wk.pic, LV_OBJ_FLAG_CLICKABLE);
 +    if (pn_pic(&g_wk.d, &s, W, 330)) {
@@ -1135,7 +1139,7 @@ index 0000000..82f0ac1
 +    ap_page(g_appg); ui_push_owned(r);
 +}
 +static void apps_tick(void) {                       /* once a second, whatever screen is on */
-+    if (g_tmr.total && !g_tmr.done && tmr_left() == 0) { g_tmr.done = 1; { char q[60], w[60]; snprintf(q, sizeof q, "%.28s is klaar", g_tmr.name); snprintf(w, sizeof w, "De timer van %d minuten liep af", g_tmr.total / 60); ml_note(ML_FTIMER, q, w, 0); } ui_wake_now(); timer_open(); anim_overlay_trigger_by_name("confetti", 12); }
++    if (g_tmr.total && !g_tmr.done && tmr_left() == 0) { g_tmr.done = 1; { char q[60], w[60]; snprintf(q, sizeof q, "%.28s is klaar", g_tmr.name); snprintf(w, sizeof w, "De timer van %d %s liep af", g_tmr.total / 60, mv(g_tmr.total / 60, "minuut", "minuten")); ml_note(ML_FTIMER, q, w, 0); } ui_wake_now(); timer_open(); anim_overlay_trigger_by_name("confetti", 12); }
 +    rem_tick(); web_run(); kp_run(); amb_update(); ml_tick(); nwe_tick(); pr_tick(); night_step(); snel_tick(); e2_tick(); dagelijks_tick(); huis_tick(); kd_tick();
 +}
 +/* another town chosen for the weather: the 112 messages and NL-Alert move along (their own settings screens can still differ) */
@@ -1320,7 +1324,7 @@ index 0000000..35d5671
 +#include "teken.inc"
 diff --git a/lvgl_ui_recovered/src/apps11.inc b/lvgl_ui_recovered/src/apps11.inc
 new file mode 100644
-index 0000000..ba7272a
+index 0000000..b544d4a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps11.inc
 @@ -0,0 +1,402 @@
@@ -1456,13 +1460,13 @@ index 0000000..ba7272a
 +}
 +static void rt_time(void) {
 +    char b[64]; int l = rt_left(); if (g_rt.ti) { if (l > 90 || l < -30) snprintf(b, sizeof b, g_rt.m ? "Bedtijd %d:%02d" : "De deur uit om %d:%02d", g_rc.tijd[g_rt.m] / 60, g_rc.tijd[g_rt.m] % 60); else if (l > 0) snprintf(b, sizeof b, l == 1 ? "Nog 1 minuut" : "Nog %d minuten", l); else snprintf(b, sizeof b, g_rt.m ? "Het is bedtijd" : "Tijd om te gaan"); ui_label_set_text(g_rt.ti, b); ui_obj_set_style_text_color(g_rt.ti, lv_color_hex(l > 10 || l < -30 ? PC_TXT : l > 0 ? 0xffd98a : 0xffa28a), 0); }
-+    if (g_rt.t0 && g_rt.ring) { static const char * const Q[4] = { "links boven", "rechts boven", "links onder", "rechts onder" }; int s = (int)((long)time(NULL) - g_rt.t0); if (s >= 120) { rt_next(); return; } lv_arc_set_value(g_rt.ring, 120 - s); snprintf(b, sizeof b, "%d:%02d, %s", (120 - s) / 60, (120 - s) % 60, Q[s / 30]); ui_label_set_text(g_rt.rt, b); }
++    if (g_rt.t0 && g_rt.ring) { static const char * const Q[4] = { "linksboven", "rechtsboven", "linksonder", "rechtsonder" }; int s = (int)((long)time(NULL) - g_rt.t0); if (s >= 120) { rt_next(); return; } lv_arc_set_value(g_rt.ring, 120 - s); snprintf(b, sizeof b, "%d:%02d, %s", (120 - s) / 60, (120 - s) % 60, Q[s / 30]); ui_label_set_text(g_rt.rt, b); }
 +}
 +static void rt_fill(void) {
 +    if (!g_rt.r) return; lv_obj_t * o = a11_box(g_rt.r, &g_rt.box); g_rt.ring = g_rt.rt = NULL; int done = g_rt.s >= RT_N; char b[96]; const char * nm = g_rt.kid >= 0 && g_rt.kid < g_kidn ? g_kid[g_rt.kid].n : NULL;
 +    chip_on(pill(o, 46, 2, 130, 50, "Ochtend", rt_go, 1), !g_rt.m); chip_on(pill(o, 184, 2, 120, 50, "Avond", rt_go, 2), g_rt.m); for (int i = 0; i < g_kidn && i < 4; i++) { lv_obj_t * z = pill(o, 340 + i * 132, 2, 124, 50, g_kid[i].n, rt_go, 20 + i); pill_kort(z, 124); chip_on(z, g_rt.kid == i); }
 +    if (done) { a11_img(o, &g_rt.im, "rt_ster", 260, 66, 86); if (nm) snprintf(b, sizeof b, "Knap gedaan, %s!", nm); else snprintf(b, sizeof b, "Knap gedaan!"); lv_obj_t * l = a11_wrap(o, &pn_big, PC_TXT, 400, 120, 560, b); (void)l;
-+        int q = rt_left(); if (q > 0 && q <= 90) snprintf(b, sizeof b, "En je hebt nog %d minuten over.%s", q, nm ? " Er staat een ster bij op je kaart." : ""); else snprintf(b, sizeof b, "Alles is klaar.%s", nm ? " Er staat een ster bij op je kaart." : ""); a11_wrap(o, &pn_title, C_ACC, 402, 186, 540, b); pill(o, 400, 290, 200, 62, "Nog een keer", rt_go, 0); }
++        int q = rt_left(); if (q > 0 && q <= 90) snprintf(b, sizeof b, "En je hebt nog %d %s over.%s", q, mv(q, "minuut", "minuten"), nm ? " Er staat een ster bij op je kaart." : ""); else snprintf(b, sizeof b, "Alles is klaar.%s", nm ? " Er staat een ster bij op je kaart." : ""); a11_wrap(o, &pn_title, C_ACC, 402, 186, 540, b); pill(o, 400, 290, 200, 62, "Nog een keer", rt_go, 0); }
 +    else { const int th = !strcmp(RT[g_rt.m][g_rt.s].f, "tanden"); snprintf(b, sizeof b, "rt_%s", RT[g_rt.m][g_rt.s].f); a11_img(o, &g_rt.im, b, 300, 56, 62);
 +        if (g_rt.t0) { lv_obj_t * a = g_rt.ring = lv_arc_create(o); lv_obj_set_size(a, 320, 320); lv_obj_set_pos(a, 46, 52); lv_arc_set_rotation(a, 270); lv_arc_set_bg_angles(a, 0, 360); lv_arc_set_range(a, 0, 120); lv_arc_set_value(a, 120); lv_obj_remove_style(a, NULL, LV_PART_KNOB); lv_obj_clear_flag(a, LV_OBJ_FLAG_CLICKABLE); lv_obj_set_style_arc_width(a, 10, 0); lv_obj_set_style_arc_opa(a, 40, 0); lv_obj_set_style_arc_color(a, lv_color_white(), 0); lv_obj_set_style_arc_width(a, 10, LV_PART_INDICATOR); lv_obj_set_style_arc_color(a, lv_color_hex(0x8fe6ff), LV_PART_INDICATOR); }
 +        if (nm) { snprintf(b, sizeof b, "%s, nu:", nm); pn_lbl(o, &pn_text, PC_SOFT, 402, 104, b); } a11_wrap(o, &pn_big, PC_TXT, 400, 130, 560, RT[g_rt.m][g_rt.s].n); g_rt.rt = a11_wrap(o, &pn_title, PC_SOFT, 402, 186, 540, RT[g_rt.m][g_rt.s].t); lv_obj_t * p = pill(o, 400, 256, 300, 84, th && !g_rt.t0 ? "Start twee minuten" : th ? "Al klaar" : "Klaar", rt_go, 0); chip_on(p, 1); }
@@ -1577,7 +1581,7 @@ index 0000000..ba7272a
 +    if (!g_f1.r) return; lv_obj_t * o = a11_box(g_f1.r, &g_f1.box); char b[96], d[32]; lv_obj_t * l; long now = (long)time(NULL); pthread_mutex_lock(&g_nm); g_f1.seen = g_f1t + g_frn + g_fdn; int i = f1_next();
 +    if (!g_fdn && !g_frn) { (void)l; laad(o, 512, 220, g_f1err ? "De uitslagen zijn nu niet te krijgen. Straks weer." : "De Formule 1 ophalen", !g_f1err); pthread_mutex_unlock(&g_nm); return; }
 +    if (i >= 0) { const f1r_t * q = &g_fr[i]; long s = q->t[7] - now; l = pn_lbl(o, &pn_text, C_ACC, 46, 4, i == 0 ? "De eerste race van het seizoen" : "De volgende race"); l = app_txt(o, &pn_big, PC_TXT, 45, 30, 440, 0); lv_label_set_text(l, q->land); l = app_txt(o, &pn_text, PC_SOFT, 47, 84, 430, 0); lv_label_set_text(l, q->c);
-+        if (s <= 0) snprintf(b, sizeof b, "Nu bezig"); else if (s < 7200) snprintf(b, sizeof b, "Nog %ld minuten", s / 60 + 1); else if (s < 172800) snprintf(b, sizeof b, "Nog %ld uur", s / 3600); else snprintf(b, sizeof b, "Nog %ld dagen", s / 86400); l = pn_lbl(o, &pn_big, 0xff8a7a, 46, 122, b);
++        if (s <= 0) snprintf(b, sizeof b, "Nu bezig"); else if (s < 7200) snprintf(b, sizeof b, "Nog %ld %s", s / 60 + 1, mv(s / 60 + 1, "minuut", "minuten")); else if (s < 172800) snprintf(b, sizeof b, "Nog %ld uur", s / 3600); else snprintf(b, sizeof b, "Nog %ld dagen", s / 86400); l = pn_lbl(o, &pn_big, 0xff8a7a, 46, 122, b);
 +        static const char * const SN[8] = { "Training 1", "Training 2", "Training 3", "Sprintkwalificatie", "Sprint", "Kwalificatie", "", "Race" }; int ord[8], n = 0; for (int k = 0; k < 8; k++) if (q->t[k]) ord[n++] = k; for (int a = 1; a < n; a++) for (int c = a; c > 0 && q->t[ord[c]] < q->t[ord[c - 1]]; c--) { int t = ord[c]; ord[c] = ord[c - 1]; ord[c - 1] = t; }
 +        for (int k = 0; k < n; k++) { int y = 190 + k * 42, z = ord[k], past = q->t[z] + (z == 7 ? 7200 : 3600) < now; uint32_t c = past ? 0x7f8da3 : z == 7 ? C_ACC : PC_TXT; time_t w = q->t[z]; struct tm m; localtime_r(&w, &m); l = app_txt(o, &pn_text, c, 48, y, 180, 0); lv_label_set_text(l, SN[z]); f1_day(q->t[z], d, sizeof d); l = app_txt(o, &pn_text, past ? 0x7f8da3 : PC_SOFT, 232, y, 160, 0); lv_label_set_text(l, d); snprintf(b, sizeof b, "%d:%02d", m.tm_hour, m.tm_min); l = app_txt(o, &pn_text, c, 396, y, 70, 1); lv_label_set_text(l, b); } }
 +    else { snprintf(b, sizeof b, "Seizoen %d is gereden", g_fseas); l = pn_lbl(o, &pn_text, C_ACC, 46, 4, b); if (g_fdn) { l = app_txt(o, &pn_big, PC_TXT, 45, 30, 440, 0); lv_label_set_text(l, g_fd[0].n); int t = f1_team(g_fd[0].team); snprintf(b, sizeof b, "Wereldkampioen met %d punten%s%s", g_fd[0].p, t >= 0 ? ", " : "", t >= 0 ? F1T[t].n : ""); l = app_txt(o, &pn_text, PC_SOFT, 47, 84, 440, 0); lv_label_set_text(l, b); } a11_wrap(o, &pn_text, PC_TXT, 47, 330, 400, "De nieuwe kalender verschijnt hier vanzelf, met alle tijden zoals ze bij jou zijn."); }
@@ -1626,7 +1630,7 @@ index 0000000..ba7272a
 +static void od_del(lv_event_t * e) { (void)e; memset(&g_od, 0, sizeof g_od); }
 +static void oo_tap(lv_event_t * e) { if (g_od.r) return; int i = (int)(intptr_t)lv_event_get_user_data(e); g_od.r = app_scr("Onderhoud", od_del); g_od.i = i; od_fill(); ui_push_owned(g_od.r); }
 +static void oo_name(const char * t) { if (g_ohn < OH_N) { memset(&g_oh[g_ohn], 0, sizeof g_oh[0]); snprintf(g_oh[g_ohn].n, sizeof g_oh[0].n, "%.30s", t); g_oh[g_ohn].w = 13; g_oh[g_ohn].last = today_no(); g_ohn++; oh_save(); oo_fill(); } }
-+static void oo_add(lv_event_t * e) { (void)e; if (g_ohn < OH_N) { kb_open("Wat komt er steeds terug?", oo_name); return; } for (int i = 0; i < g_ohn; i++) if (g_oh[i].off) { memmove(&g_oh[i], &g_oh[i + 1], sizeof g_oh[0] * (size_t)(g_ohn - i - 1)); g_ohn--; kb_open("Wat komt er steeds terug?", oo_name); return; } }
++static void oo_add(lv_event_t * e) { (void)e; if (g_ohn < OH_N) { kb_open("Wat komt er steeds terug?", oo_name); return; } for (int i = 0; i < g_ohn; i++) if (g_oh[i].off) { memmove(&g_oh[i], &g_oh[i + 1], sizeof g_oh[0] * (size_t)(g_ohn - i - 1)); g_ohn--; kb_open("Wat komt er steeds terug?", oo_name); return; } gz_zeg("De lijst is vol", "Haal er eerst een klus uit die niet bij jullie hoort"); }
 +static int oh_due(char * o, size_t n) { oh_load(); int b = -1, c = 0; for (int i = 0; i < g_ohn; i++) if (!g_oh[i].off && g_oh[i].last && oh_left(&g_oh[i]) <= 0) { c++; if (b < 0 || oh_left(&g_oh[i]) < oh_left(&g_oh[b])) b = i; } if (b >= 0 && o) snprintf(o, n, "%s", g_oh[b].n); return c; }
 +static void oo_fill(void) {
 +    if (!g_oo.r) return; lv_obj_t * o = a11_box(g_oo.r, &g_oo.box); int v[OH_N], n = 0; for (int i = 0; i < g_ohn; i++) if (!g_oh[i].off) v[n++] = i; for (int a = 1; a < n; a++) for (int c = a; c > 0 && oh_left(&g_oh[v[c]]) < oh_left(&g_oh[v[c - 1]]); c--) { int t = v[c]; v[c] = v[c - 1]; v[c - 1] = t; } char b[64];
@@ -1660,7 +1664,7 @@ index 0000000..ba7272a
 +    lv_obj_t * z = a11_tap(o, 46, 146, 300, 84, 54, bb_go, BY_FLES); snprintf(b, sizeof b, "Fles, %d ml", g_byml); lv_obj_center(pn_lbl(z, &pn_title, PC_TXT, 0, 0, b)); lv_obj_center(pn_lbl(a11_tap(o, 356, 146, 142, 84, 26, bb_go, 20), &pn_title, PC_TXT, 0, 0, "minder")); lv_obj_center(pn_lbl(a11_tap(o, 508, 146, 142, 84, 26, bb_go, 21), &pn_title, PC_TXT, 0, 0, "meer"));
 +    static const int BK[4] = { BY_LINKS, BY_RECHTS, BY_NAT, BY_VOL }; for (int i = 0; i < 4; i++) { z = a11_tap(o, 46 + (i % 2) * 307, 240 + (i / 2) * 84, 297, 76, 32, bb_go, BK[i]); lv_obj_center(pn_lbl(z, &pn_title, PC_TXT, 0, 0, BY_T[BK[i]])); } z = a11_tap(o, 46, 412, 604, 84, 54, bb_go, BY_SLAAP); lv_obj_center(pn_lbl(z, &pn_title, zz ? C_ACC : 0x9fd0ff, 0, 0, zz ? "Weer wakker" : "Valt in slaap"));
 +    int fl = 0, ml = 0, bo = 0, lu = 0; for (int i = 0; i < g_byn; i++) { time_t t = g_by[i].t; struct tm m; localtime_r(&t, &m); if (dayno(m.tm_year + 1900, m.tm_mon + 1, m.tm_mday) != day) continue; if (g_by[i].k == BY_FLES) { fl++; ml += g_by[i].v; } else if (g_by[i].k <= BY_RECHTS) bo++; else if (g_by[i].k <= BY_VOL) lu++; }
-+    gcard(o, 672, 4, 306, 424); pn_lbl(o, &pn_small, PC_SOFT, 692, 16, "Vandaag"); if (!fl && !bo && !lu) snprintf(b, sizeof b, "Nog niets. Tik links op wat er gebeurt, de tijd gaat vanzelf mee."); else if (fl && bo) snprintf(b, sizeof b, "%d ml, %d keer borst, %d luiers", ml, bo, lu); else if (bo) snprintf(b, sizeof b, "%d keer borst, %d luiers", bo, lu); else snprintf(b, sizeof b, "%d ml in %d flessen, %d luiers", ml, fl, lu); a11_wrap(o, &pn_text, C_ACC, 692, 38, 270, b);
++    gcard(o, 672, 4, 306, 424); pn_lbl(o, &pn_small, PC_SOFT, 692, 16, "Vandaag"); if (!fl && !bo && !lu) snprintf(b, sizeof b, "Nog niets. Tik links op wat er gebeurt, de tijd gaat vanzelf mee."); else if (fl && bo) snprintf(b, sizeof b, "%d ml, %d keer borst, %d %s", ml, bo, lu, mv(lu, "luier", "luiers")); else if (bo) snprintf(b, sizeof b, "%d keer borst, %d %s", bo, lu, mv(lu, "luier", "luiers")); else snprintf(b, sizeof b, "%d ml in %d %s, %d %s", ml, fl, mv(fl, "fles", "flessen"), lu, mv(lu, "luier", "luiers")); a11_wrap(o, &pn_text, C_ACC, 692, 38, 270, b);
 +    const int none = !fl && !bo && !lu; if (none && g_byn) pn_lbl(o, &pn_small, PC_SOFT, 692, 122, "Daarvoor");
 +    for (int i = 0; i < (none ? 8 : 9) && i < g_byn; i++) { int k = g_byn - 1 - i; time_t t = g_by[k].t; struct tm m; localtime_r(&t, &m); int y = (none ? 148 : 100) + i * (none ? 34 : 35); snprintf(b, sizeof b, "%d:%02d", m.tm_hour, m.tm_min); l = app_txt(o, &pn_text, PC_SOFT, 690, y, 60, 0); lv_label_set_text(l, b); if (g_by[k].k == BY_FLES) snprintf(b, sizeof b, "Fles, %d ml", g_by[k].v); else snprintf(b, sizeof b, "%s", BY_T[g_by[k].k]); l = app_txt(o, &pn_text, PC_TXT, 760, y, 206, 0); lv_label_set_text(l, b); } pill(o, 672, 442, 306, 54, "Laatste weghalen", bb_go, 22);
 +}
@@ -1673,7 +1677,7 @@ index 0000000..ba7272a
 +#define WC_N 24
 +typedef struct { int lvl, home, n; short * p; long a, b; char ev[24]; } wc_t;                 /* p: pairs, thousandths of a degree from 3.3 E, 50.7 N */
 +static wc_t g_wc[WC_N]; static int g_wcn; static long g_wct; static int g_wcerr;
-+static long wc_ts(const char * s) { int y, m, d, h, mi; return s && sscanf(s, "%d-%d-%dT%d:%d", &y, &m, &d, &h, &mi) == 5 ? dayno(y, m, d) * 86400L + h * 3600L + mi * 60L : 0; }
++static long wc_ts(const char * s) { int y, m, d, h, mi, zh, zm; char pm; if (!s || sscanf(s, "%d-%d-%dT%d:%d", &y, &m, &d, &h, &mi) != 5) return 0; long t = dayno(y, m, d) * 86400L + h * 3600L + mi * 60L; if (strlen(s) > 19 && sscanf(s + 19, "%c%2d:%2d", &pm, &zh, &zm) == 3 && (pm == '+' || pm == '-')) t -= (pm == '-' ? -1 : 1) * (zh * 3600L + zm * 60L); return t; }
 +static const char * wc_nl(const char * e) { static const char * const T[][2] = { { "Wind", "Harde wind" }, { "Rain", "Veel regen" }, { "Thunder", "Onweer" }, { "Snow", "Sneeuw en gladheid" }, { "Ice", "Sneeuw en gladheid" }, { "Fog", "Dichte mist" }, { "high-temp", "Hitte" }, { "High", "Hitte" }, { "low-temp", "Strenge kou" }, { "Low", "Strenge kou" }, { "Coast", "Hoog water" }, { "Flood", "Hoog water" }, { "Fire", "Gevaar voor natuurbrand" } }; for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) if (strstr(e, T[i][0])) return T[i][1]; return "Gevaarlijk weer"; }
 +static const char * wc_tip(const char * n) { static const char * const T[][2] = { { "Harde wind", "Zet losse spullen in de tuin vast of binnen. Pas op met een aanhanger of een hoge bus, en blijf uit de buurt van bomen." }, { "Veel regen", "Straten kunnen blank staan. Rijd langzaam en houd afstand. Kijk of de putjes en de dakgoot open zijn." }, { "Onweer", "Blijf binnen en wacht de bui af. Haal gevoelige apparaten uit het stopcontact. Buiten: niet onder een boom." }, { "Sneeuw en gladheid", "Ga alleen de weg op als het moet. Strooi de stoep, en neem een deken en iets te drinken mee in de auto." }, { "Dichte mist", "Je ziet soms nog geen 200 meter ver. Rijd langzaam, houd afstand en zet je mistlamp aan." }, { "Hitte", "Drink genoeg, houd de gordijnen dicht en doe het rustig aan. Kijk even bij oudere buren." }, { "Strenge kou", "Kleed je in lagen. Laat de verwarming laag aan staan zodat leidingen niet bevriezen." }, { "Hoog water", "Blijf weg van de kade en de uiterwaarden. Zet je auto hoog neer." }, { "Gevaar voor natuurbrand", "Geen vuur of barbecue in de natuur. Zie je rook, bel 112." } }; for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) if (!strcmp(T[i][0], n)) return T[i][1]; return "Houd het weerbericht in de gaten en ga alleen op weg als het nodig is."; }
 +static int wc_in(const short * p, int n, double x, double y) { int c = 0; for (int i = 0, j = n - 1; i < n; j = i++) { double xi = p[i * 2], yi = p[i * 2 + 1], xj = p[j * 2], yj = p[j * 2 + 1]; if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
@@ -1821,7 +1825,7 @@ index 0000000..868efae
 +static void clean_open(void) { if (g_cls.r) return; cl_want(); g_cls.r = app_scr("Cleanprofs", cl_del); cl_fill(); g_cls.tm = lv_timer_create(cl_tick, 1500, NULL); ui_push_owned(g_cls.r); }
 diff --git a/lvgl_ui_recovered/src/apps2.inc b/lvgl_ui_recovered/src/apps2.inc
 new file mode 100644
-index 0000000..fd1f1c0
+index 0000000..abf09d5
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps2.inc
 @@ -0,0 +1,206 @@
@@ -1847,14 +1851,14 @@ index 0000000..fd1f1c0
 +static void uv_play(lv_event_t * e) { (void)e; g_uv.play = !g_uv.play; g_uv.shown = 0; ui_label_set_text(lv_obj_get_child(g_uv.pl, 0), g_uv.play ? "Stop" : "Speel de dag af"); lv_obj_center(lv_obj_get_child(g_uv.pl, 0)); }
 +static void uv_tick(lv_timer_t * t) {
 +    (void)t; if (!g_uv.play) return;
-+    ui_mark_activity(); if (++g_uv.shown > 1200) { g_uv.play = 0; return; }           /* five minutes at most: a quiet screen stays a cool one */
++    ui_mark_activity(); if (++g_uv.shown > 1200) { uv_play(NULL); return; }           /* five minutes at most: a quiet screen stays a cool one */
 +    for (int i = 0; i < NV; i++) if (g_v[i].o && g_v[i].pano == 3 && !g_v[i].ok && g_v[i].p) return;      /* the painter is still busy */
 +    { static const short UP[5] = { 525, 525, 400, 320, 470 }, DN[5] = { 985, 985, 1230, 1320, 1125 }; int a = abs(g_uv.min - UP[g_uv.sea]), b = abs(g_uv.min - DN[g_uv.sea]), d = a < b ? a : b; g_uv.min = (g_uv.min + (d > 105 ? 20 : 4)) % 1440; }      /* linger where the light changes */ lv_slider_set_value(g_uv.sl, g_uv.min, LV_ANIM_OFF); uv_apply();
 +}
 +static void uv_del(lv_event_t * e) { (void)e; if (g_uv.tm) lv_timer_del(g_uv.tm); memset(&g_uv, 0, sizeof g_uv); }
 +static void uitzicht_open(void) {
 +    if (g_uv.r) return;
-+    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); memset(&g_uz, 0, sizeof g_uz); g_uv.min = m.tm_hour * 60 + m.tm_min; g_uv.sea = g_sc.sea % 5; g_uv.wd = g_sc.sea / 5; g_uv.wx = g_sc.sky == SKY_CLEAR ? 0 : g_sc.sky == SKY_PARTLY ? 1 : g_sc.sky == SKY_FOG ? 4 : 1;
++    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); memset(&g_uz, 0, sizeof g_uz); g_uv.min = m.tm_hour * 60 + m.tm_min; g_uv.sea = g_sc.sea % 5; g_uv.wd = g_sc.sea / 5; g_uv.wx = g_sc.sky == SKY_CLEAR ? 0 : g_sc.sky == SKY_PARTLY ? 1 : g_sc.sky == SKY_FOG ? 4 : g_sc.sky == SKY_CLOUD ? 2 : g_sc.sky == SKY_HEAVY ? 3 : 1;
 +    lv_obj_t * r = g_uv.r = lv_obj_create(NULL); lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_style_bg_color(r, lv_color_hex(0x0a1626), 0); lv_obj_set_style_pad_all(r, 0, 0); lv_obj_add_event_cb(r, uv_del, LV_EVENT_DELETE, NULL);
 +    g_plain = 2; wxbg_attach(r, 0); g_plain = 0;
 +    static const char * const SN[5] = { "Winter", "Sneeuw", "Lente", "Zomer", "Herfst" }, * const WN[5] = { "Helder", "Zon en wolken", "Bewolkt", "Storm", "Mist" }; static const short WW[5] = { 88, 150, 98, 82, 72 };
@@ -1881,11 +1885,11 @@ index 0000000..fd1f1c0
 +#endif
 +    for (int i = 0; have && i < a.n; i++) { sum += a.samples[i]; int hh = atoi(a.labels[i] + 6); if (hh >= 23 || hh < 7) { if (a.samples[i] > nmax) nmax = a.samples[i]; nn++; } }
 +    float avg = have ? (float)(sum / a.n) : (float)co, mark = 10 - (avg - 500) / 170; if (hum > 1 && (hum < 38 || hum > 65)) mark -= 0.5f; mark = mark > 10 ? 10 : mark < 1 ? 1 : mark;
-+    snprintf(b, sizeof b, "%.1f", mark); ui_label_set_text(g_kl.big, comma(b)); lv_obj_set_style_text_color(g_kl.big, lv_color_hex(mark >= 7 ? 0x9df0a8 : mark >= 5.5f ? C_ACC : 0xffa27a), 0);
-+    ui_label_set_text(g_kl.sub, mark >= 8 ? "Heerlijk frisse lucht" : mark >= 7 ? "Goede lucht in huis" : mark >= 5.5f ? "Kan frisser, zet vaker iets open" : "Te weinig frisse lucht");
-+    snprintf(b, sizeof b, "%d ppm", co); ui_label_set_text(g_kl.f[0], co > 0 ? b : "--"); ui_label_set_text(g_kl.g[0], co < 1000 ? "CO2, fris" : co < 1400 ? "CO2, matig" : "CO2, te hoog");
-+    snprintf(b, sizeof b, "%.0f%%", hum); ui_label_set_text(g_kl.f[1], hum > 1 ? b : "--"); ui_label_set_text(g_kl.g[1], hum < 40 ? "vocht, aan de droge kant" : hum <= 60 ? "vocht, precies goed" : "vocht, te hoog");
-+    double g = log((hum > 1 ? hum : 40) / 100.0) + 17.62 * tin / (243.12 + tin), dew = 243.12 * g / (17.62 - g); snprintf(b, sizeof b, "%d°", t1((float)dew)); ui_label_set_text(g_kl.f[2], b); ui_label_set_text(g_kl.g[2], dew > 14 ? "dauwpunt, kans op schimmel" : dew > 11 ? "dauwpunt, let op koude muren" : "dauwpunt, geen schimmelgevaar");
++    const int weet = have || co > 0; snprintf(b, sizeof b, "%.1f", mark); ui_label_set_text(g_kl.big, weet ? comma(b) : "--");      /* without one measurement there is no mark */ lv_obj_set_style_text_color(g_kl.big, lv_color_hex(mark >= 7 ? 0x9df0a8 : mark >= 5.5f ? C_ACC : 0xffa27a), 0);
++    ui_label_set_text(g_kl.sub, !weet ? "Nog geen CO2 gemeten" : mark >= 8 ? "Heerlijk frisse lucht" : mark >= 7 ? "Goede lucht in huis" : mark >= 5.5f ? "Kan frisser, zet vaker iets open" : "Te weinig frisse lucht");
++    snprintf(b, sizeof b, "%d ppm", co); ui_label_set_text(g_kl.f[0], co > 0 ? b : "--"); ui_label_set_text(g_kl.g[0], co <= 0 ? "CO2" : co < 1000 ? "CO2, fris" : co < 1400 ? "CO2, matig" : "CO2, te hoog");
++    snprintf(b, sizeof b, "%.0f%%", hum); ui_label_set_text(g_kl.f[1], hum > 1 ? b : "--"); ui_label_set_text(g_kl.g[1], hum <= 1 ? "vocht" : hum < 40 ? "vocht, aan de droge kant" : hum <= 60 ? "vocht, precies goed" : "vocht, te hoog");
++    double g = log((hum > 1 ? hum : 40) / 100.0) + 17.62 * tin / (243.12 + tin), dew = 243.12 * g / (17.62 - g); snprintf(b, sizeof b, "%d°", t1((float)dew)); ui_label_set_text(g_kl.f[2], hum > 1 ? b : "--"); ui_label_set_text(g_kl.g[2], hum <= 1 ? "dauwpunt" : dew > 14 ? "dauwpunt, kans op schimmel" : dew > 11 ? "dauwpunt, let op koude muren" : "dauwpunt, geen schimmelgevaar");
 +    if (nn > 6) { snprintf(b, sizeof b, "%.0f ppm", nmax); ui_label_set_text(g_kl.f[3], b); ui_label_set_text(g_kl.g[3], nmax < 1000 ? "hoogste vannacht, prima" : nmax < 1400 ? "hoogste vannacht" : "vannacht, raam op een kier"); } else { snprintf(b, sizeof b, "%d ppb", voc); ui_label_set_text(g_kl.f[3], b); ui_label_set_text(g_kl.g[3], voc < 300 ? "vluchtige stoffen, laag" : "vluchtige stoffen, verhoogd"); }
 +    int key = (int)(now / 300); if (key == g_kl.key || !have) return; g_kl.key = key;
 +    pic_t s; if (!pn_pic(&g_kl.d, &s, DG_W, DG_H)) return;
@@ -1958,20 +1962,20 @@ index 0000000..fd1f1c0
 +
 +/* ---------- Herinneringen ---------- */
 +#define RMN 6
-+typedef struct { char t[48]; int h, m, days, on; long done; } rem_t;             /* days: 0 every day, 1 mon-fri, 2 weekend, 3 once */
-+static rem_t g_rem[RMN]; static int g_rmn; static int g_due = -1; static long g_snooze;
++typedef struct { char t[48]; int h, m, days, on; long done, snz; } rem_t;             /* days: 0 every day, 1 mon-fri, 2 weekend, 3 once */
++static rem_t g_rem[RMN]; static int g_rmn; static int g_due = -1; static void gz_zeg(const char * t, const char * s);
 +static const char * const DY[4] = { "elke dag", "ma t/m vr", "weekend", "één keer" };
 +static void rem_save(void) { FILE * f = fopen(DATA_DIR "/pano_rem.new", "w"); if (!f) return; for (int i = 0; i < g_rmn; i++) fprintf(f, "%d %d %d %d %ld %s\n", g_rem[i].h, g_rem[i].m, g_rem[i].days, g_rem[i].on, g_rem[i].done, g_rem[i].t); if (fclose(f) == 0) rename(DATA_DIR "/pano_rem.new", DATA_DIR "/pano_rem.txt"); }
 +static void rem_load(void) { FILE * f = fopen(DATA_DIR "/pano_rem.txt", "r"); char l[128]; if (!f) return; g_rmn = 0; while (g_rmn < RMN && fgets(l, sizeof l, f)) { rem_t * q = &g_rem[g_rmn]; int n = 0; if (sscanf(l, "%d %d %d %d %ld %n", &q->h, &q->m, &q->days, &q->on, &q->done, &n) >= 5 && n > 0 && q->h >= 0 && q->h < 24 && q->m >= 0 && q->m < 60 && q->days >= 0 && q->days < 4) { snprintf(q->t, sizeof q->t, "%s", l + n); q->t[strcspn(q->t, "\n")] = 0; g_rmn++; } } fclose(f); }
 +static int rem_line(char * v, size_t n, char * t, size_t m) { if (g_due < 0 || g_due >= g_rmn) return 0; snprintf(v, n, "%s", g_rem[g_due].t); snprintf(t, m, "tik als het klaar is"); return 1; }
-+static struct { lv_obj_t * r; } g_rd;
++static struct { lv_obj_t * r; long t; } g_rd;
 +static void rd_del(lv_event_t * e) { (void)e; g_rd.r = NULL; }
 +static void rd_btn(lv_event_t * e) {
-+    if (g_due >= 0 && g_due < g_rmn) { if ((intptr_t)lv_event_get_user_data(e)) g_snooze = (long)time(NULL) + 600; else { if (g_rem[g_due].days == 3) { memmove(&g_rem[g_due], &g_rem[g_due + 1], sizeof(rem_t) * (size_t)(g_rmn - g_due - 1)); g_rmn--; } rem_save(); g_due = -1; g_snooze = 0; } }
++    if (g_due >= 0 && g_due < g_rmn) { if ((intptr_t)lv_event_get_user_data(e)) g_rem[g_due].snz = (long)time(NULL) + 600; else { if (g_rem[g_due].days == 3) { memmove(&g_rem[g_due], &g_rem[g_due + 1], sizeof(rem_t) * (size_t)(g_rmn - g_due - 1)); g_rmn--; } rem_save(); g_due = -1; } }
 +    ui_pop();
 +}
 +static void rem_due_open(void) {
-+    if (g_rd.r || g_due < 0) return; char b[32]; rem_t * q = &g_rem[g_due];
++    if (g_rd.r || g_due < 0) return; g_rd.t = (long)time(NULL); char b[32]; rem_t * q = &g_rem[g_due];
 +    lv_obj_t * r = g_rd.r = app_scr(NULL, rd_del); snprintf(b, sizeof b, "%d:%02d", q->h, q->m); lv_obj_t * l = pn_lbl(r, &pn_text, C_ACC, 0, 170, b); lv_obj_set_width(l, W); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
 +    l = pn_lbl(r, &pn_big, PC_TXT, 62, 214, q->t); lv_obj_set_width(l, 900); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
 +    chip_on(pill(r, 262, 370, 240, 62, "Gedaan", rd_btn, 0), 1); pill(r, 522, 370, 240, 62, "Over 10 minuten", rd_btn, 1); ui_push_owned(r);
@@ -1979,11 +1983,11 @@ index 0000000..fd1f1c0
 +static void rem_tick(void) {
 +    static int init; time_t now = time(NULL); struct tm m; localtime_r(&now, &m); if (now < 1700000000) return;
 +    if (!init) { init = 1; }
-+    if (g_due >= 0) { if (g_snooze && now >= g_snooze) { g_snooze = 0; ui_wake_now(); rem_due_open(); } return; }
++    if (g_rd.r && now - g_rd.t < 600 && now >= g_rd.t) return;      /* one at a time. But one that was closed without "Gedaan" does not hold up the rest of the day: that could be medicine */
 +    for (int i = 0; i < g_rmn; i++) {
 +        rem_t * q = &g_rem[i]; int late = (m.tm_hour * 60 + m.tm_min) - (q->h * 60 + q->m), we = m.tm_wday == 0 || m.tm_wday == 6; long day = (long)m.tm_year * 400 + m.tm_yday;
-+        if (!q->on || q->done == day || late < 0 || late > 30 || (q->days == 1 && we) || (q->days == 2 && !we)) continue;
-+        q->done = day; rem_save(); { char s_[40]; snprintf(s_, sizeof s_, "Herinnering van %d:%02d", q->h, q->m); ml_note(ML_FHER, q->t, s_, 0); } g_due = i; g_snooze = 0; ui_wake_now(); rem_due_open(); break;
++        if (q->snz) { if (now < q->snz) continue; q->snz = 0; } else if (!q->on || q->done == day || late < 0 || late > 30 || (q->days == 1 && we) || (q->days == 2 && !we)) continue;
++        q->done = day; rem_save(); { char s_[40]; snprintf(s_, sizeof s_, "Herinnering van %d:%02d", q->h, q->m); ml_note(ML_FHER, q->t, s_, 0); } if (g_due >= 0 && g_due != i && g_due < g_rmn && g_rem[g_due].days == 3 && !g_rem[g_due].snz) g_rem[g_due].on = 0; g_due = i; rem_save(); ui_wake_now(); if (g_rd.r) { q->snz = (long)now + 1; ui_go_home(); } else rem_due_open(); break;
 +    }
 +}
 +static struct { lv_obj_t * r, * row[RMN], * empty; } g_hr;
@@ -2017,7 +2021,7 @@ index 0000000..fd1f1c0
 +    lv_obj_set_style_text_font(l, &pn_title, 0); lv_obj_set_style_text_color(l, lv_color_hex(0xb9c8dc), 0); lv_obj_set_style_bg_color(l, lv_color_hex(0x07101e), 0); lv_obj_set_style_bg_opa(l, 110, 0); lv_obj_set_style_border_width(l, 0, 0); lv_obj_set_style_radius(l, 22, 0); lv_obj_set_style_text_line_space(l, 18, 0); lv_obj_set_style_bg_color(l, lv_color_white(), LV_PART_SELECTED); lv_obj_set_style_bg_opa(l, 44, LV_PART_SELECTED); lv_obj_set_style_text_color(l, lv_color_white(), LV_PART_SELECTED); lv_obj_set_style_text_font(l, &pn_title, LV_PART_SELECTED); lv_obj_clear_flag(l, LV_OBJ_FLAG_GESTURE_BUBBLE); lv_roller_set_visible_row_count(l, 5); lv_roller_set_selected(l, (uint16_t)sel, LV_ANIM_OFF); return l;
 +}
 +static void hn_open(lv_event_t * e) {
-+    (void)e; if (g_hn.r || g_rmn >= RMN) return;
++    (void)e; if (g_hn.r) return; if (g_rmn >= RMN) { gz_zeg("Er staan al zes herinneringen", "Haal er eerst een weg"); return; }
 +    lv_obj_t * r = g_hn.r = app_scr("Nieuwe herinnering", hn_del); char o[200] = ""; time_t now = time(NULL); struct tm m; localtime_r(&now, &m); size_t k = 0;
 +    for (int i = 0; i < 24; i++) k += (size_t)snprintf(o + k, sizeof o - k, "%s%02d", i ? "\n" : "", i); g_hn.h = hn_roll(r, 46, o, (m.tm_hour + 1) % 24); k = 0; for (int i = 0; i < 60; i += 5) k += (size_t)snprintf(o + k, sizeof o - k, "%s%02d", i ? "\n" : "", i); g_hn.m = hn_roll(r, 164, o, 0);
 +    for (int i = 0; i < 6; i++) g_hn.p[i] = pill(r, 312 + (i % 2) * 340, 96 + (i / 2) * 66, 328, 54, HT[i], hn_pick, i);
@@ -2033,10 +2037,10 @@ index 0000000..fd1f1c0
 +}
 diff --git a/lvgl_ui_recovered/src/apps3.inc b/lvgl_ui_recovered/src/apps3.inc
 new file mode 100644
-index 0000000..59142ba
+index 0000000..896eb59
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps3.inc
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,115 @@
 +/* apps3.inc (part of wxbg.c): Vandaag, the briefing for the door, and Aftellen, the nights to go. */
 +
 +/* ---------- Vandaag ---------- */
@@ -2050,13 +2054,13 @@ index 0000000..59142ba
 +}
 +static int next_day(char * o, size_t n, int * nights);
 +static void vd_tick(lv_timer_t * t) {
-+    (void)t; static int nn; if (nn++ % 6 == 0) net_want(4);
++    static int nn; if (!t) nn = 0; if (nn++ % 6 == 0) net_want(4);
 +    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); int late = m.tm_hour >= 17, d = late ? 1 : 0; char b[128];
 +    static weather_state_t w; weather_get_snapshot(&w);
 +    ui_label_set_text(g_vd.h, late ? "Morgen" : m.tm_hour < 5 ? "Straks" : m.tm_hour < 12 ? "Goedemorgen" : "Vandaag");
 +    float lo = 99, hi = -99, fl = 99, mm = 0, sun = 0, cold = 99; int n = 0, wmax = 0, r0 = -1, r1 = -1;
 +    if (d < w.day_count) for (int i = 0; i < w.days[d].hour_count; i++) {
-+        const weather_hourly_slot_t * h = &w.days[d].hours[i]; int hh = atoi(h->label); if (hh < 9 && h->temperature < cold) cold = h->temperature; if (hh < 7 || hh > 20 || (!late && hh < m.tm_hour)) continue;
++        const weather_hourly_slot_t * h = &w.days[d].hours[i]; int hh = atoi(h->label); if (hh < 9 && (late || hh >= m.tm_hour) && h->temperature < cold) cold = h->temperature; if (hh < 7 || hh > 20 || (!late && hh < m.tm_hour)) continue;
 +        if (h->temperature < lo) lo = h->temperature; if (h->temperature > hi) hi = h->temperature; float f = feels(h->temperature, h->wind_bft); if (hh <= 18 && f < fl) fl = f; if (h->wind_bft > wmax) wmax = h->wind_bft;
 +        if (h->rain_mm >= 0.15f) { mm += h->rain_mm; if (r0 < 0) r0 = hh; r1 = hh; } if (h->icon[0] == 'a' || h->icon[0] == 'b' || h->icon[0] == 'j') sun++; n++; }
 +#ifdef SIM
@@ -2110,9 +2114,9 @@ index 0000000..59142ba
 +static int af_cmp(const void * a, const void * b) { long d = ((const af_t *)a)->day - ((const af_t *)b)->day; return d < 0 ? -1 : d > 0; }
 +static int regio(void) { if (g_cfg.regio >= 1 && g_cfg.regio <= 3) return g_cfg.regio - 1; double a = g_lat, o = g_lon; return a < 51.72 ? 2 : a > 52.30 || (a > 52.13 && o > 6.35) ? 0 : 1; }      /* a guess, until somebody chooses */
 +static int school_free(long d) { int g = regio(); for (int i = 0; i < SVN; i++) if (d >= ymd_no(SV[i].a[g]) && d <= ymd_no(SV[i].b[g])) return 1; return 0; }
-+static int af_list(af_t * o, int max) {
++static int af_van(long t, af_t * o, int max) {      /* the special days of the year that starts at day t */
 +    static const struct { const char * n; int m, d; } FX[] = { { "Nieuwjaarsdag", 1, 1 }, { "Valentijnsdag", 2, 14 }, { "Sint-Maarten", 11, 11 }, { "pakjesavond", 12, 5 }, { "Kerstmis", 12, 25 }, { "oudjaarsavond", 12, 31 } };
-+    long t = today_no(); time_t nw = time(NULL); struct tm m; localtime_r(&nw, &m); int y0 = m.tm_year + 1900, n = 0;
++    time_t nw = (time_t)t * 86400 + 43200; struct tm m; gmtime_r(&nw, &m); int y0 = m.tm_year + 1900, n = 0;
 +#define AF(nm, dd, ow) do { long q_ = (dd); if (q_ >= t && q_ < t + 366 && n < 40) { snprintf(all[n].n, 48, "%s", nm); all[n].day = q_; all[n++].own = (ow); } } while (0)
 +    static af_t all[40];
 +    int g = regio(); for (int i = 0; i < SVN; i++) AF(SV[i].n, ymd_no(SV[i].a[g]), 0);
@@ -2124,6 +2128,7 @@ index 0000000..59142ba
 +    }
 +    qsort(all, (size_t)n, sizeof all[0], af_cmp); if (n > max) n = max; memcpy(o, all, sizeof(af_t) * (size_t)n); return n;
 +}
++static int af_list(af_t * o, int max) { return af_van(today_no(), o, max); }
 +static int next_day(char * o, size_t n, int * nights) { af_t a[1]; if (!af_list(a, 1)) return 0; snprintf(o, n, "%s", a[0].n); *nights = (int)(a[0].day - today_no()); return 1; }
 +static void nl_date(long day, char * o, size_t n) { static const char * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" }, * const WD[7] = { "zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag" }; time_t q = (time_t)day * 86400 + 43200; struct tm m; gmtime_r(&q, &m); snprintf(o, n, "%s %d %s", WD[m.tm_wday], m.tm_mday, MN[m.tm_mon]); }
 +static struct { lv_obj_t * r, * box; long day; lv_timer_t * tm; } g_af;
@@ -2143,7 +2148,7 @@ index 0000000..59142ba
 +static void an_text(const char * t) { if (g_on >= 8 || !g_an.r) return; g_own[g_on].d = lv_roller_get_selected(g_an.d) + 1; g_own[g_on].m = lv_roller_get_selected(g_an.m) + 1; static const int ML[12] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; if (g_own[g_on].d > ML[g_own[g_on].m - 1]) g_own[g_on].d = ML[g_own[g_on].m - 1]; snprintf(g_own[g_on].t, 48, "%.46s", t); g_on++; own_save(); ui_pop(); af_fill(); ka_fill(); }
 +static void an_go(lv_event_t * e) { (void)e; kb_open("Wat vieren we?", an_text); }
 +static void an_open(lv_event_t * e) {
-+    (void)e; if (g_an.r || g_on >= 8) return; lv_obj_t * r = g_an.r = app_scr("Nieuwe dag", an_del); char o[200]; size_t k = 0; time_t now = time(NULL); struct tm m; localtime_r(&now, &m);
++    (void)e; if (g_an.r) return; if (g_on >= 8) { gz_zeg("Er staan al acht eigen dagen", "Haal er eerst een weg bij Aftellen"); return; } lv_obj_t * r = g_an.r = app_scr("Nieuwe dag", an_del); char o[200]; size_t k = 0; time_t now = time(NULL); struct tm m; localtime_r(&now, &m);
 +    for (int i = 1; i <= 31; i++) k += (size_t)snprintf(o + k, sizeof o - k, "%s%d", i > 1 ? "\n" : "", i); g_an.d = hn_roll(r, 46, o, m.tm_mday - 1); g_an.m = hn_roll(r, 164, "januari\nfebruari\nmaart\napril\nmei\njuni\njuli\naugustus\nseptember\noktober\nnovember\ndecember", m.tm_mon); lv_obj_set_width(g_an.m, 220);
 +    lv_obj_t * l = pn_lbl(r, &pn_title, PC_TXT, 440, 110, "Kies de dag, bijvoorbeeld een verjaardag. Hij komt elk jaar vanzelf terug."); lv_obj_set_width(l, 520); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); chip_on(pill(r, 440, 230, 240, 60, "Verder", an_go, 0), 1); ui_push_owned(r);
 +}
@@ -2153,7 +2158,7 @@ index 0000000..59142ba
 +static void aftel_open(void) { if (g_af.r) return; lv_obj_t * r = g_af.r = app_scr("Aftellen", af_del); pill(r, 46, 528, 230, 52, "Dag toevoegen", an_open, 0); { static const char * const R[3] = { "Vakanties: Noord", "Vakanties: Midden", "Vakanties: Zuid" }; pill(r, 290, 528, 230, 52, R[regio()], af_reg, 0); } pill(r, 534, 528, 230, 52, "Alle vakanties", vak_ev, 0); af_fill(); g_af.tm = lv_timer_create(af_tick, 20000, NULL); ui_push_owned(r); }
 diff --git a/lvgl_ui_recovered/src/apps4.inc b/lvgl_ui_recovered/src/apps4.inc
 new file mode 100644
-index 0000000..4cecd7e
+index 0000000..cb32291
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps4.inc
 @@ -0,0 +1,33 @@
@@ -2167,7 +2172,7 @@ index 0000000..4cecd7e
 +}
 +static void mm_say(void) {
 +    char b[80]; if (!g_mm.left) { if (g_mm.pt[0] == g_mm.pt[1]) snprintf(b, sizeof b, "Gelijkspel!"); else snprintf(b, sizeof b, "Speler %d wint!", g_mm.pt[0] > g_mm.pt[1] ? 1 : 2); } else snprintf(b, sizeof b, "Speler %d is aan de beurt", g_mm.who + 1);
-+    ui_label_set_text(g_mm.h, b); snprintf(b, sizeof b, "Speler 1: %d    Speler 2: %d    %d beurten", g_mm.pt[0], g_mm.pt[1], g_mm.turns); ui_label_set_text(g_mm.s, b);
++    ui_label_set_text(g_mm.h, b); snprintf(b, sizeof b, "Speler 1: %d    Speler 2: %d    %d %s", g_mm.pt[0], g_mm.pt[1], g_mm.turns, mv(g_mm.turns, "beurt", "beurten")); ui_label_set_text(g_mm.s, b);
 +}
 +static void mm_back(lv_timer_t * t) { lv_timer_del(t); g_mm.tm = NULL; mm_face(g_mm.a, 0); mm_face(g_mm.b, 0); g_mm.a = g_mm.b = -1; g_mm.who ^= 1; mm_say(); }
 +static void mm_tap(lv_event_t * e) {
@@ -2192,7 +2197,7 @@ index 0000000..4cecd7e
 +}
 diff --git a/lvgl_ui_recovered/src/apps5.inc b/lvgl_ui_recovered/src/apps5.inc
 new file mode 100644
-index 0000000..56c256b
+index 0000000..181f182
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps5.inc
 @@ -0,0 +1,117 @@
@@ -2225,7 +2230,7 @@ index 0000000..56c256b
 +    static const char * const MN[12] = { "Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December" }, * const WD[7] = { "ma", "di", "wo", "do", "vr", "za", "zo" };
 +    if (!g_ka.r) return; if (g_ka.box) lv_obj_del(g_ka.box); lv_obj_t * o = g_ka.box = lv_obj_create(g_ka.r); lv_obj_remove_style_all(o); lv_obj_set_size(o, W, H - 84); lv_obj_set_pos(o, 0, 84); lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
 +    char b[96]; snprintf(b, sizeof b, "%s %d", MN[g_ka.m], g_ka.y); lv_obj_t * l = app_txt(o, &pn_title, PC_TXT, 118, 8, 420, 2); lv_label_set_text(l, b);
-+    static af_t a[40]; int n = af_list(a, 40), ev = 0; long t0 = today_no(), first = dayno(g_ka.y, g_ka.m + 1, 1), next = g_ka.m == 11 ? dayno(g_ka.y + 1, 1, 1) : dayno(g_ka.y, g_ka.m + 2, 1), st = first - (first + 3) % 7;
++    static af_t a[40]; int n, ev = 0; long t0 = today_no(), first = dayno(g_ka.y, g_ka.m + 1, 1), next = g_ka.m == 11 ? dayno(g_ka.y + 1, 1, 1) : dayno(g_ka.y, g_ka.m + 2, 1), st = first - (first + 3) % 7; const int nu = t0 >= first && t0 < next; n = af_van(first, a, 40);
 +    for (int i = 0; i < 7; i++) { l = app_txt(o, &pn_small, i > 4 ? C_ACC : PC_SOFT, 104 + i * 74, 60, 60, 2); lv_label_set_text(l, WD[i]); }
 +    for (int w = 0; w < 6; w++) {
 +        long d0 = st + w * 7; if (d0 >= next) break; snprintf(b, sizeof b, "%d", week_no(d0)); l = app_txt(o, &pn_small, 0x9fb0d0, 46, 99 + w * 64, 40, 2); lv_label_set_text(l, b);
@@ -2237,8 +2242,8 @@ index 0000000..56c256b
 +            if (e >= 0 && in) { lv_obj_t * z = lv_obj_create(o); lv_obj_remove_style_all(z); lv_obj_set_pos(z, x + 26, y + 51); lv_obj_set_size(z, 8, 8); lv_obj_set_style_radius(z, 4, 0); lv_obj_set_style_bg_color(z, lv_color_hex(a[e].own ? 0xff9a6a : 0x9df0a8), 0); lv_obj_set_style_bg_opa(z, 255, 0); }
 +        }
 +    }
-+    long from = t0 > first ? t0 : first; snprintf(b, sizeof b, "Week %d", week_no(t0)); l = app_txt(o, &pn_big, PC_TXT, 680, 0, 300, 0); lv_label_set_text(l, b); time_t q = (time_t)t0 * 86400; struct tm m; gmtime_r(&q, &m); snprintf(b, sizeof b, "dag %d van %d", m.tm_yday + 1, m.tm_year % 4 ? 365 : 366); l = app_txt(o, &pn_text, PC_SOFT, 682, 50, 300, 0); lv_label_set_text(l, b);
-+    for (int k = 0; k < n && ev < 5; k++) if (a[k].day >= from && (a[k].day < next || g_ka.m == m.tm_mon)) { int y = 100 + ev * 70; snprintf(b, sizeof b, "%s", a[k].n); if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32; p2_line(o, 680, y - 8, 298); l = app_txt(o, &pn_text, PC_TXT, 682, y, 296, 0); lv_label_set_text(l, b); nl_date(a[k].day, b, sizeof b); l = app_txt(o, &pn_small, PC_SOFT, 682, y + 27, 296, 0); lv_label_set_text(l, b); ev++; }
++    long from = nu ? t0 : first; snprintf(b, sizeof b, "Week %d", week_no(t0)); l = app_txt(o, &pn_big, PC_TXT, 680, 0, 300, 0); lv_label_set_text(l, b); time_t q = (time_t)t0 * 86400; struct tm m; gmtime_r(&q, &m); snprintf(b, sizeof b, "dag %d van %d", m.tm_yday + 1, m.tm_year % 4 ? 365 : 366); l = app_txt(o, &pn_text, PC_SOFT, 682, 50, 300, 0); lv_label_set_text(l, b);
++    for (int k = 0; k < n && ev < 5; k++) if (a[k].day >= from && (a[k].day < next || nu)) { int y = 100 + ev * 70; snprintf(b, sizeof b, "%s", a[k].n); if (b[0] >= 'a' && b[0] <= 'z') b[0] -= 32; p2_line(o, 680, y - 8, 298); l = app_txt(o, &pn_text, PC_TXT, 682, y, 296, 0); lv_label_set_text(l, b); nl_date(a[k].day, b, sizeof b); l = app_txt(o, &pn_small, PC_SOFT, 682, y + 27, 296, 0); lv_label_set_text(l, b); ev++; }
 +    if (!ev) { l = app_txt(o, &pn_text, PC_SOFT, 682, 100, 296, 0); lv_label_set_text(l, "Geen bijzondere dagen"); }
 +}
 +static void ka_go(lv_event_t * e) { int s = (int)(intptr_t)lv_event_get_user_data(e); if (!s) { time_t n = time(NULL); struct tm m; localtime_r(&n, &m); g_ka.y = m.tm_year + 1900; g_ka.m = m.tm_mon; } else { g_ka.m += s; if (g_ka.m > 11) { g_ka.m = 0; g_ka.y++; } if (g_ka.m < 0) { g_ka.m = 11; g_ka.y--; } } ka_fill(); }
@@ -2315,7 +2320,7 @@ index 0000000..56c256b
 +}
 diff --git a/lvgl_ui_recovered/src/apps6.inc b/lvgl_ui_recovered/src/apps6.inc
 new file mode 100644
-index 0000000..366138a
+index 0000000..d7fb57a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps6.inc
 @@ -0,0 +1,119 @@
@@ -2357,7 +2362,7 @@ index 0000000..366138a
 +static void kj_save(void) { FILE * f = fopen(DATA_DIR "/pano_klus.new", "w"); if (!f) return; for (int i = 0; i < g_kidn; i++) fprintf(f, "%d %d %s\n", g_kid[i].s, g_kid[i].full, g_kid[i].n); if (fclose(f) == 0) rename(DATA_DIR "/pano_klus.new", DATA_DIR "/pano_klus.txt"); }
 +static void kj_fill(void);
 +static void kj_name(const char * t) { if (g_kidn < KL_N) { snprintf(g_kid[g_kidn].n, 24, "%.14s", t); g_kid[g_kidn].s = g_kid[g_kidn].full = 0; g_kidn++; kj_save(); kj_fill(); } }
-+static void kj_add(lv_event_t * e) { (void)e; kb_open("Hoe heet je?", kj_name); }
++static void kj_add(lv_event_t * e) { (void)e; if (g_kidn >= KL_N) { gz_zeg("Er is plek voor vier kaarten", "Haal er eerst een weg"); return; } kb_open("Hoe heet je?", kj_name); }
 +static void kj_btn(lv_event_t * e) {
 +    int v = (int)(intptr_t)lv_event_get_user_data(e), i = v / 4, w = v % 4; if (i >= g_kidn || kd_on()) return;
 +    if (w == 0) { if (g_kid[i].s < 10) { if (++g_kid[i].s == 10) { char t_[60]; snprintf(t_, sizeof t_, "%.20s heeft een volle kaart!", g_kid[i].n); ml_note(ML_FKLUS, t_, "Tien sterren verdiend met klusjes", 12); } } else { g_kid[i].s = 0; g_kid[i].full++; } } else if (w == 1) { if (g_kid[i].s > 0) g_kid[i].s--; else { memmove(&g_kid[i], &g_kid[i + 1], sizeof g_kid[0] * (size_t)(g_kidn - i - 1)); g_kidn--; } }
@@ -2440,10 +2445,10 @@ index 0000000..366138a
 +}
 diff --git a/lvgl_ui_recovered/src/apps7.inc b/lvgl_ui_recovered/src/apps7.inc
 new file mode 100644
-index 0000000..76619d3
+index 0000000..30189d3
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps7.inc
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,54 @@
 +/* apps7.inc (part of wxbg.c): the phone. pwa_server.c serves the page /thuis (behind the same login as the rest); what it
 + * sends is queued here and carried out by the screen itself, so two threads never work on the same thing. */
 +#define WQ_N 24
@@ -2465,16 +2470,21 @@ index 0000000..76619d3
 +}
 +static size_t web_js(char * o, size_t n, const char * s) { size_t k = 0; if (n < 8) return 0; o[k++] = '"'; for (; *s && k + 3 < n; s++) { if (*s == '"' || *s == '\\') o[k++] = '\\'; if ((unsigned char)*s >= 32) o[k++] = *s; } o[k++] = '"'; o[k] = 0; return k; }
 +static size_t ml_web(char * o, size_t n); static void naam_set(const char * t);
++/* what the phone page reads: a copy, made on the screen's thread, so a word is never half old and half new */
++static struct { char note[90], own[BO_OWN][64], roep[sizeof g_roep]; unsigned bo; } g_wv;
++static void web_kopie(void) { pthread_mutex_lock(&g_wm); snprintf(g_wv.note, sizeof g_wv.note, "%s", g_note.t); snprintf(g_wv.roep, sizeof g_wv.roep, "%s", g_roep); memcpy(g_wv.own, g_boo, sizeof g_wv.own); g_wv.bo = g_bo; pthread_mutex_unlock(&g_wm); }
 +int wxbg_web_json(char * o, size_t n) {
-+    size_t k = (size_t)snprintf(o, n, "{\"mee\":%d,\"t\":\"%.1f°\",\"note\":", settings.pwa_login_enabled ? wxbg_mee() : -1, toon_state.indoor_temp); for (char * p = o; *p; p++) if (*p == '.') { *p = ','; break; }
-+    k += web_js(o + k, n - k, g_note.t); k += (size_t)snprintf(o + k, n - k, ",\"bo\":[");
-+    for (int i = 0; i < BO_N && k + 60 < n; i++) k += (size_t)snprintf(o + k, n - k, "%s[\"%s\",%d]", i ? "," : "", BO[i], (int)(g_bo >> i & 1)); k += (size_t)snprintf(o + k, n - k, "],\"own\":[");
-+    for (int i = 0; i < BO_OWN && k + 80 < n; i++) { if (i) o[k++] = ','; k += web_js(o + k, n - k, g_boo[i]); } k += (size_t)snprintf(o + k, n - k, "],\"fo\":["); { char p[80]; int c = 0; for (int i = 0; i < 24 && k + 8 < n; i++) if (wxbg_photo_path(i, p, sizeof p)) k += (size_t)snprintf(o + k, n - k, "%s%d", c++ ? "," : "", i); } k += (size_t)snprintf(o + k, n - k, "],\"nm\":"); k += web_js(o + k, n - k, g_roep); k += (size_t)snprintf(o + k, n - k, ",\"ml\":["); k += ml_web(o + k, n - k - 4); k += (size_t)snprintf(o + k, n - k, "]}"); return (int)k;
++    pthread_mutex_lock(&g_wm); __typeof__(g_wv) v = g_wv; pthread_mutex_unlock(&g_wm);
++    char tg[16]; const int in = t10(toon_state.indoor_temp); if (in) snprintf(tg, sizeof tg, "%s%d.%d°", T10(in)); else snprintf(tg, sizeof tg, "--");
++    size_t k = (size_t)snprintf(o, n, "{\"mee\":%d,\"t\":\"%s\",\"note\":", settings.pwa_login_enabled ? wxbg_mee() : -1, tg); for (char * p = o; *p; p++) if (*p == '.') { *p = ','; break; }
++    k += web_js(o + k, n - k, v.note); k += (size_t)snprintf(o + k, n - k, ",\"bo\":[");
++    for (int i = 0; i < BO_N && k + 60 < n; i++) k += (size_t)snprintf(o + k, n - k, "%s[\"%s\",%d]", i ? "," : "", BO[i], (int)(v.bo >> i & 1)); k += (size_t)snprintf(o + k, n - k, "],\"own\":[");
++    for (int i = 0; i < BO_OWN && k + 80 < n; i++) { if (i) o[k++] = ','; k += web_js(o + k, n - k, v.own[i]); } k += (size_t)snprintf(o + k, n - k, "],\"fo\":["); { char p[80]; int c = 0; for (int i = 0; i < 24 && k + 8 < n; i++) if (wxbg_photo_path(i, p, sizeof p)) k += (size_t)snprintf(o + k, n - k, "%s%d", c++ ? "," : "", i); } k += (size_t)snprintf(o + k, n - k, "],\"nm\":"); k += web_js(o + k, n - k, v.roep); k += (size_t)snprintf(o + k, n - k, ",\"ml\":["); k += ml_web(o + k, n - k - 4); k += (size_t)snprintf(o + k, n - k, "]}"); return (int)k;
 +}
 +static void web_run(void) {                       /* once a second, on the screen's own thread */
-+    static int ld; if (!ld) { ld = 1; bo_load(); } mk_tik(); if (!g_wqn) return; int list = 0; pthread_mutex_lock(&g_wm);
++    static int ld; if (!ld) { ld = 1; bo_load(); } mk_tik(); if (!__atomic_load_n(&g_wqn, __ATOMIC_RELAXED)) { web_kopie(); return; } int list = 0; pthread_mutex_lock(&g_wm);
 +    for (int i = 0; i < g_wqn; i++) { const char * k = g_wq[i].k, * v = g_wq[i].v; int a = -1, b = 0;
-+        if (!strcmp(k, "note")) { note_set(v); if (g_bf.r) bf_show(); if (v[0]) { ui_wake_now(); char q_[60]; snprintf(q_, sizeof q_, "%.55s", v); ml_note(ML_FBRIEF, q_, "Een briefje vanaf een telefoon", 0); } }
++        if (!strcmp(k, "note")) { note_set(v); if (g_bf.r) bf_show(); if (v[0]) { ui_wake_now(); char q_[60]; snprintf(q_, sizeof q_, "%.55s", v); web_clean(q_); ml_note(ML_FBRIEF, q_, "Een briefje vanaf een telefoon", 0); } }
 +        else if (!strcmp(k, "naam")) naam_set(v);
 +        else if (!strcmp(k, "bo") && sscanf(v, "%d %d", &a, &b) == 2 && a >= 0 && a < BO_N) { if (b) g_bo |= 1u << a; else g_bo &= ~(1u << a); list = 1; }
 +        else if (!strcmp(k, "own") && v[0]) { for (int j = 0; j < BO_OWN; j++) if (!g_boo[j][0]) { snprintf(g_boo[j], sizeof g_boo[0], "%.24s", v); web_clean(g_boo[j]); list = 1; break; } }
@@ -2630,7 +2640,7 @@ index 0000000..29c0785
 +}
 diff --git a/lvgl_ui_recovered/src/art.inc b/lvgl_ui_recovered/src/art.inc
 new file mode 100644
-index 0000000..d2e0a50
+index 0000000..9cf64bd
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/art.inc
 @@ -0,0 +1,462 @@
@@ -2749,7 +2759,7 @@ index 0000000..d2e0a50
 +static uint8_t g_shk[3][H][W / 4];             /* how much each spot is calmed: home, pages, dim; one value per 4 px */
 +static int g_shw;                               /* the world the shades are for */
 +static void shade_maps(void) {
-+    static int done = -1; if (done == g_blv * 100 + g_shw) return; done = g_blv * 100 + g_shw; const int tall = g_shw == WD_UT || g_shw == WD_GR || g_shw == WD_MA || g_shw == WD_NI; const box_t bb = blk_at(B_BUITEN);      /* a tower stands behind the weather */ const int ago = g_bl[B_AGENDA].on, kto = g_bl[B_KETEL].on; g_bl[B_AGENDA].on = g_bl[B_KETEL].on = 0; const int std = blk_std(); g_bl[B_AGENDA].on = ago; g_bl[B_KETEL].on = kto; const box_t ab = blk_at(B_AGENDA), kb = blk_at(B_KETEL); box_t t[6]; int nt = 0;
++    static int done = -1; if (done == g_blv * 100 + g_shw) return; done = g_blv * 100 + g_shw; const int tall = g_shw == WD_UT || g_shw == WD_GR || g_shw == WD_MA || g_shw == WD_NI; const box_t bb = blk_at(B_BUITEN);      /* a tower stands behind the weather */ const int ago = g_bl[B_AGENDA].on, kto = g_bl[B_KETEL].on, std = blk_std_(1);      /* this is the painter's thread: never touch the blocks themselves */ const box_t ab = blk_at(B_AGENDA), kb = blk_at(B_KETEL); box_t t[6]; int nt = 0;
 +    static const unsigned char TX[6] = { B_KLOK, B_ZIN, B_REGEL, B_BUITEN, B_AGENDA, B_KETEL }; if (!std) for (int i = 0; i < 6; i++) if (g_bl[TX[i]].on) t[nt++] = blk_at(TX[i]);
 +    const box_t th = blk_at(B_THERMO); const float tx = th.x + 160, ty = th.y + 181, ron = g_bl[B_THERMO].on ? 1 : 0;
 +    for (int y = 0; y < H + 7; y += 8) for (int x4 = 0; x4 < W / 4; x4++) {
@@ -3098,7 +3108,7 @@ index 0000000..d2e0a50
 +}
 diff --git a/lvgl_ui_recovered/src/auto.inc b/lvgl_ui_recovered/src/auto.inc
 new file mode 100644
-index 0000000..65b714a
+index 0000000..87079d3
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/auto.inc
 @@ -0,0 +1,168 @@
@@ -3264,7 +3274,7 @@ index 0000000..65b714a
 +      if (need < 1) { l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, "Vol genoeg"); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, "Laden hoeft nu niet"); }
 +      else if (settings.dyn_elec && ep_cheapest(hrs, &at, &p)) { char e2[8]; au_hm(at, h, sizeof h); au_hm(at + hrs * 3600L, e2, sizeof e2); int now_ = at <= (long)nw; snprintf(b, sizeof b, now_ ? "Nu is het goedkoop" : "Goedkoopst: %s tot %s", h, e2); l = app_txt(z, lv_txt_get_width(b, (uint32_t)strlen(b), &pn_title, 0, 0) > 304 ? &pn_text : &pn_title, 0x9dffc4, 22, 14, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "Tot %.0f%% kost dan ongeveer %s", to, euro(q, sizeof q, need * p)); l = app_txt(z, &pn_text, PC_TXT, 22, 54, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "%.0f kWh, uitgaande van %.1f kW", need, kw); comma(b); l = app_txt(z, &pn_small, PC_SOFT, 22, 92, 304, 0); lv_label_set_text(l, b); }
 +      else if (cap > 0) { snprintf(b, sizeof b, "Tot %.0f%%: %s", to, euro(q, sizeof q, need * stroom_gem())); l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "%.0f kWh thuis laden", need); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, b); snprintf(b, sizeof b, "Ongeveer %d uur met %.1f kW", hrs, kw); comma(b); l = app_txt(z, &pn_small, PC_SOFT, 22, 92, 304, 0); lv_label_set_text(l, b); } }
-+    { long a = (long)nw - (c.ts ? c.ts : c.at); if (err == 2) snprintf(b, sizeof b, "Ford vraagt opnieuw je toestemming. Tik op Beheren."); else if (a < 90) snprintf(b, sizeof b, "Van Ford, net binnen"); else if (a < 5400) snprintf(b, sizeof b, "Van Ford, %ld minuten geleden", a / 60); else if (a < 172800) snprintf(b, sizeof b, "Van Ford, %ld uur geleden. Een slapende auto meldt zich zelden.", a / 3600); else snprintf(b, sizeof b, "Van Ford, %ld dagen geleden", a / 86400); l = app_txt(o, &pn_small, err == 2 ? 0xffb27a : PC_SOFT, 47, 482, 700, 0); lv_label_set_text(l, b); } pill(o, 838, 458, 140, 50, "Beheren", au_man, 0);
++    { long a = (long)nw - (c.ts ? c.ts : c.at); if (err == 2) snprintf(b, sizeof b, "Ford vraagt opnieuw je toestemming. Tik op Beheren."); else if (a < 90) snprintf(b, sizeof b, "Van Ford, net binnen"); else if (a < 5400) snprintf(b, sizeof b, "Van Ford, %ld %s geleden", a / 60, mv(a / 60, "minuut", "minuten")); else if (a < 172800) snprintf(b, sizeof b, "Van Ford, %ld uur geleden. Een slapende auto meldt zich zelden.", a / 3600); else snprintf(b, sizeof b, "Van Ford, %ld dagen geleden", a / 86400); l = app_txt(o, &pn_small, err == 2 ? 0xffb27a : PC_SOFT, 47, 482, 700, 0); lv_label_set_text(l, b); } pill(o, 838, 458, 140, 50, "Beheren", au_man, 0);
 +}
 +static void au_tick(lv_timer_t * t) { (void)t; au_want(); time_t q = time(NULL); struct tm m; localtime_r(&q, &m); if (g_au.seen != g_carv || g_au.min != m.tm_min) au_fill(); }
 +static void au_del(lv_event_t * e) { (void)e; if (g_au.tm) lv_timer_del(g_au.tm); a11_free(&g_au.im); memset(&g_au, 0, sizeof g_au); g_au.have = -1; g_aur = NULL; }
@@ -3452,7 +3462,7 @@ index a4ec641..b228cfe 100644
              if (rf == 0 && f > 0.0f && f < 110.0f)
 diff --git a/lvgl_ui_recovered/src/budget.inc b/lvgl_ui_recovered/src/budget.inc
 new file mode 100644
-index 0000000..938303d
+index 0000000..3573dae
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/budget.inc
 @@ -0,0 +1,56 @@
@@ -3475,13 +3485,13 @@ index 0000000..938303d
 +        if (g) mb_gas(g_mbw[g].nu, rest, d[g], w, 28, er_gas_deel(dn + 1, dn + 1 + over), over, &g_mbw[g].p); else er_prognose(g_mbw[g].nu, rest, d[g], 28, over, &g_mbw[g].p); }
 +}
 +static const char * const MB_N[2] = { "Stroom", "Gas" }; static const uint32_t MB_C[5] = { 0xa9c8ff, 0x9dffc4, 0xffe08a, 0xffb27a, 0xff8f80 };
-+static void mb_heel(double v, char * o, size_t n) { snprintf(o, n, v < 0 ? "-€ %.0f" : "€ %.0f", fabs(v)); }
++static void mb_heel(double v, char * o, size_t n) { snprintf(o, n, v <= -0.5 ? "-€ %.0f" : "€ %.0f", fabs(v)); }
 +/* once in half an hour, in the daytime: is there something to tell? */
 +static void mb_melden(void) {
 +    mb_lees(); if (g_mb.b[0] < 0 && g_mb.b[1] < 0) return; time_t q = time(NULL); struct tm m; localtime_r(&q, &m); if (m.tm_year < 126 || m.tm_hour < 8 || m.tm_hour >= 22) return; const int ym = (m.tm_year + 1900) * 100 + m.tm_mon + 1, dagen = er_maand_dagen(m.tm_year + 1900, m.tm_mon + 1); if (g_mb.maand != ym) { g_mb.maand = ym; g_mb.al[0] = g_mb.al[1] = 0; mb_bewaar(); } mb_reken(); if (!g_e2x.meld) return;
 +    for (int g = 0; g < 2; g++) { const int k = mb_meld(g_mb.b[g], g_mbw[g].nu, &g_mbw[g].p, m.tm_mday, dagen, g_mb.al[g]); if (!k || g_mbw[g].mis > 0.1) continue; char t[60], s[104], a[24], b[24]; const char * nm = g ? "gas" : "stroom"; const int over = dagen - m.tm_mday; mb_heel(g_mb.b[g], b, sizeof b);
 +        if (k == BM_OP) { snprintf(t, sizeof t, "Het budget voor %s is op", nm); if (over) snprintf(s, sizeof s, "%s was voor de hele maand, en er komen nog %d %s", b, over, over == 1 ? "dag" : "dagen"); else snprintf(s, sizeof s, "Op de laatste dag van de maand, dus bijna gehaald"); }
-+        else if (k == BM_80) { mb_heel(g_mb.b[g] - g_mbw[g].nu, a, sizeof a); snprintf(t, sizeof t, "Budget voor %s: vier vijfde is gebruikt", nm); snprintf(s, sizeof s, "Nog %s voor %d dagen", a, over); }
++        else if (k == BM_80) { mb_heel(g_mb.b[g] - g_mbw[g].nu, a, sizeof a); snprintf(t, sizeof t, "Budget voor %s: vier vijfde is gebruikt", nm); snprintf(s, sizeof s, "Nog %s voor %d %s", a, over, mv(over, "dag", "dagen")); }
 +        else { mb_heel(g_mbw[g].p.som, a, sizeof a); snprintf(t, sizeof t, "Het budget voor %s wordt krap", nm); snprintf(s, sizeof s, "Zo wordt het ongeveer %s, je budget is %s", a, b); }
 +        ml_add(ML_STROOM, t, s, 20); g_mb.al[g] |= k; mb_bewaar(); }
 +}
@@ -4053,7 +4063,7 @@ index 0000000..90939d6
 +static void wa_day(lv_event_t * e) { dag_open((int)(intptr_t)lv_event_get_user_data(e)); }
 diff --git a/lvgl_ui_recovered/src/dagb.inc b/lvgl_ui_recovered/src/dagb.inc
 new file mode 100644
-index 0000000..2399e44
+index 0000000..8991e3e
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/dagb.inc
 @@ -0,0 +1,145 @@
@@ -4140,7 +4150,7 @@ index 0000000..2399e44
 +static struct { lv_obj_t * r; } g_iz;
 +static void iz_del(lv_event_t * e) { (void)e; memset(&g_iz, 0, sizeof g_iz); }
 +static void iz_card(lv_obj_t * r, int i, const char * ic, uint32_t c, const char * h, const char * t) { int x = 34 + (i % 2) * 484, y = 86 + (i / 2) * 162; gcard(r, x, y, 472, 150); lv_obj_t * o = card(r, x + 18, y + 20, 52, 52, 26, c, 46); lv_obj_center(pn_lbl(o, &pn_ic28, c, 0, 0, ic)); a11_wrap(r, &pn_title, PC_TXT, x + 86, y + 14, 376, h); const int two = lv_txt_get_width(h, (uint32_t)strlen(h), &pn_title, 0, 0) > 372; lv_obj_t * l = a11_wrap(r, &pn_text, PC_SOFT, x + 87, y + (two ? 86 : 56), 372, t); lv_label_set_text(l, t); }
-+static void hm_txt(int mi, char * o, size_t n) { if (mi < 60) snprintf(o, n, "%d minuten", mi); else if (mi % 60 == 0) snprintf(o, n, "%d uur", mi / 60); else snprintf(o, n, "%d uur en %d min", mi / 60, mi % 60); }
++static void hm_txt(int mi, char * o, size_t n) { if (mi < 60) snprintf(o, n, "%d %s", mi, mv(mi, "minuut", "minuten")); else if (mi % 60 == 0) snprintf(o, n, "%d uur", mi / 60); else snprintf(o, n, "%d uur en %d min", mi / 60, mi % 60); }
 +/* how many tenths the night takes in an hour, from the last night; 0 = not known */
 +static float iz_cool(void) { for (int i = 0; i < g_rn; i++) { time_t t = g_rec[i].ts; struct tm m; localtime_r(&t, &m); if (m.tm_hour != 0 || m.tm_min < 30) continue; int e = i; for (int k = i; k < g_rn && g_rec[k].ts < g_rec[i].ts + 5 * 3600 && !g_rec[k].burn && !gas_at(g_rec[k].ts); k++) { if (k > i && g_rec[k].ts - g_rec[k - 1].ts > 900) break; if (g_rec[k].in < g_rec[e].in) e = k; } float h = (g_rec[e].ts - g_rec[i].ts) / 3600.0f; return h >= 0.9f ? (g_rec[i].in - g_rec[e].in) / 100.0f / h : 0; } return 0; }
 +static void inzicht_open(void) {
@@ -4297,7 +4307,7 @@ index 0000000..9651c9d
 +    if (g_wegen[0]) fprintf(f, "wegen=%s\n", g_wegen); for (int i = 0; i < 4; i++) if (g_ovst[i][0]) fprintf(f, "station=%s\n", g_ovst[i]); for (int i = 0; i < 8; i++) if (g_ovln[i][0]) fprintf(f, "ovlijn=%s\n", g_ovln[i]); if (g_wapunt[0]) fprintf(f, "water=%s\n", g_wapunt); fprintf(f, "waterkaart=%d\n", g_wakaart); }
 diff --git a/lvgl_ui_recovered/src/dier.inc b/lvgl_ui_recovered/src/dier.inc
 new file mode 100644
-index 0000000..b5479d6
+index 0000000..a6b2e6c
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/dier.inc
 @@ -0,0 +1,71 @@
@@ -4320,7 +4330,7 @@ index 0000000..b5479d6
 +/* what it wears: 0 nothing, 1 santa hat, 2 party hat, 3 sunglasses, 4 scarf */
 +static int dier_acc(void) {
 +    time_t t = time(NULL); struct tm m; localtime_r(&t, &m); if (own_today(NULL, 0) || (m.tm_mon == 11 && m.tm_mday == 31) || (m.tm_mon == 0 && m.tm_mday == 1)) return 2; if (m.tm_mon == 11 && m.tm_mday >= 6 && m.tm_mday <= 30) return 1;
-+    float q = weather_state.current_temp; return q >= 20 && g_sc.sky == SKY_CLEAR && g_sc.light > 80 ? 3 : q <= 3 && q > -40 ? 4 : 0;
++    if (!wx_heeft()) return 0; float q = weather_state.current_temp; return q >= 20 && g_sc.sky == SKY_CLEAR && g_sc.light > 80 ? 3 : q <= 3 && q > -40 ? 4 : 0;
 +}
 +static void dier_dress(void) { static const char * const A[5] = { "", "muts", "feest", "bril", "sjaal" }; int a = dier_acc(); if (a == g_di.acc) return; g_di.acc = a; char n[24]; free((void *)g_di.a.data); memset(&g_di.a, 0, sizeof g_di.a); if (a) { snprintf(n, sizeof n, "%s_%s", D_NM[g_di.kind], A[a]); if (lev_dsc(n, &g_di.a, &g_dax, &g_day_)) lv_img_set_src(g_di.ac, &g_di.a); } dier_pose(g_di.pose); }
 +static int dier_asleep(void) { time_t t = time(NULL); struct tm m; localtime_r(&t, &m); return m.tm_hour >= 23 || m.tm_hour < 6 || toon_state.active_state == 2; }
@@ -4340,7 +4350,7 @@ index 0000000..b5479d6
 +    say_rain(a, sizeof a); if (!strncmp(a, "Regen tot", 9) || !strncmp(a, "Droog tot", 9)) if (turn % 3) { snprintf(o, n, "%s %s. %s", hi, a, a[0] == 'R' ? "Ik blijf lekker binnen." : "Neem een paraplu mee."); return; }
 +    if (toon_state.humidity > 70) { snprintf(o, n, "%s Het is hier wel erg vochtig.", hi); return; }
 +    if (turn % 3 == 0 && next_day(b, sizeof b, &k) && k > 0 && k < 60) { snprintf(o, n, "%s Nog %d %s tot %s.", hi, k, k == 1 ? "nachtje" : "nachtjes", b); return; }
-+    if (weather_state.current_temp <= 1) { char g[32]; snprintf(o, n, "%s Brr, %s buiten. Kruip bij me.", hi, gr_txt(g, sizeof g, weather_state.current_temp)); return; }
++    if (wx_heeft() && weather_state.current_temp <= 1) { char g[32]; snprintf(o, n, "%s Brr, %s buiten. Kruip bij me.", hi, gr_txt(g, sizeof g, weather_state.current_temp)); return; }
 +    static const char * const S[4] = { "Fijn, een aai!", "Wat een mooi uitzicht hebben we.", "Ik hou alles in de gaten.", "Alles is in orde in huis." }; snprintf(o, n, "%s %s", hi, S[turn % 4]);
 +}
 +static void dier_tick(lv_timer_t * t) {
@@ -4605,7 +4615,7 @@ index 0000000..81d5a2e
 +}
 diff --git a/lvgl_ui_recovered/src/energie2.inc b/lvgl_ui_recovered/src/energie2.inc
 new file mode 100644
-index 0000000..08cd4c8
+index 0000000..003f36d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/energie2.inc
 @@ -0,0 +1,348 @@
@@ -4741,7 +4751,7 @@ index 0000000..08cd4c8
 +static struct { lv_obj_t * r, * box, * tab[4], * hv, * hs, * nv[4], * ns[4], * nn[4], * fv[6], * kp[4], * im, * dot[4][E2_LP]; lv_timer_t * tm; lv_img_dsc_t d; int pg, per, nf, fid[6], fs[6], seen, sleutel, loop[4], tik; uint32_t paint; float ph[4]; float px[4][65], py[4][65]; float w[4], huis, aan[3]; int heb[4], cx[4], cy[4], hx, hy, hr, zon, terug; char mis[100]; int soort; } g_e2;
 +static void e2_fill(void); static void e2_redo(void * u) { (void)u; if (g_e2.r) e2_fill(); }
 +static void e2_pg(lv_event_t * e) { g_e2.pg = (int)(intptr_t)lv_event_get_user_data(e); g_e2.mis[0] = 0; lv_async_call(e2_redo, NULL); }
-+static void e2_eur(double v, char * o, size_t n) { if (fabs(v) >= 99.5) snprintf(o, n, "€ %.0f", v); else snprintf(o, n, "€ %.2f", v); comma(o); }
++static void e2_eur(double v, char * o, size_t n) { if (fabs(v) < 0.005) v = 0; const char * m = v < 0 ? "-" : ""; snprintf(o, n, fabs(v) >= 99.5 ? "%s€ %.0f" : "%s€ %.2f", m, fabs(v)); comma(o); }
 +static void e2_hoev(double v, int gas, char * o, size_t n) { const char * u = gas ? "m³" : "kWh"; if (fabs(v) >= 99.95) snprintf(o, n, "%.0f %s", v, u); else snprintf(o, n, "%.1f %s", fabs(v) < 0.05 ? 0 : v, u); comma(o); }
 +static void e2_stip(lv_obj_t * o, int x, int y, int s) { lv_obj_t * c = card(o, x, y, 11, 11, 6, E2_SC[s], s == S_GEM ? 255 : 0); if (s != S_GEM) { lv_obj_set_style_border_width(c, s == S_BER ? 3 : 2, 0); lv_obj_set_style_border_color(c, lv_color_hex(E2_SC[s]), 0); } if (s == S_VOOR) card(c, 1, 1, 5, 5, 3, E2_SC[s], 255); }      /* full: measured; a ring: worked out; a ring with a heart: expected */
 +static void e2_soort(lv_obj_t * o, int x, int y, int s, const char * t) { e2_stip(o, x, y + 5, s); pn_lbl(o, &pn_small, PC_SOFT, x + 18, y, t ? t : E2_SN[s]); }
@@ -4826,7 +4836,7 @@ index 0000000..08cd4c8
 +    for (int i = 0; i < 3; i++) { gcard(o, 34, y, 956, i == 1 ? 156 : 92); e2_stip(o, 58, y + 23, i + 1); pn_lbl(o, &pn_title, PC_TXT, 82, y + 10, K[i]);
 +        if (i != 1) snprintf(b, sizeof b, "%s", U[i]); else if (g_e2.zon) snprintf(b, sizeof b, "Zelf gebruikt is wat je opwekt min wat er teruggaat. Zelfvoorzienend is welk deel van je verbruik van je eigen dak kwam. %sNetto is wat er binnenkwam min wat er terugging. Het verbruik van je huis volgt uit net en zon samen.", g_e2k[E2_ZON] == 2 ? "Opgewekt is het vermogen van je panelen, opgeteld. " : ""); else snprintf(b, sizeof b, "De kosten zijn de gemeten hoeveelheden maal de prijs uit je contract%s. Vaste kosten zitten daar niet in.", c->dyn ? ", per uur" : "");
 +        a11_wrap(o, &pn_text, PC_SOFT, 270, y + 14, 690, b); y += i == 1 ? 166 : 102; }
-+    if (g_e2.zon) { const int s = c->saldeer_tot; snprintf(b, sizeof b, "Tot %d-%d-%d wordt teruglevering in de kosten verrekend tegen je eigen stroomprijs. Daarna geldt alleen de vergoeding van je leverancier.", s % 100, s / 100 % 100, s / 10000); a11_wrap(o, &pn_text, PC_SOFT, 48, y + 6, 700, b); } pill(o, 810, 462, 180, 50, "Terug", e2_pg, E2_NU);
++    if (g_e2.zon) { const int s = c->saldeer_tot; snprintf(b, sizeof b, er_saldeert(c, ymd_of(time(NULL))) ? "Tot %d-%d-%d wordt teruglevering in de kosten verrekend tegen je eigen stroomprijs. Daarna geldt alleen de vergoeding van je leverancier." : "Sinds %d-%d-%d telt teruglevering in de kosten mee voor de vergoeding van je leverancier. Daarvoor werd het verrekend tegen je eigen stroomprijs.", s % 100, s / 100 % 100, s / 10000); a11_wrap(o, &pn_text, PC_SOFT, 48, y + 6, 700, b); } pill(o, 810, 462, 180, 50, "Terug", e2_pg, E2_NU);
 +}
 +
 +/* ---------- Vergelijken ---------- */
@@ -4839,7 +4849,7 @@ index 0000000..08cd4c8
 +    for (int i = 0; i < 5; i++) { if (R[i].r >= 0) { a[i] = e2_som(R[i].r, p.van, p.tot, &ga[i]); w[i] = e2_som(R[i].r, p.pvan, p.ptot, &gw[i]); } else { const e2_geld_t x = e2_kost(p.van, p.tot, 0), z = e2_kost(p.pvan, p.ptot, 0); a[i] = e2_tel(&x); w[i] = e2_tel(&z); ga[i] = x.gemist; gw[i] = z.gemist; } if (isnan(a[i]) || (i > 1 && i < 4 && !e2_zon())) continue; if (i == 4 && ga[i] > 0.3) continue; rij[n++] = i; if (gw[i] <= 0.1 && !isnan(w[i])) { enig = 1; if (gw[i] > slecht) slecht = gw[i]; } if (ga[i] > slecht) slecht = ga[i]; }
 +    if (!n) { laad(o, 512, 250, g_e2busy ? "Je verbruik wordt opgezocht" : "Hier is nog niets te vergelijken. Zodra er een dag gemeten is, staat het hier.", g_e2busy); return; }
 +    /* in one sentence */
-+    { const int k = rij[0]; const double d = a[k] - w[k]; if (gw[k] > 0.1 || isnan(w[k])) snprintf(b, sizeof b, "Van %s is nog te weinig bekend", n2); else if (fabs(d) < 0.03 * fabs(w[k])) snprintf(b, sizeof b, "Net zoveel stroom als %s", n2); else { e2_hoev(fabs(d), 0, c1, sizeof c1); snprintf(b, sizeof b, "%s %s stroom dan %s", c1, d < 0 ? "minder" : "meer", n2); } lv_obj_t * l = app_txt(o, &pn_title, PC_TXT, 516, 8, 464, 1); lv_label_set_text(l, b); }
++    { const int k = rij[0]; const double d = a[k] - w[k]; if (gw[k] > 0.1 || isnan(w[k])) snprintf(b, sizeof b, "Van %s is nog te weinig bekend", n2); else if (fabs(d) < 0.03 * fabs(w[k])) snprintf(b, sizeof b, "Net zoveel %s als %s", k == 1 ? "gas" : k ? "opgewekt" : "stroom", n2); else { e2_hoev(fabs(d), k == 1, c1, sizeof c1); snprintf(b, sizeof b, "%s %s %s dan %s", c1, d < 0 ? "minder" : "meer", k == 1 ? "gas" : k ? "opgewekt" : "stroom", n2); } lv_obj_t * l = app_txt(o, &pn_title, PC_TXT, 516, 8, 464, 1); lv_label_set_text(l, b); }
 +    const int rh = n > 4 ? 76 : 86, y0 = 72; for (int i = 0; i < n; i++) { const int k = rij[i], y = y0 + i * rh, ok = gw[k] <= 0.1 && !isnan(w[k]); double mx = fabs(a[k]); if (ok && fabs(w[k]) > mx) mx = fabs(w[k]); if (mx < 0.01) mx = 0.01; if (i) card(o, 48, y - 6, 928, 1, 0, 0xffffff, 34); if (k == 4) { e2_eur(a[k], c1, sizeof c1); if (ok) e2_eur(w[k], c2, sizeof c2); } else { e2_hoev(a[k], k == 1, c1, sizeof c1); if (ok) e2_hoev(w[k], k == 1, c2, sizeof c2); }
 +        lv_obj_t * l = app_txt(o, &pn_text, PC_TXT, 48, y + 4, 200, 0); lv_label_set_text(l, R[k].n); e2_soort(o, 49, y + 34, k == 4 || g_e2k[R[k].r] == 2 ? S_BER : S_GEM, NULL); const int B = 330, wa = 6 + (int)(fabs(a[k]) / mx * B), ww = ok ? 6 + (int)(fabs(w[k]) / mx * B) : 0; card(o, 260, y + 8, wa, 18, 9, R[k].c, 255); if (ok) card(o, 260, y + 38, ww, 12, 6, 0xffffff, 110);
 +        l = app_txt(o, &pn_title, PC_TXT, 616, y - 3, 170, 0); lv_label_set_text(l, c1); l = app_txt(o, &pn_text, PC_SOFT, 617, y + 31, 210, 0); if (ok) snprintf(b, sizeof b, "%s", c2); else snprintf(b, sizeof b, "%s niet bekend", n2); lv_label_set_text(l, b);
@@ -4863,7 +4873,7 @@ index 0000000..08cd4c8
 +        snprintf(b, sizeof b, "Naar het gemiddelde van de laatste %d dagen. Acht van de tien keer valt het binnen de marge. %s", p.dagen, isnan(vast) ? "Alleen verbruik, zonder vaste kosten." : "Met vaste kosten en belastingvermindering."); a11_wrap(o, &pn_small, PC_SOFT, 61, 234, 508, b);
 +    } else { const int w = !isnan(tot) && g_e2mis < 0.9; if (w) { e2_eur(tot, e1, sizeof e1); pn_lbl(o, &pn_big, PC_TXT, 60, 70, e1); pn_lbl(o, &pn_text, PC_SOFT, 61, 126, g_e2mis > 0.02 ? "voor zover gemeten in deze maand" : "tot nu toe in deze maand"); } a11_wrap(o, &pn_text, PC_SOFT, 60, w ? 176 : 70, 500, g_e2busy ? "Je verbruik wordt opgezocht." : (c->dyn || c->dyn_gas) && ep_busy() ? "De uurprijzen van deze maand worden opgehaald." : g_e2mis > 0.1 ? "Van deze maand is te weinig bekend om te zeggen waar hij op uitkomt. Volgende maand wel." : "Na drie hele dagen meten kan ik zeggen waar de maand op uitkomt."); }
 +    e2_jaar_t j; const int jo = e2_jaar(&j); gcard(o, 610, 4, 380, 300); pn_lbl(o, &pn_title, PC_TXT, 634, 18, "Twaalf maanden vooruit");
-+    if (jo) { snprintf(b, sizeof b, "€ %.0f", floor(j.som / 10 + 0.5) * 10); l = pn_lbl(o, &pn_big, PC_TXT, 632, 62, b); snprintf(b, sizeof b, "of € %.0f meer of minder", floor(j.marge / 10 + 0.5) * 10); pn_lbl(o, &pn_text, PC_SOFT, 634, 114, b); if (j.manier == 1) snprintf(b, sizeof b, "Je verbruik van het afgelopen jaar, met %s.", c->dyn ? "de prijzen van de laatste vier weken" : "je prijs van nu"); else snprintf(b, sizeof b, "Een ruwe schatting uit %d dagen, met een gemiddeld Nederlands jaar voor het gas.", j.dagen); a11_wrap(o, &pn_small, PC_SOFT, 635, 148, 336, b);
++    if (jo) { snprintf(b, sizeof b, j.som < -5 ? "-€ %.0f" : "€ %.0f", fabs(floor(j.som / 10 + 0.5) * 10)); l = pn_lbl(o, &pn_big, PC_TXT, 632, 62, b); snprintf(b, sizeof b, "of € %.0f meer of minder", floor(j.marge / 10 + 0.5) * 10); pn_lbl(o, &pn_text, PC_SOFT, 634, 114, b); if (j.manier == 1) snprintf(b, sizeof b, "Je verbruik van het afgelopen jaar, met %s.", c->dyn ? "de prijzen van de laatste vier weken" : "je prijs van nu"); else snprintf(b, sizeof b, "Een ruwe schatting uit %d dagen, met een gemiddeld Nederlands jaar voor het gas.", j.dagen); a11_wrap(o, &pn_small, PC_SOFT, 635, 148, 336, b);
 +        if (!isnan(j.zonder) && j.zonder > 5) { card(o, 634, 206, 332, 1, 0, 0xffffff, 46); snprintf(b, sizeof b, "Zonder salderen: € %.0f erbij", j.zonder); pn_lbl(o, &pn_text, 0xffd98a, 634, 216, b); a11_wrap(o, &pn_small, PC_SOFT, 635, 244, 336, er_saldeert(c, ymd_of(q)) ? "Zoveel per jaar, zodra salderen stopt. Zelf gebruiken wordt dan meer waard." : "Zoveel per jaar. Zelf gebruiken is nu meer waard."); } else a11_wrap(o, &pn_small, PC_SOFT, 635, 222, 336, c->vast >= 0 ? "Met vaste kosten en belastingvermindering." : "Alleen verbruik. Vul bij Contract je vaste kosten in voor het hele bedrag."); }
 +    else a11_wrap(o, &pn_text, PC_SOFT, 634, 70, 336, g_e2.zon || e2_zon() ? "Met zonnepanelen verschilt elk seizoen. Na een heel jaar meten staat hier wat je kunt verwachten." : "Na twee weken meten staat hier een eerste schatting, na een jaar een goede.");
 +    gcard(o, 34, 318, 956, 88); pn_lbl(o, &pn_title, PC_TXT, 60, 328, "Jouw doel voor een maand"); if (g_e2x.doel < 0) { pn_lbl(o, &pn_text, PC_SOFT, 61, 366, "Kies een bedrag, dan kijkt de Toon mee."); chip_on(pill(o, 790, 336, 176, 52, "Doel kiezen", e2_doel, 5), 1); } else { if (!ok) snprintf(b, sizeof b, "Ik kijk mee zodra er genoeg gemeten is."); else if (p.som + p.marge < g_e2x.doel) snprintf(b, sizeof b, "Dat gaat lukken."); else if (p.som - p.marge > g_e2x.doel) { e2_eur(p.som - g_e2x.doel, e2, sizeof e2); snprintf(b, sizeof b, "Zo kom je ongeveer %s hoger uit.", e2); } else snprintf(b, sizeof b, "Het wordt spannend."); pn_lbl(o, &pn_text, !ok ? PC_SOFT : p.som + p.marge < g_e2x.doel ? 0x9dffc4 : p.som - p.marge > g_e2x.doel ? 0xffb27a : 0xffe08a, 61, 366, b); pill(o, 560, 336, 60, 52, "–", e2_doel, -5); snprintf(b, sizeof b, "€ %.0f", g_e2x.doel); e2_mid(o, &pn_title, PC_TXT, 690, 344, 130, b); pill(o, 760, 336, 60, 52, "+", e2_doel, 5); pill(o, 840, 336, 126, 52, "Geen doel", e2_doel, 0); }
@@ -5632,7 +5642,7 @@ index 0000000..229aa70
 +}
 diff --git a/lvgl_ui_recovered/src/freetoon.inc b/lvgl_ui_recovered/src/freetoon.inc
 new file mode 100644
-index 0000000..1d1b632
+index 0000000..e96c1fd
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/freetoon.inc
 @@ -0,0 +1,51 @@
@@ -5654,7 +5664,7 @@ index 0000000..1d1b632
 +#else
 +    char b[80]; FILE * p = uz_prep() ? bg_popen("sh " UZ_W "/uzwerk.sh ftkijk 0 0 2>/dev/null", "r") : NULL; if (p) { while (fgets(b, sizeof b, p)) if (!strncmp(b, "OK ", 3)) { snprintf(v, sizeof v, "%.20s", b + 3); v[strcspn(v, "\r\n")] = 0; } bg_pclose(p); }
 +#endif
-+    snprintf(g_ftv.nieuw, sizeof g_ftv.nieuw, "%s", v); g_ftv.st = ftv_num(v) ? 2 : 3; g_ftvb = 0; return NULL;
++    snprintf(g_ftv.nieuw, sizeof g_ftv.nieuw, "%s", v); __atomic_store_n(&g_ftv.st, ftv_num(v) ? 2 : 3, __ATOMIC_RELEASE); g_ftvb = 0; return NULL;
 +}
 +static void ftv_vraag(void) { if (g_ftvb) return; g_ftvb = 1; g_ftv.st = 1; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 128 * 1024); if (pthread_create(&t, &a, ftv_kijk, NULL) == 0) pthread_detach(t); else { g_ftvb = 0; g_ftv.st = 3; } pthread_attr_destroy(&a); }
 +static void vt2_del(lv_event_t * e) { (void)e; if (g_vt2.tm) lv_timer_del(g_vt2.tm); memset(&g_vt2, 0, sizeof g_vt2); }
@@ -5682,7 +5692,7 @@ index 0000000..1d1b632
 +    gcard(o, 518, 76, 472, 330); pn_lbl(o, &pn_big, PC_TXT, 542, 94, g_vt2.vraag ? "Weet je het zeker?" : "Voorgoed terug");
 +    a11_wrap(o, &pn_text, PC_SOFT, 544, 154, 420, g_vt2.vraag ? "Het scherm wordt dat van FreeToon. Uitzicht terughalen kan daarna alleen vanaf een computer of in de shell: sh /mnt/data/uitzicht-terug.sh" : "FreeToon blijft staan, zonder Uitzicht. Je briefjes, lijstjes en foto's worden bewaard, en Uitzicht zelf ook, voor als je je bedenkt.");
 +    if (g_vt2.vraag) { chip_on(pill(o, 542, 334, 236, 50, "Ja, naar FreeToon", vt2_tap, 2), 1); pill(o, 790, 334, 176, 50, "Toch niet", vt2_tap, 3); } else pill(o, 542, 334, 300, 50, "Terug naar FreeToon", vt2_tap, 1);
-+    g_vt2.zag = g_ftv.st; { char b[200]; const int nw = g_ftv.st == 2 && ftv_num(g_ftv.nieuw) > ftv_num(g_ftv.nu), ken = g_ftv.nu[0] != 0; if (g_ftv.st == 2 && !nw) snprintf(b, sizeof b, "Eronder draait FreeToon %s, de nieuwste.", g_ftv.nu); else if (nw && ken) snprintf(b, sizeof b, "Eronder staat FreeToon %s. Versie %s is er ook.", g_ftv.nu, g_ftv.nieuw); else if (nw) snprintf(b, sizeof b, "FreeToon %s is er. Bijwerken kan, Uitzicht komt vanzelf terug.", g_ftv.nieuw); else if (g_ftv.st == 3) snprintf(b, sizeof b, "Eronder staat FreeToon %s. Of er een nieuwere is, is nu niet te zien.", ken ? g_ftv.nu : ""); else snprintf(b, sizeof b, "Even kijken of er een nieuwe FreeToon is");
++    g_vt2.zag = __atomic_load_n(&g_ftv.st, __ATOMIC_ACQUIRE); { char b[200]; const int nw = g_ftv.st == 2 && ftv_num(g_ftv.nieuw) > ftv_num(g_ftv.nu), ken = g_ftv.nu[0] != 0; if (g_ftv.st == 2 && !nw) snprintf(b, sizeof b, "Eronder draait FreeToon %s, de nieuwste.", g_ftv.nu); else if (nw && ken) snprintf(b, sizeof b, "Eronder staat FreeToon %s. Versie %s is er ook.", g_ftv.nu, g_ftv.nieuw); else if (nw) snprintf(b, sizeof b, "FreeToon %s is er. Bijwerken kan, Uitzicht komt vanzelf terug.", g_ftv.nieuw); else if (g_ftv.st == 3) snprintf(b, sizeof b, "Eronder staat FreeToon %s. Of er een nieuwere is, is nu niet te zien.", ken ? g_ftv.nu : ""); else snprintf(b, sizeof b, "Even kijken of er een nieuwe FreeToon is");
 +        if (!g_ftwhy[0]) { l = app_txt(o, &pn_text, PC_SOFT, 50, 434, nw ? 640 : 920, 0); lv_label_set_text(l, b); } if (nw) pill(o, 706, 422, 284, 50, "FreeToon bijwerken", vt2_tap, 4); }
 +    if (g_ftwhy[0]) a11_wrap(o, &pn_text, 0xffb27a, 50, 420, 640, !strncmp(g_ftwhy, "net", 3) ? "GitHub geeft nu geen antwoord. Er is niets veranderd." : !strcmp(g_ftwhy, "ftinstall") ? "FreeToon bijwerken lukte niet. Er is niets veranderd." : !strcmp(g_ftwhy, "bezig") ? "De Toon is nog met iets anders bezig. Probeer het over een paar minuten weer." : !strcmp(g_ftwhy, "ruimte") ? "Er is te weinig ruimte. Er is niets veranderd." : !strcmp(g_ftwhy, "start") ? "FreeToon startte niet goed. Uitzicht staat er weer op." : "Dat lukte niet. Er is niets veranderd.");
 +}
@@ -6683,7 +6693,7 @@ index 0000000..fbd1b94
 +#endif
 diff --git a/lvgl_ui_recovered/src/hass.inc b/lvgl_ui_recovered/src/hass.inc
 new file mode 100644
-index 0000000..c617538
+index 0000000..ca9483c
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/hass.inc
 @@ -0,0 +1,39 @@
@@ -6713,7 +6723,7 @@ index 0000000..c617538
 +        if (!g_ho.zb) { chip_on(pill(o, 48, 450, 240, 54, "Nog eens zoeken", ho_tik, 0), !g_ho.zn); char ip[24]; ft_lan_ip(ip, sizeof ip); if (ip[0] && !g_ho.zn) { snprintf(b, sizeof b, "%s:10081/ha", ip); pn_lbl(o, &pn_title, C_ACC, 48, 130, b); } } return; }
 +    if (g_ho.blad == HO_CODE) {
 +        if (g_ho.hp == HP_BEZIG) { laad(o, W / 2, 210, "Home Assistant maakt een sleutel voor de Toon", 1); return; } char ip[24] = "", u[90]; ft_lan_ip(ip, sizeof ip); if (!ip[0]) { laad(o, W / 2, 200, "De Toon heeft nu geen netwerk.", 0); return; } if (g_ho.hp == HP_DICHT) { laad(o, W / 2, 170, "De code is niet meer geldig.", 0); chip_on(pill(o, W / 2 - 130, 270, 260, 56, "Opnieuw", ho_tik, 0), 1); return; }
-+        snprintf(u, sizeof u, "http://%s:10081/hass#%s", ip, g_ho.code); lv_qrcode_update(qr_card(o, 48, 16, 400), u, (uint32_t)strlen(u)); a11_wrap(o, &pn_big, PC_TXT, 500, 20, 480, "Scan met je telefoon"); a11_wrap(o, &pn_text, PC_SOFT, 502, 92, 470, "Zit op de wifi van thuis. Je logt in op Home Assistant zelf; de Toon ziet je wachtwoord niet en krijgt een eigen sleutel."); snprintf(b, sizeof b, "Of ga naar %s:10081/hass", ip); lv_label_set_text(app_txt(o, &pn_text, PC_SOFT, 502, 230, 476, 0), b); snprintf(b, sizeof b, "%.3s %s", g_ho.code, g_ho.code + 3); pn_lbl(o, &pn_big, C_ACC, 500, 264, b); if (g_ho.hp == HP_MIS) a11_wrap(o, &pn_text, 0xffb27a, 502, 330, 470, w); pill(o, 502, 420, 200, 54, "Stoppen", ho_tik, 1); return; }
++        snprintf(u, sizeof u, "http://%s:10081/hass#%s", ip, g_ho.code); lv_qrcode_update(qr_card(o, 48, 16, 400), u, (uint32_t)strlen(u)); a11_wrap(o, &pn_big, PC_TXT, 500, 20, 480, "Scan met je telefoon"); a11_wrap(o, &pn_text, PC_SOFT, 502, 92, 470, "Je telefoon moet op de wifi van thuis zitten. Je logt in op Home Assistant zelf; de Toon ziet je wachtwoord niet en krijgt een eigen sleutel."); snprintf(b, sizeof b, "Of ga naar %s:10081/hass", ip); lv_label_set_text(app_txt(o, &pn_text, PC_SOFT, 502, 230, 476, 0), b); snprintf(b, sizeof b, "%.3s %s", g_ho.code, g_ho.code + 3); pn_lbl(o, &pn_big, C_ACC, 500, 264, b); if (g_ho.hp == HP_MIS) a11_wrap(o, &pn_text, 0xffb27a, 502, 330, 470, w); pill(o, 502, 420, 200, 54, "Stoppen", ho_tik, 1); return; }
 +    if (g_ho.blad == HO_WEG) { a11_wrap(o, &pn_title, PC_TXT, 48, 40, 900, "Home Assistant loskoppelen?"); a11_wrap(o, &pn_text, PC_SOFT, 48, 92, 900, "De kamers verdwijnen van de Toon, en de tegels die Home Assistant gebruiken werken niet meer. De verwarming blijft gewoon werken. Je kunt altijd opnieuw koppelen."); chip_on(pill(o, 48, 200, 240, 58, "Loskoppelen", ho_tik, 6), 1); pill(o, 302, 200, 200, 58, "Toch niet", ho_tik, 1); return; }
 +    if (!ho_is()) { a11_wrap(o, &pn_big, PC_TXT, 48, 26, 900, "Je hele huis op de Toon"); a11_wrap(o, &pn_text, PC_SOFT, 48, 92, 880, "Lampen, gordijnen, muziek, sloten en sensoren, vanzelf ingedeeld per kamer. En de Toon laat weten wat ertoe doet: een open raam terwijl je stookt, de was die klaar is, water waar het niet hoort."); static const char * const T[3] = { "De Toon zoekt Home Assistant", "Jij scant een code en logt in", "Je kamers staan er" }; for (int i = 0; i < 3; i++) { snprintf(b, sizeof b, "%d", i + 1); lv_obj_center(pn_lbl(card(o, 48, 210 + i * 62, 46, 46, 23, 0xffffff, 235), &pn_title, 0x15233a, 0, 0, b)); pn_lbl(o, &pn_title, PC_TXT, 114, 216 + i * 62, T[i]); } chip_on(pill(o, 48, 424, 300, 62, "Zoek Home Assistant", ho_tik, 0), 1); return; }
 +    int kn = 0, en = 0; hl_lock(); kn = hl_huis()->an; en = hl_huis()->en; hl_unlock(); const char * z = st == HLS_OK ? "Verbonden" : st == HLS_LEEST ? "Leest je huis" : st == HLS_SLEUTEL ? "De sleutel werkt niet meer" : st == HLS_HTTPS ? "Adres met https" : st == HLS_UIT ? "Staat uit" : "Geen antwoord"; uint32_t c = st == HLS_OK ? 0x9df0a8 : st == HLS_LEEST ? 0xffe08a : 0xffb27a; card(o, 50, 20, 16, 16, 8, c, 255); pn_lbl(o, &pn_title, PC_TXT, 80, 8, z);
@@ -6770,10 +6780,10 @@ index 3cbc911..c36d469 100644
  int  ha_check_login(const char * host, const char * token, char * msg, size_t n);
 diff --git a/lvgl_ui_recovered/src/indel.inc b/lvgl_ui_recovered/src/indel.inc
 new file mode 100644
-index 0000000..f0314bb
+index 0000000..9d82087
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/indel.inc
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,104 @@
 +/*
 + * indel.inc (part of wxbg.c): where everything stands on the main screen.
 + *
@@ -6784,7 +6794,7 @@ index 0000000..f0314bb
 +enum { B_KLOK, B_ZIN, B_REGEL, B_BUITEN, B_THERMO, B_PROG, B_DIER, B_DAG, B_AGENDA, B_KETEL, B_TIP, B_APPS, BL_N };
 +typedef struct { short x, y, w, h; const char * key, * name; } blk_t;
 +static const blk_t BLK[BL_N] = {
-+    { 30, 10, 404, 124, "klok", "Klok" }, { 34, 142, 400, 96, "tekst", "Datum" }, { 34, 242, 400, 114, "regels", "Drie regels" }, { 448, 14, 224, 104, "buiten", "Weer buiten" },
++    { 30, 10, 404, 124, "klok", "Klok" }, { 34, 142, 400, 96, "tekst", "Datum" }, { 34, 242, 400, 114, "regels", "Regels" }, { 448, 14, 224, 104, "buiten", "Weer buiten" },
 +    { 678, 44, 320, 320, "thermostaat", "Thermostaat" }, { 674, 370, 328, 54, "programma", "Programma" }, { 672, 304, 80, 66, "dier", "Huisdier" }, { 0, 428, W, 172, "daglijn", "Weerlijn" }, { 448, 124, 218, 136, "agenda", "Agenda" }, { 448, 122, 218, 58, "ketel", "Ketel" }, { 34, 370, 400, 54, "tip", "Slimme kaart" }, { 491, 120, 138, 138, "apps", "Vier apps" } };
 +static struct { int on, dx, dy; } g_bl[BL_N] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 } };
 +/* apps on the main screen, each in a shape and a size of its own (tegels.inc). app: which one (a number in AP), -1 = none */
@@ -6839,7 +6849,8 @@ index 0000000..f0314bb
 +    for (int o = 0; o < BL_N; o++) if (o != B_DAG && g_bl[o].on) { int m = blk_boxes(o, b); for (int j = 0; j < m; j++) if (box_hit(q, b[j], o == B_DIER ? -8 : 4)) return 1 + o; }
 +    for (int o = 0; o < TG_N; o++) if (o != k && tg_is(o) && box_hit(q, tg_at(o), 6)) return 100 + o; return 0;
 +}
-+static int blk_std(void) { for (int k = 0; k < BL_N; k++) if (k != B_DIER && k != B_TIP && k != B_APPS && (k == B_AGENDA || k == B_KETEL ? g_bl[k].on : g_bl[k].dx || g_bl[k].dy || !g_bl[k].on)) return 0; return !g_klein && rows_n() == 3; }
++static int blk_std_(int zonder) { for (int k = 0; k < BL_N; k++) if (k != B_DIER && k != B_TIP && k != B_APPS && (k == B_AGENDA || k == B_KETEL ? g_bl[k].on && !zonder : g_bl[k].dx || g_bl[k].dy || !g_bl[k].on)) return 0; return !g_klein && rows_n() == 3; }
++static int blk_std(void) { return blk_std_(0); }
 +
 +/* With the thermostat on the left the whole world turns around: the mill stays in the open, the words over the quiet side. */
 +static int blk_flip(void) { return g_bl[B_THERMO].on ? g_bl[B_THERMO].dx < -430 : g_bl[B_KLOK].on && g_bl[B_KLOK].dx > 300; }
@@ -6879,7 +6890,7 @@ index 0000000..f0314bb
 +static void blk_check(void) { for (int k = 0; k < BL_N; k++) { box_t b = blk_at(k); if (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > (k == B_DAG ? H : blk_laag() + 2)) g_bl[k].dx = g_bl[k].dy = 0; } for (int i = 0; i < TG_N; i++) if (tg_is(i) && tg_clash(i)) g_tg[i].app = 0; }      /* two on one spot: the last one goes */
 diff --git a/lvgl_ui_recovered/src/isolatie.inc b/lvgl_ui_recovered/src/isolatie.inc
 new file mode 100644
-index 0000000..13e9227
+index 0000000..a6bc106
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/isolatie.inc
 @@ -0,0 +1,100 @@
@@ -6949,7 +6960,7 @@ index 0000000..13e9227
 +    gcard(o, 34, 4, 560, 262); pn_lbl(o, &pn_ic28, 0x9fd4ff, 58, 20, I_MOON); pn_lbl(o, &pn_title, PC_TXT, 96, 16, "Zo koelt je huis af");
 +    if (n < 3) { snprintf(b, sizeof b, "%s", g_isbezig ? "De nachten worden nagekeken." : g_isfout ? "De temperatuur buiten van de afgelopen nachten kon niet worden opgehaald. Ik probeer het later weer." : n ? "Er zijn pas een of twee nachten waar ik iets aan heb. Bij drie begint het rapport." : "Er is nog geen nacht waar ik iets aan heb. Nodig is een nacht waarin een uur of zes niet gestookt wordt, met minstens vijf graden verschil met buiten."); a11_wrap(o, &pn_text, PC_SOFT, 60, 66, 510, b); }
 +    else { qsort(v, (size_t)n, sizeof v[0], is_cmp); qsort(s, (size_t)n, sizeof s[0], is_cmp); const float tau = is_deel(v, n, .5f), sn = is_deel(s, n, .5f), na = is_na(20 - sn, 5 + IS_EIGEN, 21, tau); snprintf(b, sizeof b, "%.0f°", (double)na); pn_lbl(o, &pn_temp, PC_TXT, 58, 60, b); a11_wrap(o, &pn_text, PC_TXT, 220, 72, 350, "zo warm is het ongeveer nog na een dag zonder verwarming, als het 20° was en buiten 5° is.");
-+        const is_n * z = &q[laatst]; is_gr(z->t0, a, sizeof a); is_gr(z->t1, d, sizeof d); const int m = z->dag == (int)today_no(); snprintf(b, sizeof b, "%s zakte het in %.0f uur van %s naar %s, nadat het eerst snel afkoelde. Buiten was het %.0f°.", m ? "Vannacht" : "De laatste nacht die telt", (double)z->uren, a, d, (double)z->buiten); a11_wrap(o, &pn_text, PC_SOFT, 60, 158, 510, b); snprintf(b, sizeof b, "Uit %d nachten van de laatste twee maanden.", n); pn_lbl(o, &pn_small, PC_SOFT, 61, 232, b); }
++        const is_n * z = &q[laatst]; is_gr(z->t0, a, sizeof a); is_gr(z->t1, d, sizeof d); const int m = z->dag == (int)today_no(); snprintf(b, sizeof b, "%s zakte het in %.0f uur van %s naar %s, nadat het eerst snel afkoelde. Buiten was het %.0f°.", m ? "Vannacht" : "De laatste nacht die telt", (double)z->uren, a, d, fabs((double)z->buiten) < 0.5 ? 0.0 : (double)z->buiten); a11_wrap(o, &pn_text, PC_SOFT, 60, 158, 510, b); snprintf(b, sizeof b, "Uit %d nachten van de laatste twee maanden.", n); pn_lbl(o, &pn_small, PC_SOFT, 61, 232, b); }
 +    gcard(o, 610, 4, 380, 262); pn_lbl(o, &pn_ic28, 0xffa67a, 634, 20, I_FLAME); pn_lbl(o, &pn_title, PC_TXT, 672, 16, "Gas per graad kouder"); if (isnan(g_isg.fig)) a11_wrap(o, &pn_text, PC_SOFT, 636, 66, 330, g_isbezig ? "Je gas en de temperaturen worden opgezocht." : "Hiervoor is een koude tijd nodig waarin je gas gemeten is: minstens acht weken. En de dagtemperaturen van het KNMI.");
 +    else { snprintf(b, sizeof b, "%.2f m³", g_isg.fig); km_komma(b); pn_lbl(o, &pn_big, PC_TXT, 634, 62, b); a11_wrap(o, &pn_text, PC_SOFT, 636, 116, 330, "per dag erbij, voor elke graad dat het buiten kouder is."); const double bs = g_isg.basis > 0 ? g_isg.basis : 0, k = 18 * 1.1 * g_isg.fig + bs; snprintf(b, sizeof b, "Een winterdag van 0° kost zo ongeveer %.0f m³.", k); a11_wrap(o, &pn_text, PC_TXT, 636, 174, 330, b); pn_lbl(o, &pn_small, PC_SOFT, 637, 232, "Van het laatste jaar."); }
 +    gcard(o, 34, 280, 956, 130); pn_lbl(o, &pn_title, PC_TXT, 60, 292, "Helpt het, wat je aan je huis doet?"); a11_wrap(o, &pn_text, PC_SOFT, 61, 328, 640, "Schrijf op wat je deed en wanneer: nieuw glas, een vloer, kieren dicht. De Toon legt de nachten en het gas van ervoor en erna naast elkaar."); chip_on(pill(o, 740, 318, 226, 56, g_iswn ? "Bekijk het verschil" : "Opschrijven", is_tik, g_iswn ? IS_WERK : 10), 1);
@@ -7082,7 +7093,7 @@ index 0000000..4949142
 +}
 diff --git a/lvgl_ui_recovered/src/kaart.inc b/lvgl_ui_recovered/src/kaart.inc
 new file mode 100644
-index 0000000..5aea367
+index 0000000..10a5b9b
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/kaart.inc
 @@ -0,0 +1,116 @@
@@ -7124,7 +7135,7 @@ index 0000000..5aea367
 +        if (at > 0 && !(why == 1 && ka_has(TP_KDAG)) && (t = ka_new(TP_KOMSLAG, why == 1 ? I_RAIN : why == 2 ? I_WIND : I_CLOUD, 0x9fd4ff, why == 1 ? radar_open : weer_open))) { if (why == 1) { snprintf(t->v, sizeof t->v, "Vanaf %d uur regen", at); snprintf(t->t, sizeof t->t, "Tot die tijd blijft het droog"); } else if (why == 2) { snprintf(t->v, sizeof t->v, "Vanaf %d uur veel wind", at); snprintf(t->t, sizeof t->t, "Windkracht %d, zet losse spullen vast", n.bft); } else { snprintf(t->v, sizeof t->v, "Rond %d uur %d° kouder", at, dt); snprintf(t->t, sizeof t->t, "Neem een trui of jas mee"); } ka_add(t); } }
 +    if (g_kz.part == KD_AVOND || g_kz.part == KD_NACHT) { int late = h < 12; if (!ka_has(TP_TRUSTEN) && dl_weather(!late, 7, 20, &w) && (t = ka_new(TP_KMORGEN, w.mm >= 0.3f ? I_RAIN : I_CSUN, 0xc3d4ff, late ? vandaag_open : weer_open))) { ka_rain(&w, b, sizeof b); snprintf(t->v, sizeof t->v, late ? "Straks %d°, %s" : "Morgen %d°, %s", (int)lroundf(w.hi), b); snprintf(t->t, sizeof t->t, "%s", bh_clothes(w.lo, w.hi)); dl_cap(t->t); ka_add(t); } }
 +    { ag_t a[6]; int n = ag_list(a, 6); for (int i = 0; i < n; i++) { if (g_kz.part == KD_AVOND ? a[i].day != 1 : a[i].day != 0 || a[i].min <= 90) continue; int ev = g_kz.part == KD_AVOND; if ((t = ka_new(ev ? TP_KAGM : TP_KAGO, "\xEE\xA2\xB0", 0xffe08a, agenda_open))) { if (a[i].e->time[0]) snprintf(t->v, sizeof t->v, "%s %.50s", a[i].e->time, a[i].e->summary); else snprintf(t->v, sizeof t->v, "%.60s", a[i].e->summary); int c = 0; for (int k = 0; k < n; k++) c += a[k].day == ev; if (c > 1) snprintf(t->t, sizeof t->t, "%s, en nog %d in je agenda", ev ? "Morgen" : "Vandaag", c - 1); else snprintf(t->t, sizeof t->t, ev ? "Morgen, uit je agenda" : "Vandaag, uit je agenda"); ka_add(t); } break; } }
-+    { long left; int i = vr_school(d0, &left); if (i >= 0 && !ka_has(TP_DAG) && ((left < 0 && left >= -5) || (left > 0 && left <= 2 && left)) && (t = ka_new(TP_KVAK, left < 0 ? I_EILAND : I_RUGZAK, 0xffb0c8, vakantie_open))) { if (left < 0) { snprintf(t->v, sizeof t->v, "Nog %ld nachtjes tot %s", -left, SV[i].n); snprintf(t->t, sizeof t->t, "Regio %s", regio() == 0 ? "Noord" : regio() == 1 ? "Midden" : "Zuid"); } else { snprintf(t->v, sizeof t->v, left == 1 ? "Morgen weer naar school" : "Nog twee dagen vakantie"); snprintf(t->t, sizeof t->t, "%s is bijna voorbij", SV[i].n); dl_cap(t->t); } ka_add(t); } }
++    { long left; int i = vr_school(d0, &left); if (i >= 0 && !ka_has(TP_DAG) && ((left < 0 && left >= -5) || (left > 0 && left <= 2 && left)) && (t = ka_new(TP_KVAK, left < 0 ? I_EILAND : I_RUGZAK, 0xffb0c8, vakantie_open))) { if (left < 0) { snprintf(t->v, sizeof t->v, "Nog %ld %s tot %s", -left, mv(-left, "nachtje", "nachtjes"), SV[i].n); snprintf(t->t, sizeof t->t, "Regio %s", regio() == 0 ? "Noord" : regio() == 1 ? "Midden" : "Zuid"); } else { snprintf(t->v, sizeof t->v, left == 1 ? "Morgen weer naar school" : "Nog twee dagen vakantie"); snprintf(t->t, sizeof t->t, "%s is bijna voorbij", SV[i].n); dl_cap(t->t); } ka_add(t); } }
 +    { int k = vr_klok(d0 + 1), n = vr_klok(d0); if ((k && h >= 9) || (n && h < 12)) { int s = k ? k : n; if ((t = ka_new(TP_KKLOK, I_KLOK, 0xc3d4ff, NULL))) { snprintf(t->v, sizeof t->v, k ? "Vannacht wordt het %stijd" : "Het is nu %stijd", s > 0 ? "zomer" : "winter"); snprintf(t->t, sizeof t->t, k ? (s > 0 ? "Een uur korter slapen, de Toon gaat mee" : "Een uur langer slapen, de Toon gaat mee") : "Zet de klok op de oven en in de auto goed"); t->go = vandaag_open; ka_add(t); } } }
 +    if (g_kz.part == KD_AVOND && (h >= 21 || (g_nd.on && (g_nd.van - mn + 1440) % 1440 <= 90)) && (t = ka_new(TP_KRONDE, I_MOON, 0xc3d4ff, ronde_open)) && !ro_ready()) { snprintf(t->v, sizeof t->v, "Klaar voor de nacht?"); snprintf(t->t, sizeof t->t, "Tik voor je avondrondje"); ka_add(t); }
 +    if (g_kmask >> KO_VERKEER & 1) {               /* on the road; only asked for when something was chosen, somebody can see it, and at the hours people travel */
@@ -7258,7 +7269,7 @@ index 0000000..aac3d01
 +#endif
 diff --git a/lvgl_ui_recovered/src/kamers.inc b/lvgl_ui_recovered/src/kamers.inc
 new file mode 100644
-index 0000000..d899370
+index 0000000..e52abcf
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/kamers.inc
 @@ -0,0 +1,276 @@
@@ -7321,7 +7332,7 @@ index 0000000..d899370
 +    default: { const int erg = hk_gevaar(e); *c = erg ? 0xff8f80 : aan ? 0xffb27a : 0x9df0a8; return e->cls == HC_RAAM ? KI_RAAM : e->cls == HC_DEUR ? KI_DEUR : e->cls == HC_GARAGE ? KI_GARAGE : e->cls == HC_BEWEGING ? KI_LOOP : e->cls == HC_WATER ? KI_DRUP : e->cls == HC_ROOK || e->cls == HC_CO || e->cls == HC_GAS ? KI_SIRENE : KI_UIT; }
 +    }
 +}
-+static void km_komma(char * s) { char * p = strchr(s, '.'); if (p) *p = ','; }
++static void km_komma(char * s) { char * p = strchr(s, '.'); if (p) *p = ','; geen_min(s); }
 +static void km_waarde(const hk_ent * e, char * o, size_t n) {      /* a sensor as somebody would say it */
 +    if (hk_dood(e)) { snprintf(o, n, "-"); return; } if (!isfinite(e->num)) { snprintf(o, n, "%.27s", e->st); dl_cap(o); return; } snprintf(o, n, e->cls == HC_TEMP ? "%.1f°" : e->cls == HC_VOCHT ? "%.0f%%" : fabsf(e->num) < 10 && strcmp(e->extra, "W") && strcmp(e->extra, "ppm") ? "%.1f %s" : "%.0f %s", (double)e->num, e->extra); km_komma(o);
 +}
@@ -49613,7 +49624,7 @@ index 3691e57..02f27f5 100644
              /* the log goes through logstamp's pipe and reader thread: give
 diff --git a/lvgl_ui_recovered/src/meekijk.inc b/lvgl_ui_recovered/src/meekijk.inc
 new file mode 100644
-index 0000000..ef1dfe6
+index 0000000..1de8035
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/meekijk.inc
 @@ -0,0 +1,38 @@
@@ -49633,8 +49644,8 @@ index 0000000..ef1dfe6
 +    int ok = 0; pthread_mutex_lock(&g_mkm); if (g_mkn < 8) { g_mkq[g_mkn++] = (mk_t){ (short)a, (short)b, (short)c, (short)d, ms }; ok = 1; } pthread_mutex_unlock(&g_mkm); return ok;
 +}
 +static void mk_touch(lv_indev_data_t * d) {
-+    if (d->state == LV_INDEV_STATE_PR) { g_mkc.on = 0; if (g_mkn) { pthread_mutex_lock(&g_mkm); g_mkn = 0; pthread_mutex_unlock(&g_mkm); } return; }      /* a real finger always comes first */
-+    if (!g_mkc.on) { if (!g_mkn) return; if (g_mkc.n) { g_mkc.n = 0; return; }      /* one moment without a finger between two gestures */
++    if (d->state == LV_INDEV_STATE_PR) { g_mkc.on = 0; if (__atomic_load_n(&g_mkn, __ATOMIC_RELAXED)) { pthread_mutex_lock(&g_mkm); g_mkn = 0; pthread_mutex_unlock(&g_mkm); } return; }      /* a real finger always comes first */
++    if (!g_mkc.on) { if (!__atomic_load_n(&g_mkn, __ATOMIC_RELAXED)) return; if (g_mkc.n) { g_mkc.n = 0; return; }      /* one moment without a finger between two gestures */
 +        pthread_mutex_lock(&g_mkm); if (g_mkn) { g_mkc.g = g_mkq[0]; memmove(g_mkq, g_mkq + 1, sizeof g_mkq[0] * (size_t)--g_mkn); g_mkc.on = 1; } pthread_mutex_unlock(&g_mkm); if (!g_mkc.on || g_mee != MK_BEDIEN) { g_mkc.on = 0; return; } g_mkc.n = 0; g_mkc.t = lv_tick_get(); }
 +    const mk_t * g = &g_mkc.g; float f = cl01((float)lv_tick_elaps(g_mkc.t) / g->ms); const int klaar = f >= 1 && g_mkc.n >= 2; g_mkc.n++; d->point.x = (lv_coord_t)(g->x0 + (g->x1 - g->x0) * f); d->point.y = (lv_coord_t)(g->y0 + (g->y1 - g->y0) * f);
 +    if (klaar) { g_mkc.on = 0; return; } d->state = LV_INDEV_STATE_PR; ui_mark_activity();
@@ -49657,7 +49668,7 @@ index 0000000..ef1dfe6
 +static void mk_write(FILE * f) { fprintf(f, "mee=%d\n", g_mee); }
 diff --git a/lvgl_ui_recovered/src/meld.inc b/lvgl_ui_recovered/src/meld.inc
 new file mode 100644
-index 0000000..eedc5cd
+index 0000000..98d700f
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/meld.inc
 @@ -0,0 +1,127 @@
@@ -49708,7 +49719,7 @@ index 0000000..eedc5cd
 +static int ml_new(void) { int n = 0; for (int i = 0; i < g_mln; i++) n += !g_ml[i].seen; return n; }
 +static void ml_when(long ts, char * o, size_t n) {
 +    time_t q = ts, t = time(NULL); struct tm m, h; localtime_r(&q, &m); localtime_r(&t, &h); long d = dayno(h.tm_year + 1900, h.tm_mon + 1, h.tm_mday) - dayno(m.tm_year + 1900, m.tm_mon + 1, m.tm_mday), a = (long)t - ts;
-+    if (a < 60) snprintf(o, n, "net"); else if (a < 3600) snprintf(o, n, "%ld min geleden", a / 60); else snprintf(o, n, "%s%02d:%02d", d == 0 ? "" : d == 1 ? "gisteren " : "eergisteren ", m.tm_hour, m.tm_min);
++    if (a < 60) snprintf(o, n, "net"); else if (a < 3600) snprintf(o, n, "%ld min geleden", a / 60); else if (d < 7) snprintf(o, n, "%s%s%02d:%02d", d <= 0 ? "" : d == 1 ? "gisteren" : d == 2 ? "eergisteren" : AG_WD[m.tm_wday], d <= 0 ? "" : " ", m.tm_hour, m.tm_min); else snprintf(o, n, "%d %s %02d:%02d", m.tm_mday, AG_MN[m.tm_mon], m.tm_hour, m.tm_min);
 +}
 +static void nlalert_go(void) { if (!open_integration_by_id("nlalert")) ui_push(screen_marketplace_create()); }
 +static void p2000_go(void) { if (!open_integration_by_id("p2000")) ui_push(screen_marketplace_create()); }
@@ -49737,7 +49748,7 @@ index 0000000..eedc5cd
 +static void me_list(void) {
 +    lv_coord_t y0 = lv_obj_get_scroll_y(g_me.box); lv_obj_clean(g_me.box); char b[40]; int y = 0; long last = -1; time_t t = time(NULL); struct tm h; localtime_r(&t, &h); long td = dayno(h.tm_year + 1900, h.tm_mon + 1, h.tm_mday); g_me.v = g_mlv;
 +    for (int i = 0; i < g_mln; i++) {
-+        time_t q = g_ml[i].ts; struct tm m; localtime_r(&q, &m); long d = td - dayno(m.tm_year + 1900, m.tm_mon + 1, m.tm_mday); if (d != last) { last = d; pn_lbl(g_me.box, &pn_text, PC_SOFT, 46, y + 6, d <= 0 ? "Vandaag" : d == 1 ? "Gisteren" : "Eergisteren"); y += 38; }
++        time_t q = g_ml[i].ts; struct tm m; localtime_r(&q, &m); long d = td - dayno(m.tm_year + 1900, m.tm_mon + 1, m.tm_mday); if (d != last) { last = d; if (d < 3) snprintf(b, sizeof b, "%s", d <= 0 ? "Vandaag" : d == 1 ? "Gisteren" : "Eergisteren"); else { snprintf(b, sizeof b, "%s %d %s", AG_WD[m.tm_wday], m.tm_mday, AG_MN[m.tm_mon]); b[0] = (char)(b[0] - 32); } pn_lbl(g_me.box, &pn_text, PC_SOFT, 46, y + 6, b); y += 38; }
 +        lv_obj_t * c = card(g_me.box, 34, y, 940, 74, 24, 0xffffff, g_ml[i].seen ? 22 : 40); lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE); lv_obj_set_style_bg_opa(c, 70, LV_STATE_PRESSED); lv_obj_set_style_border_width(c, 1, 0); lv_obj_set_style_border_color(c, lv_color_white(), 0); lv_obj_set_style_border_opa(c, 38, 0); lv_obj_set_user_data(c, (void *)(intptr_t)i); lv_obj_clear_flag(c, LV_OBJ_FLAG_GESTURE_BUBBLE);
 +        static const lv_event_code_t C[5] = { LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_SHORT_CLICKED }; for (int k = 0; k < 5; k++) lv_obj_add_event_cb(c, me_ev, C[k], NULL);
 +        lv_obj_t * o = card(c, 14, 12, 50, 50, 25, ML_K[g_ml[i].k].col, 46); lv_obj_center(pn_lbl(o, &pn_ic28, ML_K[g_ml[i].k].col, 0, 0, ML_K[g_ml[i].k].ic));
@@ -49746,7 +49757,7 @@ index 0000000..eedc5cd
 +    }
 +    hid(g_me.none, g_mln > 0); hid(g_me.all, g_mln == 0); lv_obj_scroll_to_y(g_me.box, y0, LV_ANIM_OFF);
 +}
-+static void me_wipe(lv_event_t * e) { (void)e; g_mln = 0; g_mlv++; ml_save(); me_list(); }
++static void me_wipe(lv_event_t * e) { (void)e; pthread_mutex_lock(&g_mlm); g_mln = 0; g_mlv++; pthread_mutex_unlock(&g_mlm); ml_save(); me_list(); }
 +static void me_tick(lv_timer_t * t) { (void)t; static int n; if (g_me.r == lv_scr_act() && !g_me.moved && (g_me.v != g_mlv || ++n % 30 == 0)) me_list(); if (g_me.moved && !g_tc.on) g_me.moved = 0; }
 +static void meld_open(void) {
 +    if (g_me.r) return; lv_obj_t * r = g_me.r = app_scr("Meldingen", me_del); g_me.all = pill(r, 760, 14, 180, 44, "Alles weg", me_wipe, 0); pn_lbl(r, &pn_text, PC_SOFT, 262, 33, "Veeg een melding opzij om hem weg te halen");
@@ -114886,7 +114897,7 @@ index 0000000..80b7c01
 +#endif
 diff --git a/lvgl_ui_recovered/src/ovstoring.inc b/lvgl_ui_recovered/src/ovstoring.inc
 new file mode 100644
-index 0000000..3dd3432
+index 0000000..4c546a0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ovstoring.inc
 @@ -0,0 +1,110 @@
@@ -114937,7 +114948,7 @@ index 0000000..3dd3432
 +/* a heading: trains have one, buses only their text: then the line or the stop it is about */
 +static void oi_title(const ov_t * o, char * s, size_t n) {
 +    if (o->rail) { snprintf(s, n, "%s", o->t[0] ? o->t : "Trein"); size_t l = strlen(s); if (l && s[l - 1] == '.') s[l - 1] = 0; if (o->land && strstr(s, " / ")) *strstr(s, " / ") = 0; return; } char b[32]; for (int i = 0; i < 8; i++) if (o->mine >> (OV_BIT_LN + i) & 1 && g_ovln[i][0]) { oi_line(g_ovln[i], b, sizeof b); snprintf(s, n, "%s", b); return; }
-+    if (o->mine >> OV_BIT_HALTE & 1) snprintf(s, n, "Je halte %s", g_cfg.hnaam); else snprintf(s, n, "%s", oi_op(o->op));
++    if (o->mine >> OV_BIT_HALTE & 1) snprintf(s, n, g_cfg.hnaam[0] ? "Je halte %s" : "Je halte", g_cfg.hnaam); else snprintf(s, n, "%s", oi_op(o->op));
 +}
 +static const char * const OI_W[4] = { "", "Rijdt niet", "Rijdt anders", "Goed om te weten" }; static const uint32_t OI_C[4] = { 0xffffff, 0xff8f80, 0xffd98a, 0xbfe0ff };
 +static const char * oi_word(const ov_t * o) { int g = ov_grade(o); return g == 1 && !o->rail ? "Halte vervalt" : OI_W[g]; }
@@ -114981,7 +114992,7 @@ index 0000000..3dd3432
 +static int ok_known(const char * op, const char * nr) { char p[200], l[80]; snprintf(p, sizeof p, "%s/ov_lijnen.txt", ART_DIR); FILE * f = fopen(p, "r"); if (!f) return 1; int hit = 0; while (!hit && fgets(l, sizeof l, f)) { char * a = strchr(l, '|'), * b = a ? strchr(a + 1, '|') : NULL; if (!b) continue; *b++ = 0; b[strcspn(b, "\r\n")] = 0; a++; hit = !strcasecmp(b, nr) && !strncmp(a, op, strlen(op)); } fclose(f); return hit; }
 +static void ok_nr(const char * t) {
 +    char nr[12]; size_t k = 0; for (; *t && k + 1 < sizeof nr; t++) if (isalnum((unsigned char)*t)) nr[k++] = (char)(*t >= 'a' && *t <= 'z' ? *t - 32 : *t); nr[k] = 0; const char * op = OI_OP[g_ok.op % OI_OPN][0]; int i = 0; while (i < 8 && g_ovln[i][0]) i++; g_ok.say[0] = 0;
-+    if (!k) snprintf(g_ok.say, sizeof g_ok.say, "Dat is geen lijnnummer"); else if (i == 8) snprintf(g_ok.say, sizeof g_ok.say, "Er passen acht lijnen op. Tik er eerst een weg."); else { snprintf(g_ovln[i], sizeof g_ovln[i], "%s %s", op, nr); if (!ok_known(op, nr)) snprintf(g_ok.say, sizeof g_ok.say, "%s %s staat niet in de lijst met lijnen. Klopt het nummer?", OI_OP[g_ok.op % OI_OPN][1], nr); ok_save(); } if (g_ok.r) ok_fill();
++    if (!k) snprintf(g_ok.say, sizeof g_ok.say, "Dat is geen lijnnummer"); else if (i == 8) snprintf(g_ok.say, sizeof g_ok.say, "Er passen acht lijnen op. Tik er eerst een weg."); else { char nw[sizeof g_ovln[0]]; snprintf(nw, sizeof nw, "%s %s", op, nr); int is = 0; for (int q = 0; q < 8; q++) is |= !strcmp(g_ovln[q], nw); if (is) { if (g_ok.r) ok_fill(); return; } memcpy(g_ovln[i], nw, sizeof nw); if (!ok_known(op, nr)) snprintf(g_ok.say, sizeof g_ok.say, "%s %s staat niet in de lijst met lijnen. Klopt het nummer?", OI_OP[g_ok.op % OI_OPN][1], nr); ok_save(); } if (g_ok.r) ok_fill();
 +}
 +static void ok_tap(lv_event_t * e) {
 +    int u = (int)(intptr_t)lv_event_get_user_data(e); g_ok.say[0] = 0; if (u < 100) { if (u >= g_ok.n) return; int free_ = -1; for (int i = 0; i < 4; i++) { if (!strcmp(g_ovst[i], g_ok.s[u].n)) { g_ovst[i][0] = 0; ok_save(); A11_ASYNC(ok_fill); return; } if (!g_ovst[i][0] && free_ < 0) free_ = i; } if (free_ < 0) snprintf(g_ok.say, sizeof g_ok.say, "Er passen vier stations op. Tik er eerst een weg."); else { snprintf(g_ovst[free_], sizeof g_ovst[0], "%s", g_ok.s[u].n); ok_save(); } }
@@ -115133,7 +115144,7 @@ index 0000000..303d614
 +#endif
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..dfaa131
+index 0000000..61488f5
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
 @@ -0,0 +1,1134 @@
@@ -115238,7 +115249,7 @@ index 0000000..dfaa131
 +    lv_obj_add_event_cb(l, on_lbl_shadow, LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS, NULL);
 +    return l;
 +}
-+static const char * comma(char * s) { for (char * p = s; *p; p++) if (*p == '.') *p = ','; return s; }
++static const char * comma(char * s) { for (char * p = s; *p; p++) if (*p == '.') *p = ','; geen_min(s); return s; }
 +/* a figure that runs to its value instead of just standing there. After that whoever owns the label writes in it as always */
 +static struct { lv_obj_t * l; const char * f; float k; } g_nr[6];
 +static void nr_exec(void * o, int32_t v) { for (int i = 0; i < 6; i++) if (g_nr[i].l == o) { char b[48]; snprintf(b, sizeof b, g_nr[i].f, v * g_nr[i].k); ui_label_set_text(o, comma(b)); } }
@@ -115502,7 +115513,7 @@ index 0000000..dfaa131
 +    int col = PC_SOFT, hand = 0; const integration_meta_t * al = tile_slots_integration_by_id("nlalert"); waste_pickup_t wp; char when[32]; int co = toon_state.eco2;
 +    if (al && al->latest_alert[0]) { snprintf(b, sizeof b, "NL-Alert"); col = 0xff8f80; }
 +    else if (timer_line(v, sizeof v, t, sizeof t)) { snprintf(b, sizeof b, "%s", v); col = 0xffe27a; }
-+    else if (m.tm_mon == 11 && m.tm_mday == 31 && m.tm_hour >= 20) { int yr; long l = ja_left(&yr); if (l >= 3600) snprintf(b, sizeof b, "Nog %ld uur en %ld min tot %d", l / 3600, l / 60 % 60, yr); else snprintf(b, sizeof b, "Nog %ld minuten tot %d", l / 60 + 1, yr); col = 0xffe08a; }
++    else if (m.tm_mon == 11 && m.tm_mday == 31 && m.tm_hour >= 20) { int yr; long l = ja_left(&yr); if (l >= 3600) snprintf(b, sizeof b, "Nog %ld uur en %ld min tot %d", l / 3600, l / 60 % 60, yr); else snprintf(b, sizeof b, "Nog %ld %s tot %d", l / 60 + 1, mv(l / 60 + 1, "minuut", "minuten"), yr); col = 0xffe08a; }
 +    else if (note_line(v, sizeof v, t, sizeof t)) { snprintf(b, sizeof b, "%s", v); col = 0xffe27a; hand = 1; }
 +    else if (ag_soon(b, sizeof b, 180)) col = C_ACC;
 +    else if (waste_state.connected && waste_next_n_windowed(2, &wp, 1) > 0) { waste_when_text(wp.date, when, sizeof when); snprintf(b, sizeof b, "%s  %s", when, wp.labels); col = 0xb9f0b0; }
@@ -115780,7 +115791,7 @@ index 0000000..dfaa131
 +#define P3_PH 112
 +#define P3_AW 296
 +#define P3_AH 112
-+static const char * euro(char * o, size_t n, double v) { snprintf(o, n, "€ %.2f", v); return comma(o); }
++static const char * euro(char * o, size_t n, double v) { if (fabs(v) < 0.005) v = 0; snprintf(o, n, v < 0 ? "-€ %.2f" : "€ %.2f", fabs(v)); return comma(o); }
 +
 +/* When to start the washing machine: the cheapest three hours that are still to come. */
 +static void p3_price(void) {
@@ -115941,7 +115952,7 @@ index 0000000..dfaa131
 +    if (wt > 0) warm = wsum / wt;
 +    if (cool > 0) { snprintf(b, sizeof b, "%.1f° per uur", cool); fact(p, 0, comma(b), "koelt het huis 's nachts af"); } else fact(p, 0, "--", "koelt het huis 's nachts af");
 +    if (warm > 0) { snprintf(b, sizeof b, "%.1f° per uur", warm); fact(p, 1, comma(b), "zo snel warmt het op"); } else fact(p, 1, "--", "zo snel warmt het op");
-+    if (fire >= 3600) snprintf(b, sizeof b, "%d uur %d min", fire / 3600, fire / 60 % 60); else snprintf(b, sizeof b, "%d minuten", fire / 60);
++    if (fire >= 3600) snprintf(b, sizeof b, "%d uur %d min", fire / 3600, fire / 60 % 60); else snprintf(b, sizeof b, "%d %s", fire / 60, mv(fire / 60, "minuut", "minuten"));
 +    fact(p, 2, b, "vroeg de Toon om warmte"); (void)q;
 +    uint32_t key = now / 120; if (key == p->key) return; p->key = key;
 +    pic_t c; if (!pn_pic(&p->d, &c, DG_W, DG_H)) return;
@@ -116273,7 +116284,7 @@ index 0000000..dfaa131
 +}
 diff --git a/lvgl_ui_recovered/src/plan.inc b/lvgl_ui_recovered/src/plan.inc
 new file mode 100644
-index 0000000..8aa75ba
+index 0000000..d9a6834
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/plan.inc
 @@ -0,0 +1,79 @@
@@ -116323,10 +116334,10 @@ index 0000000..8aa75ba
 +/* ---------- on the screen ---------- */
 +static void slim_del(lv_event_t * e) { (void)e; if (g_slo.tm) lv_timer_del(g_slo.tm); memset(&g_slo, 0, sizeof g_slo); }
 +static void sl_uur(long t, char * o, size_t n) { time_t q = t; struct tm m; localtime_r(&q, &m); snprintf(o, n, "%d:00", m.tm_hour); }
-+static void sl_ct(double v, char * o, size_t n) { snprintf(o, n, v < 0 ? "-€ %.2f" : "€ %.2f", fabs(v)); km_komma(o); }
++static void sl_ct(double v, char * o, size_t n) { snprintf(o, n, v <= -0.005 ? "-€ %.2f" : "€ %.2f", fabs(v)); km_komma(o); }
 +static void sl_tik(lv_event_t * e) {
 +    int k = (int)(intptr_t)lv_event_get_user_data(e); if (k < 4) g_slo.pg = k; else if (la_tikt(k)) {} else if (k == 10) g_slm.weg = !g_slm.weg; else if (k == 11) g_slm.raam = !g_slm.raam; else if (k == 12) g_slm.lamp = !g_slm.lamp; else if (k == 13) { hass_open(); return; }
-+    else if (k >= 20 && k < 20 + SL_N) { sl_ap * a = &g_slm.a[k - 20]; hk_ent e; if (a->p.st == PA_LOOPT && km_pak(a->id, &e)) hl_doe(hk_domein(&e), "turn_off", a->id, NULL); memset(a, 0, sizeof *a); } else if (k >= 30 && k < 30 + SL_N) { sl_ap * a = &g_slm.a[k - 30]; a->uren = a->uren % 6 + 1; if (a->p.st == PA_LOOPT) a->p.tot = a->p.van + a->uren * 3600L; else memset(&a->p, 0, sizeof a->p); } else if (k >= 40 && k < 40 + SL_N) { sl_ap * a = &g_slm.a[k - 40]; a->klaar = (a->klaar + 1) % 24; if (a->p.st != PA_LOOPT) memset(&a->p, 0, sizeof a->p); }
++    else if (k >= 20 && k < 20 + SL_N) { sl_ap * a = &g_slm.a[k - 20]; hk_ent e; if (a->p.st == PA_LOOPT && !(km_pak(a->id, &e) && hl_doe(hk_domein(&e), "turn_off", a->id, NULL))) { km_fout("Eerst weer verbinding, dan kan hij uit"); return; } memset(a, 0, sizeof *a); } else if (k >= 30 && k < 30 + SL_N) { sl_ap * a = &g_slm.a[k - 30]; a->uren = a->uren % 6 + 1; if (a->p.st == PA_LOOPT) a->p.tot = a->p.van + a->uren * 3600L; else memset(&a->p, 0, sizeof a->p); } else if (k >= 40 && k < 40 + SL_N) { sl_ap * a = &g_slm.a[k - 40]; a->klaar = (a->klaar + 1) % 24; if (a->p.st != PA_LOOPT) memset(&a->p, 0, sizeof a->p); }
 +    else if (k >= 1000 && g_slo.pg != SL_KIES) { hk_ent e; int is = 0; hl_lock(); const hk_t * h = hl_huis(); if (k - 1000 < h->en) { e = h->e[k - 1000]; is = 1; } hl_unlock(); if (is) la_gekozen(&e, g_slo.pg); } else if (k >= 1000) { int i = k - 1000, j = 0; for (; j < SL_N && g_slm.a[j].id[0]; j++) { } hl_lock(); const hk_t * h = hl_huis(); if (j < SL_N && i < h->en && h->e[i].dom == HD_SCHAK) { memset(&g_slm.a[j], 0, sizeof g_slm.a[0]); snprintf(g_slm.a[j].id, 64, "%s", h->e[i].id); g_slm.a[j].uren = 3; g_slm.a[j].klaar = 7; } hl_unlock(); g_slo.pg = SL_APP; }
 +    if (k >= 10) { cfg_save(); g_tcl = 0; } A11_ASYNC(sl_vul);
 +}
@@ -234708,12 +234719,12 @@ index 9c28bf9..d1fc5aa 100644
      close(fd);
 diff --git a/lvgl_ui_recovered/src/pwa_versie.h b/lvgl_ui_recovered/src/pwa_versie.h
 new file mode 100644
-index 0000000..6d1fbed
+index 0000000..15f8bac
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pwa_versie.h
 @@ -0,0 +1,3 @@
 +/* gemaakt door pwa/maak.sh */
-+#define PWA_V "v3.9.0"
++#define PWA_V "v3.9.1"
 +#define PWA_KB 1357
 diff --git a/lvgl_ui_recovered/src/rain_graph.c b/lvgl_ui_recovered/src/rain_graph.c
 index 5547f83..a660c93 100644
@@ -234823,7 +234834,7 @@ index 0000000..103219a
 +}
 diff --git a/lvgl_ui_recovered/src/rond.inc b/lvgl_ui_recovered/src/rond.inc
 new file mode 100644
-index 0000000..74fed37
+index 0000000..e30a00a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/rond.inc
 @@ -0,0 +1,55 @@
@@ -234859,9 +234870,9 @@ index 0000000..74fed37
 +    int n = 0, late = now_min() < 360; char b[80]; static bh_t h[BH_N]; memset(o, 0, sizeof(ro_t) * RO_N);
 +#define RO(i_, st_, ic_, go_) (o[n].id = (i_), o[n].st = (st_), o[n].ic = (ic_), o[n].go = (go_), &o[n++])
 +    if (waste_state.connected) { int c = bin_day(late ? 0 : 1, b, sizeof b); ro_t * q = RO(RO_BAK, c ? ro_hand(RO_BAK) : 1, I_TRASH, NULL); if (c) { snprintf(q->t, sizeof q->t, "Container aan de straat"); snprintf(q->s, sizeof q->s, "morgen: %.70s", b); } else { snprintf(q->t, sizeof q->t, "Geen container morgen"); } }
-+    { int sl = toon_state.active_state == 2 || toon_state.setpoint < 18, sp = (int)(toon_state.setpoint * 10 + 0.5f); ro_t * q = RO(RO_WARM, sl, I_FLAME, heat_open); snprintf(q->t, sizeof q->t, sl ? "Verwarming staat laag" : "Verwarming staat nog op %d,%d°", sp / 10, sp % 10); snprintf(q->s, sizeof q->s, sl ? "op %d,%d°" : "Slapen zit onder de ring", sp / 10, sp % 10); }
++    if (toon_state.setpoint > 1) { int sl = toon_state.active_state == 2 || toon_state.setpoint < 18, sp = (int)(toon_state.setpoint * 10 + 0.5f); ro_t * q = RO(RO_WARM, sl, I_FLAME, heat_open); snprintf(q->t, sizeof q->t, sl ? "Verwarming staat laag" : "Verwarming staat nog op %d,%d°", sp / 10, sp % 10); snprintf(q->s, sizeof q->s, sl ? "op %d,%d°" : "Slapen zit onder de ring", sp / 10, sp % 10); }
 +    if (raam_open()) { ro_t * q = RO(RO_RAAM, ro_hand(RO_RAAM), "\xEE\x9F\xA6", NULL); snprintf(q->t, sizeof q->t, "Staat er een raam open?"); snprintf(q->s, sizeof q->s, "het koelt snel af terwijl er gestookt wordt"); }
-+    if (g_tmr.total || kw_first() >= 0) { ro_t * q = RO(RO_WEK, 0, I_PAN, wek_open); snprintf(q->t, sizeof q->t, "Er loopt nog een wekker"); snprintf(q->s, sizeof q->s, "staat er iets op het vuur?"); if (kw_first() < 0) q->go = timer_open; }
++    int kw = 0; for (int i = 0; i < KW_N; i++) kw |= g_kw[i].total && !g_kw[i].done; if ((g_tmr.total && !g_tmr.done) || kw) { ro_t * q = RO(RO_WEK, 0, I_PAN, wek_open); snprintf(q->t, sizeof q->t, "Er loopt nog een wekker"); snprintf(q->s, sizeof q->s, "staat er iets op het vuur?"); if (!kw) q->go = timer_open; }
 +    { ro_t * q = RO(RO_DEUR, ro_hand(RO_DEUR), "\xEE\x8C\x88", NULL); snprintf(q->t, sizeof q->t, "Deuren op slot"); q = RO(RO_LICHT, ro_hand(RO_LICHT), "\xEE\x98\xB8", NULL); snprintf(q->t, sizeof q->t, "Lampen en fornuis uit"); }
 +    { bi_t it; int c = bu_now(h, NULL); if (c > 6) { memset(&it, 0, sizeof it); int g = bi_glad(h, c, &it); if (g) { ro_t * q = RO(RO_KRAB, 2, it.ic, buiten_open); snprintf(q->t, sizeof q->t, "%s", it.t); snprintf(q->s, sizeof q->s, "%s", it.s); } } }
 +    { dl_wx_t w; if (n < RO_N && dl_weather(late ? 0 : 1, 7, 20, &w)) { ro_t * q = RO(RO_MORGEN, 2, I_CSUN, vandaag_open); ag_t a[6]; int k = ag_list(a, 6), f = -1; for (int i = 0; i < k && f < 0; i++) if (a[i].day == !late) f = i; if (f >= 0) snprintf(q->t, sizeof q->t, "Morgen %.5s%s%.44s", a[f].e->time, a[f].e->time[0] ? " " : "", a[f].e->summary); else snprintf(q->t, sizeof q->t, "Morgen %d tot %d°", (int)lroundf(w.lo), (int)lroundf(w.hi)); snprintf(q->s, sizeof q->s, "%s%s", bh_clothes(w.lo, w.hi), w.mm >= 0.3f ? ", en regen" : ", en droog"); } }
@@ -236810,7 +236821,7 @@ index 4b9a228..9c00023 100644
      char   app[32];
 diff --git a/lvgl_ui_recovered/src/start.inc b/lvgl_ui_recovered/src/start.inc
 new file mode 100644
-index 0000000..bbc512a
+index 0000000..349f8d5
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/start.inc
 @@ -0,0 +1,89 @@
@@ -236853,7 +236864,7 @@ index 0000000..bbc512a
 +    g_plat = p.la; g_plon = p.lo; refresh_scene();
 +}
 +static void sv_adr(const char * t) {
-+    char pc[8], nr[8], ad[8]; if (!cl_addr(t, pc, nr, ad)) { pthread_mutex_lock(&g_svm); g_svp.st = 5; pthread_mutex_unlock(&g_svm); sv_fill(); return; } pthread_mutex_lock(&g_svm); snprintf(g_svp.pc, sizeof g_svp.pc, "%s", pc); snprintf(g_svp.nr, sizeof g_svp.nr, "%.4s%.3s", nr, ad); g_svp.st = 1; pthread_mutex_unlock(&g_svm);
++    char pc[8], nr[8], ad[8]; if (!cl_addr(t, pc, nr, ad)) { pthread_mutex_lock(&g_svm); g_svp.st = 5; pthread_mutex_unlock(&g_svm); sv_fill(); return; } pthread_mutex_lock(&g_svm); snprintf(g_svp.pc, sizeof g_svp.pc, "%s", pc); snprintf(g_svp.nr, sizeof g_svp.nr, "%.5s%.*s", nr, (int)(7 - strlen(nr)), ad);      /* a long addition is cut off, never the number */ g_svp.st = 1; pthread_mutex_unlock(&g_svm);
 +#ifdef SIM
 +    pthread_mutex_lock(&g_svm); g_svp.st = 2; g_svp.la = 52.09; g_svp.lo = 5.12; snprintf(g_svp.wp, 64, "Utrecht"); snprintf(g_svp.gem, 64, "Utrecht"); g_svp.klaar = 0; pthread_mutex_unlock(&g_svm); (void)sv_net;
 +#else
@@ -237677,7 +237688,7 @@ index d8af779..5ed72c2 100644
  }
 diff --git a/lvgl_ui_recovered/src/tip.inc b/lvgl_ui_recovered/src/tip.inc
 new file mode 100644
-index 0000000..2864fee
+index 0000000..b02c052
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tip.inc
 @@ -0,0 +1,179 @@
@@ -237738,7 +237749,7 @@ index 0000000..2864fee
 +    { int h = now_min() / 60; if (a == 2 && (h >= 20 || h < 4) && !ui_is_dimmed()) g_mo.bed = now + 600; } g_mo.was = a; g_tcl = 0;
 +}
 +static void moment_wake(void) { time_t q = time(NULL); struct tm m; localtime_r(&q, &m); if (m.tm_hour >= 5 && m.tm_hour < 11 && g_mo.dag != m.tm_yday + 1) { g_mo.dag = m.tm_yday + 1; g_mo.ochtend = (long)q + 900; } }
-+static const char * dag_zin(const weather_day_t * d, char * o, size_t n) { const int t = (int)lroundf(d->max_temp); snprintf(o, n, d->rain_chance >= 55 ? "%d° en regen, denk aan je paraplu" : d->min_temp <= -1 ? "%d°, en eerst nog vorst" : d->wind_bft >= 6 ? "%d° en veel wind" : "%d° en het blijft droog", t); return o; }
++static const char * dag_zin(const weather_day_t * d, char * o, size_t n) { const int t = (int)lroundf(d->max_temp); snprintf(o, n, d->rain_chance >= 55 ? "%d° en regen, denk aan je paraplu" : d->min_temp <= -1 ? "%d°, en eerst nog vorst" : d->rain_chance >= 40 ? "%d° en misschien een bui" : d->wind_bft >= 6 ? "%d° en veel wind" : "%d° en het blijft droog", t); return o; }
 +
 +#ifdef SIM
 +static void sim_case(void) {                       /* SIM_STOOK: warming up; SIM_RAAM: the same with a window open; SIM_UUR=13: the rest of the day on another hour is done with a clock that is set */
@@ -237799,7 +237810,7 @@ index 0000000..2864fee
 +    { int k; if (next_day(v, sizeof v, &k) && k <= 1 && TIP(TP_DAG, "\xEE\xA2\xB0", 0xffb0c8, kalender_open)) { snprintf(o->v, sizeof o->v, k ? "Morgen: %.55s" : "Vandaag: %.55s", v); snprintf(o->t, sizeof o->t, k ? "Nog één nachtje slapen" : "Maak er een mooie dag van"); return 1; } }
 +    if (g_kidn || access(DATA_DIR "/pano_klus.txt", R_OK) == 0) { if (!g_kidn) kj_load(); for (int i = 0; i < g_kidn; i++) if (g_kid[i].s == 10 && TIP(TP_KLUS, "\xEE\x91\xAA", 0xffe27a, klus_open)) { snprintf(o->v, sizeof o->v, "%.20s heeft een volle kaart!", g_kid[i].n); snprintf(o->t, sizeof o->t, "Tijd voor iets leuks"); return 1; } }
 +    if (oh_due(v, sizeof v) && TIP(TP_ONDER, "\xEE\x97\x94", 0xd8c8ff, onderhoud_open)) { snprintf(o->v, sizeof o->v, "%.66s", v); snprintf(o->t, sizeof o->t, "Onderhoud, tik als het gedaan is"); return 1; }
-+    { char dn[6] = ""; weather_lock(); if (weather_ext_count > 0) memcpy(dn, weather_ext[0].sunset, 6); weather_unlock(); dn[5] = 0; int s = hm(dn) - mn; if (s > 0 && s <= 35 && g_sc.sky <= SKY_PARTLY && TIP(TP_LUCHT, "\xEE\x96\xB6", 0xffb27a, uitzicht_open)) { snprintf(o->v, sizeof o->v, "Straks een mooie zonsondergang"); snprintf(o->t, sizeof o->t, "Over %d minuten gaat de zon onder", s); return 1; } }
++    { char dn[6] = ""; weather_lock(); if (weather_ext_count > 0) memcpy(dn, weather_ext[0].sunset, 6); weather_unlock(); dn[5] = 0; int s = hm(dn) - mn; if (s > 0 && s <= 35 && g_sc.sky <= SKY_PARTLY && TIP(TP_LUCHT, "\xEE\x96\xB6", 0xffb27a, uitzicht_open)) { snprintf(o->v, sizeof o->v, "Straks een mooie zonsondergang"); snprintf(o->t, sizeof o->t, "Over %d %s gaat de zon onder", s, mv(s, "minuut", "minuten")); return 1; } }
 +    if (g_rn > 200) {                              /* a long time warm without any fire */
 +        int k = g_rn - 1; while (k >= 0 && !g_rec[k].burn && !gas_at(g_rec[k].ts) && g_rec[k].in >= g_rec[k].sp - 20) k--; long s = now - (long)g_rec[k < g_rn - 1 ? k + 1 : k].ts; if (s > 4 * 3600 && h >= 9 && toon_state.setpoint > 17 && weather_state.current_temp < 16 && TIP(TP_LANG, I_LEAF, 0xb9f0b0, heat_open)) { snprintf(o->v, sizeof o->v, "Al %ld uur warm zonder te stoken", s / 3600); snprintf(o->t, sizeof o->t, "Je huis houdt de warmte goed vast"); return 1; } }
 +    if (h == 20 && dg_ready() && TIP(TP_BOEK, "\xEE\x83\xA6", 0xffcf9a, dagboek_open)) { snprintf(o->v, sizeof o->v, "Het dagboek van vandaag is klaar"); snprintf(o->t, sizeof o->t, "De Toon schreef het zelf, tik om te lezen"); return 1; }
@@ -237846,7 +237857,7 @@ index 0000000..2864fee
 +    if (!g_tp.o || !g_bl[B_TIP].on) return; long now = (long)time(NULL); int hi = g_groet && g_tp.wake && lv_tick_elaps(g_tp.wake) < 7000;
 +    if (g_tp.busy) return; const int have = tip_now(); const tip_t t = g_tc1;
 +    if (have && ((t.id >= TP_VERKEER && t.id < TP_WELKOM) || kaart_nag(t.id)) && !ui_is_dimmed()) { static short seen[TP_N]; if (++seen[t.id] > 240) { seen[t.id] = 0; g_tipd[t.id] = now + 3 * 3600; g_tcl = 0; } }      /* four minutes in sight is enough: it does not nag */
-+    tip_t * q = &g_tp.next; if (have && (!hi || t.id <= TP_DUE)) *q = t; else { memset(q, 0, sizeof *q); int h = now_min() / 60; q->ic = h < 6 || h >= 21 ? I_MOON : "\xEE\x96\x80"; q->col = C_ACC; if (g_groet) { groet_full(q->v, sizeof q->v); weetje(q->t, sizeof q->t); } else { weetje(q->v, sizeof q->v); time_t x = now; struct tm m; localtime_r(&x, &m); snprintf(q->t, sizeof q->t, "Week %d", ((m.tm_yday + 7 - (m.tm_wday + 6) % 7 + 3) / 7)); } }
++    tip_t * q = &g_tp.next; if (have && (!hi || t.id <= TP_DUE)) *q = t; else { memset(q, 0, sizeof *q); int h = now_min() / 60; q->ic = h < 6 || h >= 21 ? I_MOON : "\xEE\x96\x80"; q->col = C_ACC; if (g_groet) { groet_full(q->v, sizeof q->v); weetje(q->t, sizeof q->t); } else { weetje(q->v, sizeof q->v); snprintf(q->t, sizeof q->t, "Week %d", week_no(today_no())); } }
 +    if (!strcmp(q->v, g_tp.now.v) && !strcmp(q->t, g_tp.now.t) && q->id == g_tp.now.id) return;
 +    if (!fx_on() || q->id == g_tp.now.id || !g_tp.now.v[0] || !obj_showing(g_tp.o)) { tip_put(); return; }
 +    g_tp.busy = 1; lv_anim_t a; lv_anim_init(&a); lv_anim_set_var(&a, g_tp.o); lv_anim_set_exec_cb(&a, tip_opa); lv_anim_set_values(&a, 255, 0); lv_anim_set_time(&a, 200); lv_anim_set_ready_cb(&a, tip_half); lv_anim_start(&a);
@@ -238690,14 +238701,14 @@ index 0000000..7f1af79
 +;
 diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
 new file mode 100644
-index 0000000..83e9bd0
+index 0000000..ba8a82a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_versie.h
 @@ -0,0 +1,4 @@
 +/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
-+#define UZ_VERSIE 10
++#define UZ_VERSIE 11
 +/* What people see. UZ_VERSIE only counts up, so that older Uitzicht versions (1 to 4) recognise it as newer. */
-+#define UZ_NAAM "10"
++#define UZ_NAAM "11"
 diff --git a/lvgl_ui_recovered/src/uzafval.js b/lvgl_ui_recovered/src/uzafval.js
 new file mode 100644
 index 0000000..c2af085
@@ -239087,7 +239098,7 @@ index 2f53710..fb16ba3 100644
  #include <stdlib.h>
 diff --git a/lvgl_ui_recovered/src/vorigjaar.inc b/lvgl_ui_recovered/src/vorigjaar.inc
 new file mode 100644
-index 0000000..6504797
+index 0000000..b431a29
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/vorigjaar.inc
 @@ -0,0 +1,55 @@
@@ -239121,7 +239132,7 @@ index 0000000..6504797
 +static void vj_dat(int dag, char * o, size_t n) { int y, m, d; dd_date(dag, &y, &m, &d); snprintf(o, n, "%d %s", d, E2_MN[m - 1]); }
 +static void vj_tik(lv_event_t * e) { g_vjs.per = (int)(intptr_t)lv_event_get_user_data(e); A11_ASYNC(vj_vul); }
 +/* "12% minder", or nearly the same */
-+static int vj_pct(double nu, double was, int grens, char * o, size_t n) {      /* grens: from how many percent on it is a difference */ if (!(was > 0.5)) { snprintf(o, n, "--"); return 0; } const int p = (int)lround((nu / was - 1) * 100); if (abs(p) < grens) snprintf(o, n, "bijna gelijk"); else if (p > 300) snprintf(o, n, "veel meer"); else snprintf(o, n, "%d%% %s", abs(p), p < 0 ? "minder" : "meer"); return abs(p) < grens ? 0 : p < 0 ? -1 : 1; }
++static int vj_pct(double nu, double was, int grens, char * o, size_t n) {      /* grens: from how many percent on it is a difference */ if (!(was > 0.5)) { const int m = nu > 1; snprintf(o, n, m ? "veel meer" : "bijna gelijk"); return m; } const int p = (int)lround((nu / was - 1) * 100); if (abs(p) < grens) snprintf(o, n, "bijna gelijk"); else if (p > 300) snprintf(o, n, "veel meer"); else snprintf(o, n, "%d%% %s", abs(p), p < 0 ? "minder" : "meer"); return abs(p) < grens ? 0 : p < 0 ? -1 : 1; }
 +static uint32_t vj_kl(int s) { return s < 0 ? 0x9dffc4 : s > 0 ? 0xffb27a : PC_TXT; }
 +static void vj_vul(void) {
 +    if (!g_vjs.r) return; static vj_uit u; pthread_mutex_lock(&g_vjm); u = g_vj; g_vjs.v = g_vjv; const int bezig = g_vjs.bezig = g_vjbezig; pthread_mutex_unlock(&g_vjm); lv_obj_t * o = a11_box(g_vjs.r, &g_vjs.box); static const char * const P[VJ_PN] = { "Deze maand", "Dit stookseizoen", "Twaalf maanden" }; static const short PX[VJ_PN] = { 46, 210, 418 }, PW[VJ_PN] = { 154, 198, 190 }; for (int i = 0; i < VJ_PN; i++) chip_on(pill(o, PX[i], 4, PW[i], 46, P[i], vj_tik, i), i == g_vjs.per); char b[260], c[40], d[40], q1[40]; const vj_t * p = &u.p[g_vjs.per];
@@ -239448,10 +239459,10 @@ index 0000000..d870e6c
 +    static int n; if (g_gezien || ui_is_dimmed() || !g_pn[0].root || !obj_showing(g_pn[0].root) || g_tc.on || lv_disp_get_inactive_time(NULL) > 20000) { n = 0; return; } if (++n >= 4) { n = 0; lv_async_call(wat_later, NULL); } }
 diff --git a/lvgl_ui_recovered/src/water.inc b/lvgl_ui_recovered/src/water.inc
 new file mode 100644
-index 0000000..599b996
+index 0000000..7369903
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/water.inc
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,77 @@
 +/* water.inc (part of wxbg.c): Waterstanden: how high is the water, at the places of Rijkswaterstaat near you or one you choose; the last day, high and low tide, and
 + * what is expected where that is given. Source: Waterwebservices (open data). Every ten minutes while somebody looks; every hour for the
 + * card, only when that was asked for. */
@@ -239497,14 +239508,15 @@ index 0000000..599b996
 +    const long st = z - a > 26 * 3600 ? 5 * 3600L : 3 * 3600L; long t = (a + 3599) / 3600 * 3600; for (int i = 0; i < 9; i++, t += st) { if (t > z) { ui_label_set_text(g_ws2.tl[i], ""); continue; } q = t; localtime_r(&q, &k); snprintf(b, sizeof b, "%d uur", k.tm_hour); ui_label_set_text(g_ws2.tl[i], b); int x = (int)(X0 + (X1 - X0) * (float)(t - a) / (float)(z - a)) - 40; lv_obj_set_x(g_ws2.tl[i], x < 26 ? 26 : x > W - 106 ? W - 106 : x); }
 +}
 +static void wa_when(long t, char * o, size_t n) { time_t q = t; struct tm m; localtime_r(&q, &m); long d = dl_day(t) - today_no(); snprintf(o, n, "%s%d:%02d", d == 0 ? "" : d == 1 ? "morgen " : d == -1 ? "gisteren " : "", m.tm_hour, m.tm_min); }
++static void wa_om(long t, char * o, size_t n) { time_t q = t; struct tm m; localtime_r(&q, &m); long d = dl_day(t) - today_no(); snprintf(o, n, "%som %d:%02d", d == 1 ? "morgen " : d == -1 ? "gisteren " : "", m.tm_hour, m.tm_min); }      /* in a sentence: "morgen om 3:20" */
 +static int wa_next(const wa_t * v, int vn, int tidal, long now, wa_top * o, int max) { wa_top t[16]; int n = 0, c = tidal ? wa_turns(v, vn, 25, t, 16) : 0; for (int i = 0; i < c && n < max; i++) if (t[i].t > now) o[n++] = t[i]; return n; }
 +static void ws2_show(void) {
 +    static wa_t m[WA_N], v[WA_N]; int mn, vn; long ts, now = (long)time(NULL); int st = ow_state(OW_WATER, &ts); pthread_mutex_lock(&g_owm); const int same = !strcmp(g_wa2.c, g_wap.c); mn = same ? g_wa2.mn : 0; vn = same ? g_wa2.vn : 0; memcpy(m, g_wa2.m, sizeof m); memcpy(v, g_wa2.v, sizeof v); pthread_mutex_unlock(&g_owm); if (!mn && !st) st = 1; char b[160], w[40]; const int tidal = g_wap.k & 1;
 +    if (!g_wap.c[0]) st = 2; if (st != g_ws2.st) { g_ws2.st = st; if (g_ws2.ld) lv_obj_del(g_ws2.ld); g_ws2.ld = st ? laad(g_ws2.r, 512, 320, st == 1 ? "De waterstand ophalen" : !g_wap.c[0] ? "De lijst met meetpunten staat niet op deze Toon. Het installatiebestand zet hem erbij." : "De waterstand is nu niet te krijgen. De Toon probeert het straks weer.", st == 1) : NULL; }
 +    for (int i = 0; i < 4; i++) { hid(g_ws2.t[i], 1); hid(g_ws2.s[i], 1); } hid(g_ws2.pic, st); hid(g_ws2.y0, 1); for (int i = 0; i < 9; i++) hid(g_ws2.tl[i], st); dl_put(g_ws2.pn, g_wap.n, &pn_title, 460); for (int i = 0; i < g_ws2.n; i++) chip_on(g_ws2.b[i], !strcmp(g_ws2.p[i].c, g_wap.c)); chip_on(g_ws2.kt, g_wakaart); dl_pill(g_ws2.kt, g_wakaart ? "Op je hoofdscherm" : "Op het hoofdscherm zetten"); g_ws2.seen = ts + now / 300;
-+    if (st) { ui_label_set_text(g_ws2.big, ""); ui_label_set_text(g_ws2.cm, ""); ui_label_set_text(g_ws2.wd, ""); ui_label_set_text(g_ws2.say, ""); ow_foot(g_ws2.foot, 0, 0, "Rijkswaterstaat"); return; } const wa_t * l = &m[mn - 1]; snprintf(b, sizeof b, "%d", abs(l->cm)); ui_label_set_text(g_ws2.big, b); lv_obj_set_x(g_ws2.cm, 58 + dl_wide(b, &pn_temp)); ui_label_set_text(g_ws2.cm, l->cm < 0 ? "cm onder NAP" : l->cm ? "cm boven NAP" : "gelijk met NAP"); wa_when(l->t, w, sizeof w); const char * wd = wa_word(tidal, wa_trend(m, mn)); snprintf(b, sizeof b, "Om %s%s%s", w, wd[0] ? ", " : "", wd); dl_put(g_ws2.wd, b, &pn_text, 470);
++    if (st) { ui_label_set_text(g_ws2.big, ""); ui_label_set_text(g_ws2.cm, ""); ui_label_set_text(g_ws2.wd, ""); ui_label_set_text(g_ws2.say, ""); ow_foot(g_ws2.foot, 0, 0, "Rijkswaterstaat"); return; } const wa_t * l = &m[mn - 1]; snprintf(b, sizeof b, "%d", abs(l->cm)); ui_label_set_text(g_ws2.big, b); lv_obj_set_x(g_ws2.cm, 58 + dl_wide(b, &pn_temp)); ui_label_set_text(g_ws2.cm, l->cm < 0 ? "cm onder NAP" : l->cm ? "cm boven NAP" : "gelijk met NAP"); wa_om(l->t, w, sizeof w); dl_cap(w); const char * wd = wa_word(tidal, wa_trend(m, mn)); snprintf(b, sizeof b, "%s%s%s", w, wd[0] ? ", " : "", wd); dl_put(g_ws2.wd, b, &pn_text, 470);
 +    wa_top t[4]; int n = wa_next(v, vn, tidal, now, t, 4); for (int i = 0; i < n; i++) { hid(g_ws2.t[i], 0); hid(g_ws2.s[i], 0); wa_when(t[i].t, w, sizeof w); dl_put(g_ws2.t[i], w, &pn_title, 210); ui_obj_set_style_text_color(g_ws2.t[i], lv_color_hex(t[i].hi ? 0x9fd8ff : 0xffe0a8), 0); snprintf(b, sizeof b, "%s, %s%d cm", t[i].hi ? "hoog water" : "laag water", t[i].cm > 0 ? "+" : "", t[i].cm); dl_put(g_ws2.s[i], b, &pn_small, 216); }
-+    if (!n) { hid(g_ws2.t[0], 0); hid(g_ws2.s[0], 0); int hi = 0, lo = 0; for (int i = 0; i < mn; i++) { if (m[i].cm > m[hi].cm) hi = i; if (m[i].cm < m[lo].cm) lo = i; } snprintf(b, sizeof b, "%d tot %d cm", m[lo].cm, m[hi].cm); dl_put(g_ws2.t[0], b, &pn_title, 440); dl_put(g_ws2.s[0], "laagste en hoogste stand van de laatste 24 uur", &pn_small, 440); if (vn) { float e = wa_at(v, vn, v[vn - 1].t); hid(g_ws2.t[2], 0); hid(g_ws2.s[2], 0); snprintf(b, sizeof b, "%s%d cm", e > 0 ? "+" : "", (int)lroundf(e)); dl_put(g_ws2.t[2], b, &pn_title, 440); wa_when(v[vn - 1].t, w, sizeof w); snprintf(b, sizeof b, "verwacht om %s", w); dl_put(g_ws2.s[2], b, &pn_small, 440); } }
++    if (!n) { hid(g_ws2.t[0], 0); hid(g_ws2.s[0], 0); int hi = 0, lo = 0; for (int i = 0; i < mn; i++) { if (m[i].cm > m[hi].cm) hi = i; if (m[i].cm < m[lo].cm) lo = i; } snprintf(b, sizeof b, "%d tot %d cm", m[lo].cm, m[hi].cm); dl_put(g_ws2.t[0], b, &pn_title, 440); dl_put(g_ws2.s[0], "laagste en hoogste stand van de laatste 24 uur", &pn_small, 440); if (vn) { float e = wa_at(v, vn, v[vn - 1].t); hid(g_ws2.t[2], 0); hid(g_ws2.s[2], 0); snprintf(b, sizeof b, "%s%d cm", e > 0 ? "+" : "", (int)lroundf(e)); dl_put(g_ws2.t[2], b, &pn_title, 440); wa_om(v[vn - 1].t, w, sizeof w); snprintf(b, sizeof b, "verwacht %s", w); dl_put(g_ws2.s[2], b, &pn_small, 440); } }
 +    wa_draw(m, mn, v, vn, tidal, now); dl_put(g_ws2.say, vn > 2 ? "Dichte lijn: gemeten. Streepjes: verwachting. NAP is ongeveer het gemiddelde zeeniveau." : "Gemeten in de laatste 24 uur. Voor dit punt geeft Rijkswaterstaat geen verwachting.", &pn_small, 920); ow_foot(g_ws2.foot, ts, 7200, "Rijkswaterstaat, ongecontroleerde metingen");
 +}
 +static void ws2_tick(lv_timer_t * t) { (void)t; if (g_ws2.r != lv_scr_act()) return; wa_want(600); long ts; ow_state(OW_WATER, &ts); if (g_ws2.seen != ts + (long)time(NULL) / 300 || (g_ws2.st == 1 && ow_state(OW_WATER, &ts) != 1)) ws2_show(); }
@@ -239526,7 +239538,7 @@ index 0000000..599b996
 +/* for the card, when it was asked for: the next high water, or how high it is now. 0 = nothing */
 +static int wa_card(char * s, size_t n, char * t, size_t m) {
 +    if (!g_wakaart || !wa_place()) return 0; static wa_t v[WA_N], g[WA_N]; int vn, gn; long now = (long)time(NULL); pthread_mutex_lock(&g_owm); int ok = !strcmp(g_wa2.c, g_wap.c) && now - g_wa2.ts < 4 * 3600; gn = g_wa2.mn; vn = g_wa2.vn; memcpy(g, g_wa2.m, sizeof g); memcpy(v, g_wa2.v, sizeof v); pthread_mutex_unlock(&g_owm); if (!ok || !gn) return 0; wa_top o[1]; char w[40]; snprintf(t, m, "%s", g_wap.n);
-+    if (wa_next(v, vn, g_wap.k & 1, now, o, 1)) { wa_when(o[0].t, w, sizeof w); snprintf(s, n, "%s om %s, %s%d cm", o[0].hi ? "Hoog water" : "Laag water", w, o[0].cm > 0 ? "+" : "", o[0].cm); } else { float d = wa_trend(g, gn); const char * wd = wa_word(0, d); snprintf(s, n, "Water %d cm %s NAP", abs(g[gn - 1].cm), g[gn - 1].cm < 0 ? "onder" : "boven"); if (wd[0]) snprintf(t, m, "%s, %s", g_wap.n, wd); } return 1;
++    if (wa_next(v, vn, g_wap.k & 1, now, o, 1)) { wa_om(o[0].t, w, sizeof w); snprintf(s, n, "%s %s, %s%d cm", o[0].hi ? "Hoog water" : "Laag water", w, o[0].cm > 0 ? "+" : "", o[0].cm); } else { float d = wa_trend(g, gn); const char * wd = wa_word(0, d); if (!g[gn - 1].cm) snprintf(s, n, "Water gelijk met NAP"); else snprintf(s, n, "Water %d cm %s NAP", abs(g[gn - 1].cm), g[gn - 1].cm < 0 ? "onder" : "boven"); if (wd[0]) snprintf(t, m, "%s, %s", g_wap.n, wd); } return 1;
 +}
 diff --git a/lvgl_ui_recovered/src/water_hart.h b/lvgl_ui_recovered/src/water_hart.h
 new file mode 100644
@@ -239571,7 +239583,7 @@ index 0000000..357fd52
 +#endif
 diff --git a/lvgl_ui_recovered/src/wek.inc b/lvgl_ui_recovered/src/wek.inc
 new file mode 100644
-index 0000000..f15ba11
+index 0000000..856c13d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wek.inc
 @@ -0,0 +1,56 @@
@@ -239603,7 +239615,7 @@ index 0000000..f15ba11
 +}
 +static void kw_pick(lv_event_t * e) {
 +    int p = (int)(intptr_t)lv_event_get_user_data(e), i = 0; while (i < KW_N && g_kw[i].total) i++; if (i == KW_N) { ui_label_set_text(g_kws.say, "Alle vier lopen al. Stop er eerst een."); g_kws.full = 12; return; }
-+    kw_t * q = &g_kw[i]; int same = 1; for (int k = 0; k < KW_N; k++) if (g_kw[k].total && !strncmp(g_kw[k].name, KW_P[p].n, strlen(KW_P[p].n))) same++; if (same > 1) snprintf(q->name, sizeof q->name, "%.14s %d", KW_P[p].n, same); else snprintf(q->name, sizeof q->name, "%s", KW_P[p].n);
++    kw_t * q = &g_kw[i]; char nm[sizeof q->name]; for (int nr = 1, vrij = 0; !vrij; nr++) { if (nr > 1) snprintf(nm, sizeof nm, "%.14s %d", KW_P[p].n, nr); else snprintf(nm, sizeof nm, "%s", KW_P[p].n); vrij = 1; for (int k = 0; k < KW_N; k++) if (k != i && g_kw[k].total && !strcmp(g_kw[k].name, nm)) vrij = 0; } memcpy(q->name, nm, sizeof nm);      /* the first number that is free: never two with the same name */
 +    q->total = KW_P[p].m * 60; q->end = (long)time(NULL) + q->total; q->done = 0; kw_save(); kw_show(NULL);
 +}
 +static void kw_btn(lv_event_t * e) {
@@ -239629,7 +239641,7 @@ index 0000000..f15ba11
 +#endif
 +    }
 +    for (int i = 0; i < KW_N; i++) { kw_t * q = &g_kw[i]; if (!q->total) continue; long over = (long)time(NULL) - q->end; if (q->done) { if (over > 900 && !g_kws.r) memset(q, 0, sizeof *q); continue; } if (over < 0) continue;
-+        q->done = 1; kw_save(); char a[56], b[64]; snprintf(a, sizeof a, "%s: klaar", q->name); snprintf(b, sizeof b, "De kookwekker van %d minuten liep af", q->total / 60); ml_note(ML_FTIMER, a, b, 0); snprintf(b, sizeof b, "wek%d-%ld", i, q->end); sound_play(SOUND_NOTIFY_URGENT, b); ui_wake_now(); if (g_kws.r != lv_scr_act()) { if (g_kws.r) kw_show(NULL); else wek_open(); } }
++        q->done = 1; kw_save(); char a[56], b[64]; snprintf(a, sizeof a, "%s: klaar", q->name); snprintf(b, sizeof b, "De kookwekker van %d %s liep af", q->total / 60, mv(q->total / 60, "minuut", "minuten")); ml_note(ML_FTIMER, a, b, 0); snprintf(b, sizeof b, "wek%d-%ld", i, q->end); sound_play(SOUND_NOTIFY_URGENT, b); ui_wake_now(); if (g_kws.r != lv_scr_act()) { if (g_kws.r) kw_show(NULL); else wek_open(); } }
 +}
 diff --git a/lvgl_ui_recovered/src/wx_stars.h b/lvgl_ui_recovered/src/wx_stars.h
 new file mode 100644
@@ -241194,10 +241206,10 @@ index 0000000..6e26bc4
 +#define JD_FASTDECODE 2
 diff --git a/lvgl_ui_recovered/src/wxbg.c b/lvgl_ui_recovered/src/wxbg.c
 new file mode 100644
-index 0000000..8eb01a7
+index 0000000..09c8a7e
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.c
-@@ -0,0 +1,1285 @@
+@@ -0,0 +1,1288 @@
 +/*
 + * wxbg.c: the moving weather background.
 + *
@@ -241461,6 +241473,9 @@ index 0000000..8eb01a7
 +static void wx_buiten(char * b, size_t n, const char * graad) { if (!wx_heeft()) { snprintf(b, n, "--"); return; } const int t = t10(weather_state.current_temp); snprintf(b, n, "%s%d,%d%s", T10(t), graad); }
 +static int t1(float v) { return (int)floor((double)v + 0.5); }
 +
++/* a little under nothing is nothing: -0 and -0,0 do not exist */
++static void geen_min(char * s) { if (*s != '-') return; size_t k = 0; while (s[1 + k] == '0' || s[1 + k] == '.' || s[1 + k] == ',') k++; if (k && (s[1 + k] < '1' || s[1 + k] > '9')) memmove(s, s + 1, strlen(s)); }
++static const char * mv(long n, const char * een, const char * meer) { return n == 1 ? een : meer; }      /* 1 minuut, 2 minuten */
 +#include "streek.inc"
 +static int g_fxm;                                  /* fx.inc */
 +#include "stijl.inc"
@@ -242612,7 +242627,7 @@ index 0000000..5dd0858
 +static void zo_write(FILE * f) { for (int k = 0; k < 4; k++) if (g_zo[k] >= 0) fprintf(f, "startapp=%s\n", AP[g_zo[k]].f); }
 diff --git a/lvgl_ui_recovered/src/zon.inc b/lvgl_ui_recovered/src/zon.inc
 new file mode 100644
-index 0000000..594353b
+index 0000000..b92c0b0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/zon.inc
 @@ -0,0 +1,252 @@
@@ -242677,7 +242692,7 @@ index 0000000..594353b
 +static int zx_nacht(const struct tm * m) { int a = 7, b = 0, c = 20, d = 0; weather_lock(); if (weather_ext_count > 0) { sscanf((const char *)weather_ext[0].sunrise, "%d:%d", &a, &b); sscanf((const char *)weather_ext[0].sunset, "%d:%d", &c, &d); } weather_unlock(); int n = m->tm_hour * 60 + m->tm_min; return n < a * 60 + b || n > c * 60 + d; }
 +static double zx_w(void) { double w = 0; pthread_mutex_lock(&g_zxm); for (int i = 0; i < g_omn; i++) if (g_omok[i] && zx_telt(i)) w += g_omv[i].w; pthread_mutex_unlock(&g_zxm); return w; }
 +static void zx_kw(double w, char * o, size_t n) { if (w < 1000) snprintf(o, n, "%.0f W", w); else snprintf(o, n, "%.1f kW", w / 1000); comma(o); }
-+static void zon_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col) { *ic = I_SUN; *col = 0xffd98a; double w = zx_w(); if (!g_omn) { snprintf(v, n, "Zonnepanelen"); snprintf(t, m, "zoek je omvormer in de app"); return; } zx_kw(w, v, n); snprintf(t, m, zx_terug() ? "%.1f kWh teruggeleverd" : "%.1f kWh van de zon", g_zd.wh / 1000); comma(t); }
++static void zon_row(char * v, size_t n, char * t, size_t m, const char ** ic, uint32_t * col) { *ic = I_SUN; *col = 0xffd98a; double w = zx_w(); pthread_mutex_lock(&g_zxm); const double wh = g_zd.wh; pthread_mutex_unlock(&g_zxm); if (!g_omn) { snprintf(v, n, "Zonnepanelen"); snprintf(t, m, "zoek je omvormer in de app"); return; } zx_kw(w, v, n); snprintf(t, m, zx_terug() ? "%.1f kWh teruggeleverd" : "%.1f kWh van de zon", wh / 1000); comma(t); }
 +
 +static int ap_zon(void) { static int k = -1; if (k < 0) for (k = 0; k < APN - 1 && AP[k].go != zon_open; k++); return k; }
 +

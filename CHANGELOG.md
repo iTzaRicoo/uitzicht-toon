@@ -1,5 +1,30 @@
 # Wat is er veranderd
 
+## 11, 1 januari 2027
+
+Elke regel die je op het scherm ziet opnieuw gelezen. Ruim dertig fouten hersteld, geen nieuwe apps.
+
+### Hersteld
+- **Herinneringen**: sloot iemand er een met het kruisje, dan bleven alle latere weg. Nu komt elke herinnering, ook als er twee op dezelfde tijd staan.
+- **Lucht in huis en buiten**: zonder meting stond er soms een 10 of "Heel schoon". Nu staat er dat er nog niets gemeten is.
+- **Weekrapport** vergeleek een halve dag vandaag met hele dagen, en leek daardoor elke ochtend zuinig. Nu vergelijkt het hele dagen.
+- **Vandaag** zei soms 's middags nog "Autoruit krabben", door de kou van die ochtend.
+- **Kalender**: voorbije maanden lieten geen feestdagen zien, en volgend jaar klopte de lijst niet.
+- **Agenda**: een afspraak over middernacht telt nu op de juiste dag.
+- **Vertrek** ververst meteen als je hem opent, en zegt overdag niet meer "Morgenvroeg weer".
+- **Avondrondje** en het weerscherm verzinnen niets meer als er geen thermostaat of weerbericht is.
+- Is een lijst vol, dan zegt de Toon dat. Eerst deed de knop niets.
+- Tekstfoutjes: "-0 graden", "1 minuten", "om morgen", afgeknipte namen en huisnummers van vijf cijfers.
+- Twee plekken waar de telefoonpagina en het scherm tegelijk in dezelfde gegevens schreven.
+- **Toon op Afstand 3.9.1**: op + of - tikken voordat de app de thermostaat had gelezen zette hem op 6 graden. Boost gaat nu altijd terug.
+
+### Zo is het gecontroleerd
+- Alle apps geopend met gewone, lange, lege en kapotte gegevens, 54 bijzondere nachten nagespeeld, en gezocht naar programmadelen die elkaar in de weg zitten.
+- Nieuw is een proef met drie herinneringen op een versnelde ochtend.
+
+### Goed om te weten
+- De tekenaar van de landschappen en de uitlezing van omvormers zijn met de bestaande proeven getest, maar deze keer niet regel voor regel gelezen.
+
 ## 10, 1 januari 2027
 
 Een strenge controle van alles, met drie nieuwe hulpjes en meekijken op je telefoon.

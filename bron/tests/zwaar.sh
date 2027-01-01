@@ -1,0 +1,12 @@
+#!/bin/bash
+# zwaar.sh tsan|valgrind: alle apps langs, terwijl een telefoon meekijkt en berichten stuurt. tsan: twee draden tegelijk aan hetzelfde; valgrind: geheugen dat nooit is ingevuld. Uitkomst: UIT (samengevat op plek).
+cd "$(dirname "$(readlink -f "$0")")/.."; WT=$(basename "$PWD"); Z=$(cd ..; pwd); S=${1:-tsan}; O=${UIT:-/tmp/zwaar}; mkdir -p $O; rm -f $O/$S-*.log; N=$(command grep -oE '#define APN [0-9]+' lvgl_ui_recovered/src/apps.inc | awk '{print $3}'); G=3; [ $S = valgrind ] && G=6
+for i in $(seq 0 $((G-1))); do T=$(python3 - $N $i $G $S <<'P'
+import sys
+n,i,g=map(int,sys.argv[1:4]); w=900 if sys.argv[4]=='tsan' else 700; o=['wait:3000','pwa','wait:1500']
+for k in range(i,n,g): o+=['app:%d'%k,'wait:%d'%w,'300,300','wait:200','600,430','wait:200','app:-1','wait:200']
+print(' '.join(o+['land:0','wait:600','land:1','wait:1500']))
+P
+); if [ $S = tsan ]; then I=freetoon-sim:1 R="setarch -R build-sim-tsan/toonui-sim-tsan"; else I=uz-valgrind:1 R="valgrind --error-limit=no --num-callers=12 --track-origins=yes --undef-value-errors=yes build-sim/toonui-sim"; fi
+docker run --rm --user $(id -u) --security-opt seccomp=unconfined -v "$Z:/h" -v "$O:/o" -w /h/$WT/lvgl_ui_recovered $I sh -c "export HOME=/tmp WXBG_TEST=b,3,5,13:00 WXART_DIR=/h/wxart TOONUI_SIM_PRICES=1 TOONUI_SIM_CUSTOM_LAYOUT=1 SIM_CAL=1 SIM_CAL_FEEDS=1 TSAN_OPTIONS='halt_on_error=0 second_deadlock_stack=1' TOONUI_DATA_DIR=/tmp/nik; cp -r nik /tmp/nik; printf 'dier=kat\nzon=1\nmee=2\nstad=dorp\n' > /tmp/nik/pano.cfg; (sleep 9; U=http://127.0.0.1:10081; curl -s -c /tmp/k -d 'user=admin&pass=proef' \$U/login >/dev/null; while :; do for p in thuis.json 'thuis/scherm?z=0' api/v1/state api/settings api/v1/sensors diag api/plugs; do curl -s -m 9 -b /tmp/k \$U/\$p > /dev/null; done; curl -s -m 9 -b /tmp/k -d 'k=note&v=hallo' \$U/thuis > /dev/null; curl -s -m 9 -b /tmp/k -d 'k=bo&v=3 1' \$U/thuis > /dev/null; curl -s -m 9 -b /tmp/k -d 'k=tik&v=500 300 500 300 80' \$U/thuis >/dev/null; sleep 1; done) & $R home /tmp/a.ppm $T > /o/$S-$i.log 2>&1; echo einde \$? >> /o/$S-$i.log" & done; wait; command grep -h "^einde" $O/$S-*.log | tr '\n' ' '; echo
+if [ $S = tsan ]; then cat $O/tsan-*.log | command grep "SUMMARY: ThreadSanitizer" | sed 's/^SUMMARY: ThreadSanitizer: //' | sort | uniq -c | sort -rn | head -60; else cat $O/valgrind-*.log | command grep -A6 -E "uninitialised|Invalid (read|write)" | command grep -oE "(by|at) 0x[0-9A-F]+: [a-z_A-Z0-9]+ \([a-z_0-9]+\.(c|inc|h):[0-9]+\)" | sed 's/.*: //' | sort | uniq -c | sort -rn | head -40; fi

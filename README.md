@@ -14,6 +14,15 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 11
+
+- **Elke regel op het scherm nagelopen:** ruim dertig fouten hersteld
+- **Herinneringen komen altijd,** ook als je er eerder een wegklikte
+- **Geen cijfers zonder meting:** is er niets gemeten, dan staat dat er
+- **Eerlijk vergelijken:** het weekrapport telt alleen hele dagen
+
+[Alles wat er veranderd is](CHANGELOG.md)
+
 ## Nieuw in 10
 
 ![Je Toon op je telefoon: meekijken en tikken](beelden/meekijken.jpg)
