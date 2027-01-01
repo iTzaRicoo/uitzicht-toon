@@ -9,7 +9,7 @@
 set -uo pipefail
 H=$(cd "$(dirname "$0")" && pwd); X=uz-optest-$$; W=$(mktemp -d /tmp/uz-optest.XXXXXX); GOED=0; FOUT=0; MISLUKT=""
 PV=$(sed -n "s/^pwaversie=//p" "$H/../pwa/pwa.txt")
-IMG=uz-namaaktoon:4; NET=$X-net; C=$X-toon; S=$X-github
+IMG=uz-namaaktoon:5; NET=$X-net; C=$X-toon; S=$X-github
 opruimen() { [ -n "${HOUD:-}" ] && { echo "Werkmap: $W"; return; }; docker rm -f "$C" "$S" >/dev/null 2>&1; docker network rm "$NET" >/dev/null 2>&1; rm -rf "${W:?}"; }
 trap opruimen EXIT; trap 'exit 130' INT TERM
 command -v docker >/dev/null || { echo "docker is nodig"; exit 2; }
@@ -30,10 +30,15 @@ cat > "$W/img/streng" <<'T'
 # head, tail en od zoals op de Toon: zonder de opties die daar ontbreken
 n=${0##*/}; for a in "$@"; do case "$n:$a" in head:-c*|tail:-c*|od:-N*|head:-[0-9]*) echo "$n: invalid option $a" >&2; echo "$n $*" >> /tmp/verboden; exit 1 ;; esac; done; exec busybox "$n" "$@"
 T
+cat > "$W/img/grep" <<'T'
+#!/bin/sh
+# de Toon heeft glibc: herhalen mag daar tot 32767 keer, hier (musl) tot 255. De proef hoeft alleen te weten dat het patroon klopt
+n=$#; while [ $n -gt 0 ]; do a=$1; shift; case "$a" in *"{8,900}"*) a="${a%%"{8,900}"*}{8,255}${a#*"{8,900}"}" ;; esac; set -- "$@" "$a"; n=$((n - 1)); done; exec busybox grep "$@"
+T
 cat > "$W/img/Dockerfile" <<'T'
 FROM alpine:3.7
 RUN apk add -q --no-cache curl openssl ca-certificates procps python3 busybox-extras && mkdir -p /mnt/data /etc/opkg /var/volatile/tmp /qmf/www && rm -f /etc/inittab
-COPY streng toon-start /usr/local/bin/
+COPY streng toon-start grep /usr/local/bin/
 RUN chmod 755 /usr/local/bin/*; for n in head tail od; do ln -s streng /usr/local/bin/$n; done; ln -s /bin/busybox /usr/local/bin/pidof
 RUN mkdir /stub && printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > /stub/toonui && chmod 755 /stub/toonui
 CMD ["/usr/local/bin/toon-start"]

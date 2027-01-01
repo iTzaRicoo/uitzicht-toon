@@ -1,5 +1,26 @@
 # Wat is er veranderd
 
+## 12, 1 januari 2027
+
+Je hoofdscherm inrichten vanaf SSH, strak neergezet. En de agenda waar je hem wilt.
+
+### Nieuw
+- **Hoofdscherm via SSH**: `sh /mnt/data/scherm.sh` geeft een menu met alle apps op je Toon, onderdelen, regels en uitzichten. Of in een regel, bijvoorbeeld `sh /mnt/data/scherm.sh zet energie,weer,timer`. Elke wijziging staat binnen een paar tellen op het scherm en is terug te draaien.
+- **Weghalen en neerzetten**: `zonder thermostaat`, `met agenda`, `regels stroom,gas,afval`, `uitzicht rotterdam`. Een uitzicht dat er nog niet op staat wordt opgehaald.
+- **Agenda op de plek van de thermostaat**: haal je die weg, dan komt de agenda daar, groot, met de eerste drie afspraken. Die drie staan ook op het dimscherm.
+- **Altijd strak**: 1 tot 24 apps in een vast raster, met gelijke maten en tussenruimte, in lijn met de rest van het scherm. Ook met de vinger: Indelen, **Netjes**.
+- **Toon op Afstand 4.0.0**: meldingen van de app zelf, wie is er thuis, waarom het duurder was, ketelwacht en rechten voor gezinsleden.
+
+### Verbeterd
+- Namen onder apps hebben overal dezelfde letter, en lange namen worden niet meer afgeknipt.
+- Een nieuwe tegel heeft meteen tekst.
+- **Tegels van FreeToon voor Uitzicht**: stond er nog een oude indeling, dan bleef het oude dimscherm of hoofdscherm staan, ook na opnieuw installeren. `sh /mnt/data/scherm.sh herstel` zet Uitzicht weer neer. "Standaard terugzetten" bij de indeling doet dat nu ook.
+
+### Goed om te weten
+- Vanaf zeven apps maakt de weerlijn plaats, boven de zestien ook je regels en de slimme kaart. Kies je minder, dan komen ze terug.
+- Zonder thermostaat op je hoofdscherm werkt de verwarming gewoon door; bedienen kan via Apps, Verwarming.
+- De afspraken staan op het gewone dimscherm met je uitzicht, niet op de andere rustschermen zoals de woordklok.
+
 ## 11, 1 januari 2027
 
 Elke regel die je op het scherm ziet opnieuw gelezen. Ruim dertig fouten hersteld, geen nieuwe apps.

@@ -282,10 +282,10 @@ index 8d184a2..7cb1015 100644
 +__xstat@GLIBC_2.4
 diff --git a/lvgl_ui_recovered/src/agenda.inc b/lvgl_ui_recovered/src/agenda.inc
 new file mode 100644
-index 0000000..c7db9a1
+index 0000000..454c312
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/agenda.inc
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,138 @@
 +/* agenda.inc (part of wxbg.c): the calendar. Shown on the main screen (a block, or one of the lines), as an app of its own, and
 + * coupled in a way that asks for no knowledge: scan the code, follow three pictures, paste, and the Toon says at once whether
 + * it worked. The page /koppel (pwa_server.c) is only open while the six digits are on this screen. */
@@ -311,19 +311,30 @@ index 0000000..c7db9a1
 +static int ag_soon(char * o, size_t n, int within) { ag_t a[1]; if (!ag_list(a, 1) || a[0].day || a[0].min == 9999 || a[0].min > within) return 0; if (a[0].min <= 0) snprintf(o, n, "Nu  %s", a[0].e->summary); else snprintf(o, n, "%s  %s", a[0].e->time, a[0].e->summary); return 1; }
 +
 +/* ---------- the block on the main screen: the next three ---------- */
-+static struct { lv_obj_t * o, * w[3], * t[3], * b[3], * none; uint32_t key; } g_ab;
++static struct { lv_obj_t * o, * w[3], * t[3], * b[3], * none, * k, * kop, * z; uint32_t key; int groot; } g_ab;
 +static void agenda_open(void); static void koppel_open(void);
 +static void ab_tap(lv_event_t * e) { (void)e; if (calendar_configured() || calendar_state.count) agenda_open(); else koppel_open(); }
 +static void ab_del(lv_event_t * e) { (void)e; memset(&g_ab, 0, sizeof g_ab); }
 +static void ab_make(lv_obj_t * o) {
-+    const blk_t * q = &BLK[B_AGENDA]; g_ab.o = o; lv_obj_add_event_cb(o, ab_del, LV_EVENT_DELETE, NULL);
++    const blk_t * q = &BLK[B_AGENDA]; g_ab.o = o; g_ab.groot = -1; lv_obj_add_event_cb(o, ab_del, LV_EVENT_DELETE, NULL); g_ab.k = card(o, 682, 66, 320, 358, 26, 0x0a1626, 124); lv_obj_set_style_border_width(g_ab.k, 1, 0); lv_obj_set_style_border_color(g_ab.k, lv_color_white(), 0); lv_obj_set_style_border_opa(g_ab.k, 74, 0); g_ab.kop = pn_lbl(o, &pn_small, PC_SOFT, 704, 82, "AGENDA"); lv_obj_set_style_text_letter_space(g_ab.kop, 3, 0);
 +    for (int i = 0; i < 3; i++) { int y = q->y + 6 + i * 43; g_ab.b[i] = card(o, q->x + 6, y + 3, 4, 33, 2, 0x9dffc4, 255); g_ab.w[i] = app_txt(o, &pn_small, PC_SOFT, q->x + 18, y, q->w - 22, 0); g_ab.t[i] = app_txt(o, &pn_text, PC_TXT, q->x + 18, y + 15, q->w - 22, 0); }
-+    g_ab.none = app_txt(o, &pn_text, PC_SOFT, q->x + 6, q->y + 8, q->w - 10, 0); lv_label_set_long_mode(g_ab.none, LV_LABEL_LONG_WRAP); lv_obj_set_height(g_ab.none, LV_SIZE_CONTENT); pn_zone(o, q->x, q->y, q->w, q->h, ab_tap, 0);
++    g_ab.none = app_txt(o, &pn_text, PC_SOFT, q->x + 6, q->y + 8, q->w - 10, 0); lv_label_set_long_mode(g_ab.none, LV_LABEL_LONG_WRAP); lv_obj_set_height(g_ab.none, LV_SIZE_CONTENT); g_ab.z = pn_zone(o, q->x, q->y, q->w, q->h, ab_tap, 0);
 +}
++/* small under the weather, or as large as the thermostat was: then with a card behind it, and two lines for a long name */
++static void ab_leg(void) {
++    const int g = ab_groot(); if (g == g_ab.groot) return; g_ab.groot = g; const blk_t * q = &BLK[B_AGENDA]; hid(g_ab.k, !g); hid(g_ab.kop, !g); lv_obj_set_pos(g_ab.z, g ? 682 : q->x, g ? 66 : q->y); lv_obj_set_size(g_ab.z, g ? 320 : q->w, g ? 358 : q->h); lv_obj_set_style_radius(g_ab.z, g ? 26 : 16, 0);
++    for (int i = 0; i < 3; i++) { const int x = g ? 720 : q->x + 18, y = g ? 112 + i * 103 : q->y + 6 + i * 43, w = g ? 266 : q->w - 22; lv_obj_set_pos(g_ab.b[i], g ? 704 : q->x + 6, y + 3); lv_obj_set_size(g_ab.b[i], 4, g ? 82 : 33); lv_obj_set_pos(g_ab.w[i], x, y); lv_obj_set_width(g_ab.w[i], w); lv_obj_set_pos(g_ab.t[i], x, g ? y + 24 : y + 15); lv_obj_set_width(g_ab.t[i], w);
++        lv_obj_set_style_text_font(g_ab.w[i], g ? &pn_text : &pn_small, 0); lv_obj_set_height(g_ab.w[i], lv_font_get_line_height(g ? &pn_text : &pn_small) + 1); lv_obj_set_style_text_font(g_ab.t[i], g ? &pn_title : &pn_text, 0); lv_obj_set_height(g_ab.t[i], lv_font_get_line_height(g ? &pn_title : &pn_text) * (g ? 2 : 1) + 1); }
++    lv_obj_set_pos(g_ab.none, g ? 704 : q->x + 6, g ? 116 : q->y + 8); lv_obj_set_width(g_ab.none, g ? 276 : q->w - 10); lv_obj_set_style_text_font(g_ab.none, g ? &pn_title : &pn_text, 0);
++}
++/* when it is, in words */
++static void ag_wanneer(const ag_t * a, char * b, size_t n) { char d[24]; ag_day(a->day, a->e->date, d, sizeof d, 1); if (a->day == 0 && a->min <= 0 && a->e->time[0]) snprintf(b, n, "Nu bezig"); else if (a->day == 0 && a->min <= 60) snprintf(b, n, "Over %d min", a->min); else if (a->e->time[0]) snprintf(b, n, "%s %s", d, a->e->time); else snprintf(b, n, "%s, hele dag", d); }
++/* the next three for the rest screen, one per line; -> how many. Only for who has the diary on the main screen */
++static int ag_dim(char o[3][120], int * hot) { ag_t a[3]; char w[64]; *hot = 0; if (!g_bl[B_AGENDA].on) return 0; const int n = ag_list(a, 3); for (int i = 0; i < n; i++) { ag_wanneer(&a[i], w, sizeof w); snprintf(o[i], 120, "%s  %.50s", w, a[i].e->summary); if (a[i].day == 0 && a[i].min <= 60) *hot |= 1 << i; } return n; }
 +static void ab_show(void) {
-+    if (!g_ab.o || !g_bl[B_AGENDA].on) return; ag_t a[3]; int n = ag_list(a, g_bl[B_KETEL].on ? 2 : 3); char b[64], d[24];
++    if (!g_ab.o || !g_bl[B_AGENDA].on) return; ag_t a[3]; ab_leg(); int n = ag_list(a, g_bl[B_KETEL].on && !g_ab.groot ? 2 : 3); char b[64];
 +    for (int i = 0; i < 3; i++) { lv_obj_t * o[3] = { g_ab.b[i], g_ab.w[i], g_ab.t[i] }; for (int k = 0; k < 3; k++) if (i < n) lv_obj_clear_flag(o[k], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o[k], LV_OBJ_FLAG_HIDDEN); if (i >= n) continue;
-+        ag_day(a[i].day, a[i].e->date, d, sizeof d, 1); if (a[i].day == 0 && a[i].min <= 0 && a[i].e->time[0]) snprintf(b, sizeof b, "Nu bezig"); else if (a[i].day == 0 && a[i].min <= 60) snprintf(b, sizeof b, "Over %d min", a[i].min); else if (a[i].e->time[0]) snprintf(b, sizeof b, "%s %s", d, a[i].e->time); else snprintf(b, sizeof b, "%s, hele dag", d);
++        ag_wanneer(&a[i], b, sizeof b);
 +        int hot = a[i].day == 0 && a[i].min <= 60; ui_label_set_text(g_ab.w[i], b); ui_obj_set_style_text_color(g_ab.w[i], lv_color_hex(hot ? C_ACC : PC_SOFT), 0); ui_label_set_text(g_ab.t[i], a[i].e->summary); lv_color_t cc = lv_color_hex(gz_kleur(a[i].e)); if (lv_obj_get_style_bg_color(g_ab.b[i], 0).full != cc.full) lv_obj_set_style_bg_color(g_ab.b[i], cc, 0); }
 +    ui_label_set_text(g_ab.none, n ? "" : calendar_configured() ? "Niets gepland. Geniet ervan." : "Agenda koppelen");
 +}
@@ -415,7 +426,7 @@ index 0000000..c7db9a1
 +static void agenda_open(void) { if (g_ag.r) return; g_gzf = -1; g_ag.r = app_scr("Agenda", ag_del); ag_fill(); g_ag.tm = lv_timer_create(ag_tick, 1500, NULL); ui_push_owned(g_ag.r); }
 diff --git a/lvgl_ui_recovered/src/apps.inc b/lvgl_ui_recovered/src/apps.inc
 new file mode 100644
-index 0000000..7d4b4f9
+index 0000000..396f58f
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps.inc
 @@ -0,0 +1,736 @@
@@ -1104,7 +1115,7 @@ index 0000000..7d4b4f9
 +    if (g_ap.st >= 7) lv_timer_del(t);
 +}
 +/* a small number on the icon: something is waiting there */
-+static int ap_count(int i);
++static int ap_count(int i); static void sc_tick(void), sc_script(void);
 +static void ap_badge(lv_obj_t * z, int i, int x, int y) { int n = ap_count(i); if (n <= 0) return; char b[8]; snprintf(b, sizeof b, "%d", n > 99 ? 99 : n); int w = n > 9 ? 34 : 26; lv_obj_t * c = card(z, x, y, w, 26, 13, C_ACC, 255); lv_obj_center(pn_lbl(c, &pn_small, 0x15233a, 0, 0, b)); }
 +static void ap_page(int pg) {
 +    if (!g_ap.r) return; g_appg = g_ap.pg = pg; if (g_ap.box) lv_obj_del(g_ap.box); memset(g_ap.z, 0, sizeof g_ap.z);
@@ -1140,7 +1151,7 @@ index 0000000..7d4b4f9
 +}
 +static void apps_tick(void) {                       /* once a second, whatever screen is on */
 +    if (g_tmr.total && !g_tmr.done && tmr_left() == 0) { g_tmr.done = 1; { char q[60], w[60]; snprintf(q, sizeof q, "%.28s is klaar", g_tmr.name); snprintf(w, sizeof w, "De timer van %d %s liep af", g_tmr.total / 60, mv(g_tmr.total / 60, "minuut", "minuten")); ml_note(ML_FTIMER, q, w, 0); } ui_wake_now(); timer_open(); anim_overlay_trigger_by_name("confetti", 12); }
-+    rem_tick(); web_run(); kp_run(); amb_update(); ml_tick(); nwe_tick(); pr_tick(); night_step(); snel_tick(); e2_tick(); dagelijks_tick(); huis_tick(); kd_tick();
++    rem_tick(); web_run(); kp_run(); amb_update(); ml_tick(); nwe_tick(); pr_tick(); night_step(); snel_tick(); e2_tick(); dagelijks_tick(); huis_tick(); kd_tick(); sc_tick();
 +}
 +/* another town chosen for the weather: the 112 messages and NL-Alert move along (their own settings screens can still differ) */
 +static void conf_put(const char * app, const char * key, const char * val) {
@@ -1157,7 +1168,7 @@ index 0000000..7d4b4f9
 +static void apps_start(void) { static int up; if (up) return; up = 1; cfg_load(); if (!g_caron) g_ap_off[ap_auto()] = 1; if (!g_zxaan) g_ap_off[ap_zon()] = 1; zx_cfg_load(); zx_run(); st_begin(); if (ap_gone(vertrek_open)) { g_cfg.halte[0] = g_cfg.hnaam[0] = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] == R_BUS) g_rows[i] = R_LEEG; }      /* no electric car: the app waits under Aanpassen */ { static const unsigned char Q[3] = { B_AGENDA, B_KETEL, B_TIP }; for (int i = 0; i < 3; i++) if (g_bl[Q[i]].on && !blk_seat(Q[i])) g_bl[Q[i]].on = 0; } note_load(); rem_load(); own_load(); ml_load(); lv_timer_create(day_tick, 300000, NULL); }
 diff --git a/lvgl_ui_recovered/src/apps10.inc b/lvgl_ui_recovered/src/apps10.inc
 new file mode 100644
-index 0000000..35d5671
+index 0000000..ffb64ef
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps10.inc
 @@ -0,0 +1,161 @@
@@ -1170,7 +1181,7 @@ index 0000000..35d5671
 +static struct { lv_obj_t * o, * f[IT_N], * gx, * gy, * dot, * pan, * rij, * say; int sel, k, st, trek, sx, sy, ox, oy, ow, oh, moved, slecht, boven, regels; lv_timer_t * tm; } g_ix; enum { IX_BEGIN, IX_VOORB, IX_BLOK };
 +static struct { lv_obj_t * r, * box; } g_ixk;
 +static struct { lv_obj_t * r, * z[ROWS], * ic[ROWS], * v[ROWS], * t[ROWS], * s[R_N]; int sel; lv_timer_t * tm; } g_rg;      /* the page of the lines, further down */
-+static void ix_open(void); static void rg_open(void); static void ix_rij(void); static void ix_kies(void);
++static void ix_netjes(void); static void ix_open(void); static void rg_open(void); static void ix_rij(void); static void ix_kies(void);
 +static void ix_say(const char * t, uint32_t c) { if (!g_ix.say) return; ui_label_set_text(g_ix.say, t); ui_obj_set_style_text_color(g_ix.say, lv_color_hex(c), 0); }
 +#define IX_HINT "Tik op iets om het te veranderen. Sleep om het te verplaatsen."
 +#define IX_GEEL 0xffd98a
@@ -1230,7 +1241,7 @@ index 0000000..35d5671
 +    case 5: if (g_ixn) { g_ixn--; memcpy(g_bl, g_ixu[g_ixn].bl, sizeof g_bl); memcpy(g_tg, g_ixu[g_ixn].tg, sizeof g_tg); memcpy(g_rows, g_ixu[g_ixn].rows, sizeof g_rows); g_klein = g_ixu[g_ixn].klein; g_ix.sel = -1; ix_apply(1); ix_paneel(); ix_rij(); ix_say("Dat is teruggedraaid.", PC_SOFT); } break;
 +    case 6: ix_maat(-1); break; case 7: ix_maat(1); break;
 +    case 8: if (g_ix.sel < 0) break; ix_onthoud(); if (i >= 0) g_tg[i].app = 0; else g_bl[g_ix.sel].on = 0; { char b[80]; snprintf(b, sizeof b, "Weg. Terug kan met Ongedaan maken."); const int bl = i < 0; g_ix.sel = -1; ix_apply(bl); ix_paneel(); ix_rij(); ix_say(b, PC_SOFT); } break;
-+    case 9: ix_onthoud(); g_klein = !g_klein; if (!blk_find(B_KLOK)) { g_klein = !g_klein; g_ixn--; ix_say("De grote klok past hier niet.", IX_GEEL); break; } ix_apply(1); ix_rij(); break; case 10: cfg_save(); ix_onthoud(); g_ix.regels = 1; rg_open(); break; case 11: cfg_save(); zelf_open(); break; default: break; }
++    case 9: ix_onthoud(); g_klein = !g_klein; if (!blk_find(B_KLOK)) { g_klein = !g_klein; g_ixn--; ix_say("De grote klok past hier niet.", IX_GEEL); break; } ix_apply(1); ix_rij(); break; case 10: cfg_save(); ix_onthoud(); g_ix.regels = 1; rg_open(); break; case 11: cfg_save(); zelf_open(); break; case 12: ix_netjes(); break; default: break; }
 +}
 +static lv_obj_t * ix_pil(int * x, int y, const char * t, int k, int wit) { const int w = lv_txt_get_width(t, (uint32_t)strlen(t), &pn_text, 0, 0) + 32; lv_obj_t * z = pill(g_ix.rij, *x, y, w, 56, t, ix_knop, k); if (wit) chip_on(z, 1); *x += w + 9; return z; }
 +static void ix_rij(void) {                         /* the buttons that belong to what is chosen; never more than seven */
@@ -1240,7 +1251,7 @@ index 0000000..35d5671
 +    if (s >= 0 && it_on(s)) { if (s == B_KLOK) ix_pil(&x, 20, g_klein ? "Grote klok" : "Kleine klok", 9, 0); if (s == B_REGEL) ix_pil(&x, 20, "Kies wat er staat", 10, 0); if (s == B_APPS) ix_pil(&x, 20, "Kies de vier apps", 11, 0); ix_pil(&x, 20, "Weghalen", 8, 0); ix_pil(&x, 20, "Iets anders", 4, 0); char b[90]; snprintf(b, sizeof b, "%s. Sleep om te verplaatsen.", it_naam(s)); ix_say(b, PC_TXT); return; }
 +    if (g_ix.st == IX_VOORB) { for (int t = 0; t < TPL_N; t++) { const int w = lv_txt_get_width(TPL[t].name, (uint32_t)strlen(TPL[t].name), &pn_text, 0, 0) + 16; lv_obj_t * z = pill(o, x, 20, w, 56, TPL[t].name, ix_knop, 100 + t); chip_on(z, tpl_now() == t); x += w + 5; } pill(o, x, 20, 94, 56, "Met apps", ix_knop, 101 + TPL_N); pill(o, x + 99, 20, 62, 56, "Leeg", ix_knop, 100 + TPL_N); lv_obj_center(pn_lbl(pill(o, x + 166, 20, 50, 56, NULL, ix_knop, 4), &pn_ic28, PC_TXT, 0, 0, "\xEE\x84\xB8")); ix_say("Begin met een voorbeeld. Je apps blijven staan als ze passen.", PC_SOFT); return; }
 +    if (g_ix.st == IX_BLOK) { for (int k = 0; k < BL_N; k++) { const int c = k % 6, r = k / 6; lv_obj_t * z = pill(o, 18 + c * 126, 4 + r * 48, 120, 43, BLK[k].name, ix_knop, 200 + k); chip_on(z, g_bl[k].on); } pill(o, 776, 20, 72, 56, "Terug", ix_knop, 4); ix_say("Wit staat op je scherm. Tik om iets erbij te zetten of weg te halen.", PC_SOFT); return; }
-+    ix_pil(&x, 20, "+  App erbij", 1, 1); ix_pil(&x, 20, "Klok, weer en meer", 3, 0); ix_pil(&x, 20, "Voorbeelden", 2, 0); if (g_ixn) ix_pil(&x, 20, "Ongedaan maken", 5, 0);
++    ix_pil(&x, 20, "+  App erbij", 1, 1); ix_pil(&x, 20, "Klok, weer en meer", 3, 0); ix_pil(&x, 20, "Voorbeelden", 2, 0); { int n = 0; for (int i = 0; i < TG_N; i++) n += tg_is(i); if (n > 1) ix_pil(&x, 20, "Netjes", 12, 0); } if (g_ixn) ix_pil(&x, 20, "Ongedaan maken", 5, 0);
 +}
 +static void ix_kleur(int k, int bad) { lv_obj_t * f = g_ix.f[k]; lv_obj_set_style_border_color(f, lv_color_hex(bad ? 0xff8f80 : 0xffe27a), 0); lv_obj_set_style_bg_color(f, lv_color_hex(bad ? 0xff5a4a : 0xffffff), 0); lv_obj_set_style_bg_opa(f, bad ? 110 : 60, 0); }
 +static void it_zet(int k, int x, int y) { if (k >= BL_N) { g_tg[k - BL_N].x = x; g_tg[k - BL_N].y = y; if (g_tz[k - BL_N].z) lv_obj_set_pos(g_tz[k - BL_N].z, x, y); } else { box_t b = blk_box(k); g_bl[k].dx = x - b.x; g_bl[k].dy = y - b.y; if (g_pn[0].bx[k]) lv_obj_set_pos(g_pn[0].bx[k], g_bl[k].dx, g_bl[k].dy); } }
@@ -1269,7 +1280,7 @@ index 0000000..35d5671
 +static void ixk_del(lv_event_t * e) { (void)e; memset(&g_ixk, 0, sizeof g_ixk); }
 +static void ixk_weg(void * u) { (void)u; if (g_ixk.r) ui_pop(); }
 +static void ixk_tik(lv_event_t * e) {
-+    const int a = (int)(intptr_t)lv_event_get_user_data(e); if (!g_ix.o) return; ix_onthoud(); const int i = tg_erbij(a); if (i < 0) { g_ixn--; g_ix.sel = -1; ix_rij(); int vol = 1; for (int k = 0; k < TG_N; k++) vol &= tg_is(k); ix_say(vol ? "Zestien apps is het meeste. Haal er eerst een weg." : "Er is geen plek meer. Maak iets kleiner of haal iets weg.", IX_GEEL); } else { g_ix.sel = BL_N + i; g_ix.st = IX_BEGIN; ix_apply(0); ix_paneel(); ix_rij(); cfg_save(); } lv_async_call(ixk_weg, NULL);
++    const int a = (int)(intptr_t)lv_event_get_user_data(e); if (!g_ix.o) return; ix_onthoud(); const int i = tg_erbij(a); if (i < 0) { g_ixn--; g_ix.sel = -1; ix_rij(); int vol = 1; for (int k = 0; k < TG_N; k++) vol &= tg_is(k); ix_say(vol ? "Vierentwintig apps is het meeste. Haal er eerst een weg." : "Er is geen plek meer. Maak iets kleiner of haal iets weg.", IX_GEEL); } else { g_ix.sel = BL_N + i; g_ix.st = IX_BEGIN; ix_apply(0); ix_paneel(); ix_rij(); cfg_save(); } lv_async_call(ixk_weg, NULL);
 +}
 +static void ix_kies(void) {
 +    if (g_ixk.r) return; g_theme = mesh_id("Apps"); lv_obj_t * r = g_ixk.r = app_scr(NULL, ixk_del); pn_lbl(r, &pn_big, PC_TXT, 46, 18, "Welke app wil je erbij?"); lv_obj_t * o = g_ixk.box = lv_obj_create(r); lv_obj_remove_style_all(o); lv_obj_set_pos(o, 0, 80); lv_obj_set_size(o, W, H - 80); lv_obj_set_scroll_dir(o, LV_DIR_VER); lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_AUTO); lv_obj_clear_flag(o, LV_OBJ_FLAG_GESTURE_BUBBLE); int n = 0;
@@ -1317,8 +1328,8 @@ index 0000000..35d5671
 +
 +/* the rest of pano.cfg */
 +static const char * const D_KEY[3] = { "kat", "hond", "uil" };
-+static void cfg_line(const char * l) { char n[24]; int v; if (stijl_line(l) || dag_line(l) || nat_line(l) || pr_line(l) || te_line(l) || kd_line(l) || huis_line(l) || tg_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) { if (v) pr_set(PR_ECO); } else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (sscanf(l, "zon=%d", &v) == 1) { g_zxaan = v != 0; } else if (sscanf(l, "start=%d", &v) == 1) { g_start = v; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z0-9]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
-+static void cfg_more(FILE * f) { stijl_write(f); dag_write(f); nat_write(f); zo_write(f); pr_write(f); te_write(f); kd_write(f); huis_write(f); tg_write(f); fprintf(f, "dorp=%d\nhang=%d\ndier=%s\n", g_dorp, g_hang, D_KEY[g_pet]); if (g_club[0]) fprintf(f, "club=%s\n", g_club); if (g_clad[0]) fprintf(f, "clean=%s\n", g_clad); fprintf(f, "auto=%d\nzon=%d\nstart=%d\n", g_caron != 0, g_zxaan, g_start); if (g_carnm[0]) fprintf(f, "autonaam=%s\n", g_carnm); for (int i = 0; i < APN; i++) if (g_ap_weg[i]) fprintf(f, "appweg=%s\n", AP[i].f); else if (g_ap_off[i]) fprintf(f, "appuit=%s\n", AP[i].f); }
++static int g_scz = -1; static void cfg_line(const char * l) { char n[24]; int v; if (sscanf(l, "zonder=%d", &v) == 1) { g_scz = v; return; } if (sscanf(l, "agendagroot=%d", &v) == 1) { g_abg = v != 0; return; } if (stijl_line(l) || dag_line(l) || nat_line(l) || pr_line(l) || te_line(l) || kd_line(l) || huis_line(l) || tg_line(l)) return; zo_line(l); if (sscanf(l, "zuinig=%d", &v) == 1) { if (v) pr_set(PR_ECO); } else if (sscanf(l, "agendaaan=%d", &v) == 1) g_bl[B_AGENDA].on = v != 0; else if (sscanf(l, "ketelaan=%d", &v) == 1) g_bl[B_KETEL].on = v != 0; else if (!strncmp(l, "club=", 5)) { snprintf(g_club, sizeof g_club, "%s", l + 5); g_club[strcspn(g_club, "\r\n")] = 0; } else if (sscanf(l, "auto=%d", &v) == 1) { g_caron = v != 0; } else if (sscanf(l, "zon=%d", &v) == 1) { g_zxaan = v != 0; } else if (sscanf(l, "start=%d", &v) == 1) { g_start = v; } else if (!strncmp(l, "autonaam=", 9)) { snprintf(g_carnm, sizeof g_carnm, "%.39s", l + 9); g_carnm[strcspn(g_carnm, "\r\n")] = 0; } else if (!strncmp(l, "clean=", 6)) { snprintf(g_clad, sizeof g_clad, "%.27s", l + 6); g_clad[strcspn(g_clad, "\r\n")] = 0; } else if (sscanf(l, "dieraan=%d", &v) == 1) g_bl[B_DIER].on = v != 0; else if (sscanf(l, "hang=%d", &v) == 1) g_hang = v < 0 || v > 11 ? 0 : v; else if (sscanf(l, "dorp=%d", &v) == 1) g_dorp = v != 0; else if (sscanf(l, "dier=%23[a-z]", n) == 1) { for (int i = 0; i < 3; i++) if (!strcmp(n, D_KEY[i])) g_pet = i; } else if (sscanf(l, "appweg=%23[a-z0-9]", n) == 1) { for (int i = 0; i < APN; i++) if (!strcmp(n, AP[i].f) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_weg[i] = g_ap_off[i] = 1; } else if (sscanf(l, "appuit=%23[a-z0-9]", n) == 1) for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, n) && AP[i].go != mijn_open && AP[i].go != indeling_open) g_ap_off[i] = 1; }
++static void cfg_more(FILE * f) { stijl_write(f); dag_write(f); nat_write(f); zo_write(f); pr_write(f); te_write(f); kd_write(f); huis_write(f); tg_write(f); if (g_scz >= 0) fprintf(f, "zonder=%d\n", g_scz); fprintf(f, "agendagroot=%d\n", g_abg); fprintf(f, "dorp=%d\nhang=%d\ndier=%s\n", g_dorp, g_hang, D_KEY[g_pet]); if (g_club[0]) fprintf(f, "club=%s\n", g_club); if (g_clad[0]) fprintf(f, "clean=%s\n", g_clad); fprintf(f, "auto=%d\nzon=%d\nstart=%d\n", g_caron != 0, g_zxaan, g_start); if (g_carnm[0]) fprintf(f, "autonaam=%s\n", g_carnm); for (int i = 0; i < APN; i++) if (g_ap_weg[i]) fprintf(f, "appweg=%s\n", AP[i].f); else if (g_ap_off[i]) fprintf(f, "appuit=%s\n", AP[i].f); }
 +#include "sluip.inc"
 +#include "dier.inc"
 +#include "teken.inc"
@@ -6780,10 +6791,10 @@ index 3cbc911..c36d469 100644
  int  ha_check_login(const char * host, const char * token, char * msg, size_t n);
 diff --git a/lvgl_ui_recovered/src/indel.inc b/lvgl_ui_recovered/src/indel.inc
 new file mode 100644
-index 0000000..9d82087
+index 0000000..50f776a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/indel.inc
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,107 @@
 +/*
 + * indel.inc (part of wxbg.c): where everything stands on the main screen.
 + *
@@ -6798,13 +6809,14 @@ index 0000000..9d82087
 +    { 678, 44, 320, 320, "thermostaat", "Thermostaat" }, { 674, 370, 328, 54, "programma", "Programma" }, { 672, 304, 80, 66, "dier", "Huisdier" }, { 0, 428, W, 172, "daglijn", "Weerlijn" }, { 448, 124, 218, 136, "agenda", "Agenda" }, { 448, 122, 218, 58, "ketel", "Ketel" }, { 34, 370, 400, 54, "tip", "Slimme kaart" }, { 491, 120, 138, 138, "apps", "Vier apps" } };
 +static struct { int on, dx, dy; } g_bl[BL_N] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 0, 0, 0 } };
 +/* apps on the main screen, each in a shape and a size of its own (tegels.inc). app: which one (a number in AP), -1 = none */
-+#define TG_N 16
++#define TG_N 24
 +#define TG_MIN 64
 +#define TG_MW 340
 +#define TG_MH 260
 +enum { TV_ZACHT, TV_ROND, TV_RECHT, TV_LOS, TV_N };
 +typedef struct { int app, x, y, w, h, vorm; } tg_t; static tg_t g_tg[TG_N];
 +static int g_klein;                              /* the clock in the small size */
++static int g_abg;                                /* the diary takes the place of the thermostat, as large as that (scherm.inc); only while that one is away */
 +static int g_hang;                               /* which drawing hangs on the wall (Tekenbord) */
 +static int g_pet;                                /* which pet: cat, dog, owl */
 +static int g_blv;                                /* counts the changes */
@@ -6816,7 +6828,9 @@ index 0000000..9d82087
 +static int rows_n(void) { int n = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] != R_LEEG) n = i + 1; return n; }
 +
 +typedef struct { int x, y, w, h; } box_t;
++static int ab_groot(void) { return g_abg && g_bl[B_AGENDA].on && !g_bl[B_THERMO].on && !g_bl[B_PROG].on; }
 +static box_t blk_box(int k) {
++    if (k == B_AGENDA && ab_groot()) return (box_t){ 682, 66, 320, 358 };
 +    box_t b = { BLK[k].x, BLK[k].y, BLK[k].w, BLK[k].h };
 +    if (k == B_REGEL) { int n = rows_n(); b.h = 9 + 35 * (n < 1 ? 1 : n); }
 +    if (k == B_AGENDA && g_bl[B_KETEL].on) b.h = 93;                     /* two instead of three */
@@ -6824,7 +6838,7 @@ index 0000000..9d82087
 +    return b;
 +}
 +/* the boiler and the calendar share a corner: with both on and neither moved, the calendar makes room */
-+static int blk_ex(int k) { return k == B_AGENDA && g_bl[B_KETEL].on && g_bl[B_KETEL].dx == g_bl[B_AGENDA].dx && g_bl[B_KETEL].dy == g_bl[B_AGENDA].dy ? 62 : 0; }
++static int blk_ex(int k) { return k == B_AGENDA && !ab_groot() && g_bl[B_KETEL].on && g_bl[B_KETEL].dx == g_bl[B_AGENDA].dx && g_bl[B_KETEL].dy == g_bl[B_AGENDA].dy ? 62 : 0; }
 +static box_t blk_at(int k) { box_t b = blk_box(k); b.x += g_bl[k].dx; b.y += g_bl[k].dy + blk_ex(k); return b; }
 +static int box_hit(box_t a, box_t b, int m) { return a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m; }
 +/* do two blocks sit in each other's way? The thermostat is round: three boxes that fill the circle */
@@ -7994,7 +8008,7 @@ index 0000000..e4f7909
 +}
 +#endif
 diff --git a/lvgl_ui_recovered/src/layout.c b/lvgl_ui_recovered/src/layout.c
-index 597abc0..3f6160d 100644
+index 597abc0..845e9db 100644
 --- a/lvgl_ui_recovered/src/layout.c
 +++ b/lvgl_ui_recovered/src/layout.c
 @@ -14,7 +14,7 @@
@@ -8006,6 +8020,27 @@ index 597abc0..3f6160d 100644
  #  define SCREEN_W 800
  #  define SCREEN_H 480
  #else
+@@ -105,10 +105,12 @@ void layout_migrate_legacy(int calendar_on, int have_pins) {
+     }
+ }
+ 
++int wxbg_on(void);                                /* wxbg.c */
+ void layout_reset_default(void) {
+     g_layout.count = (int)(sizeof DEFAULTS / sizeof DEFAULTS[0]);
+     if (g_layout.count > LAYOUT_MAX_TILES) g_layout.count = LAYOUT_MAX_TILES;
+     memcpy(g_layout.tiles, DEFAULTS, g_layout.count * sizeof(layout_tile_t));
++    if (wxbg_on()) for (int k = 0; k < g_layout.count; k++) if (g_layout.tiles[k].page == 0) g_layout.tiles[k].visible = 0;      /* Uitzicht draws the first page itself */
+ }
+ 
+ void layout_load_named(const char * name) {
+@@ -549,6 +551,7 @@ static const dim_block_t DIM_DEFAULTS[DB_COUNT] = {
+ 
+ void dim_layout_reset_default(void) {
+     memcpy(g_dim_blocks, DIM_DEFAULTS, sizeof g_dim_blocks);
++    if (wxbg_on()) for (int k = 0; k < DB_COUNT; k++) g_dim_blocks[k].visible = 0;      /* and the rest screen; a block here would take its place */
+ }
+ 
+ static const char * dim_layout_file(char * buf, int bufsz) {
 diff --git a/lvgl_ui_recovered/src/lv_conf.h b/lvgl_ui_recovered/src/lv_conf.h
 index 49d7276..e63c6f5 100644
 --- a/lvgl_ui_recovered/src/lv_conf.h
@@ -115144,10 +115179,10 @@ index 0000000..303d614
 +#endif
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..61488f5
+index 0000000..5d07061
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
-@@ -0,0 +1,1134 @@
+@@ -0,0 +1,1137 @@
 +/*
 + * pano.inc (part of wxbg.c): the home and the dim screen without tiles.
 + *
@@ -115219,7 +115254,7 @@ index 0000000..61488f5
 +    lv_obj_t * ring, * in, * in2, * goal, * stat, * flame, * pre[4], * prei[4], * pret[4];
 +    lv_obj_t * cv, * srise, * sset, * mid, * cic[9], * ct[9], * ch[9];
 +    lv_img_dsc_t rd, cd;
-+    int dim, ring_key; uint32_t cv_key;
++    lv_obj_t * qa[3]; int dim, ring_key; uint32_t cv_key;
 +    lv_obj_t * q[8];                               /* rest screen: inside, outside, the day, and one line that matters */
 +} pano_t;
 +static pano_t g_pn[2]; static lv_obj_t * g_hbt[2];      /* the two round buttons in the corner */
@@ -115345,7 +115380,7 @@ index 0000000..61488f5
 +    return n;
 +}
 +static void text_u8(pic_t * s, const lv_font_t * f, const char * t, float x, float y, uint32_t c, float a);
-+static void tg_make(lv_obj_t * r); static void tg_toon(void); static void ab_show(void); static void ktb_show(void); static void ktb_make(lv_obj_t * o); static void kh_tick(void); static int ag_soon(char * o, size_t n, int within); static void tip_make(lv_obj_t * o); static void hint_make(lv_obj_t * r); static void tip_show(void); static void tip_wake(void); static long warm_at(void); static void vonk_go(void); static int ml_new(void); static void warm_step(void); static void dg_tick(void); static int dg_ready(void); static int ymd_of(time_t t); static int dg_expect(double * o); static void vergelijk_open(void); static void zo_make(lv_obj_t * o); static void zo_show(void); static int ja_on(void); static void jaar_step(void); static void jaar_open(void); static long ja_left(int * yr); static void vg_btn(lv_event_t * e); static void iz_btn(lv_event_t * e); static lv_obj_t * pill(lv_obj_t * r, int x, int y, int w, int h, const char * t, lv_event_cb_t cb, int ud); static int blk_find(int k); static int blk_seat(int k);
++static void tg_make(lv_obj_t * r); static void tg_toon(void); static void ab_show(void); static void ktb_show(void); static void ktb_make(lv_obj_t * o); static void kh_tick(void); static int ag_dim(char o[3][120], int * hot); static int ag_soon(char * o, size_t n, int within); static void tip_make(lv_obj_t * o); static void hint_make(lv_obj_t * r); static void tip_show(void); static void tip_wake(void); static long warm_at(void); static void vonk_go(void); static int ml_new(void); static void warm_step(void); static void dg_tick(void); static int dg_ready(void); static int ymd_of(time_t t); static int dg_expect(double * o); static void vergelijk_open(void); static void zo_make(lv_obj_t * o); static void zo_show(void); static int ja_on(void); static void jaar_step(void); static void jaar_open(void); static long ja_left(int * yr); static void vg_btn(lv_event_t * e); static void iz_btn(lv_event_t * e); static lv_obj_t * pill(lv_obj_t * r, int x, int y, int w, int h, const char * t, lv_event_cb_t cb, int ud); static int blk_find(int k); static int blk_seat(int k);
 +static int art_on(void); static void on_scrub(lv_event_t * e);
 +static struct { int n; float x0, x1, y[W], t[W]; } g_cv;      /* the line as it was drawn last, for the finger that slides along it (tijd.inc) */
 +static void curve_paint(pano_t * p) {
@@ -115506,7 +115541,7 @@ index 0000000..61488f5
 +static int art_on(void);
 +static void pn_calm(pano_t * p) {
 +    static const char * const DAG[7] = { "zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag" }, * const MND[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" };
-+    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); char b[200], v[96], t[96]; int in = t10(toon_state.indoor_temp), heat = toon_state.burner_on || boxtalk_preheat_shown();
++    char ag[3][120]; int heet, na = ag_dim(ag, &heet); time_t now = time(NULL); struct tm m; localtime_r(&now, &m); char b[200], v[96], t[96]; int in = t10(toon_state.indoor_temp), heat = toon_state.burner_on || boxtalk_preheat_shown();
 +    snprintf(b, sizeof b, "%s %d %s", DAG[m.tm_wday], m.tm_mday, MND[m.tm_mon]); b[0] -= 32; ui_label_set_text(p->q[0], b);
 +    if (in) { snprintf(b, sizeof b, "%s%d,%d°", T10(in)); ui_label_set_text(p->q[1], b); } ui_label_set_text(p->q[2], heat ? "VERWARMT" : "BINNEN"); ui_obj_set_style_text_color(p->q[2], lv_color_hex(heat ? 0xffb27a : PC_SOFT), 0);
 +    wx_buiten(b, sizeof b, "°"); ui_label_set_text(p->q[3], b);
@@ -115515,13 +115550,15 @@ index 0000000..61488f5
 +    else if (timer_line(v, sizeof v, t, sizeof t)) { snprintf(b, sizeof b, "%s", v); col = 0xffe27a; }
 +    else if (m.tm_mon == 11 && m.tm_mday == 31 && m.tm_hour >= 20) { int yr; long l = ja_left(&yr); if (l >= 3600) snprintf(b, sizeof b, "Nog %ld uur en %ld min tot %d", l / 3600, l / 60 % 60, yr); else snprintf(b, sizeof b, "Nog %ld %s tot %d", l / 60 + 1, mv(l / 60 + 1, "minuut", "minuten"), yr); col = 0xffe08a; }
 +    else if (note_line(v, sizeof v, t, sizeof t)) { snprintf(b, sizeof b, "%s", v); col = 0xffe27a; hand = 1; }
-+    else if (ag_soon(b, sizeof b, 180)) col = C_ACC;
++    else if (!na && ag_soon(b, sizeof b, 180)) col = C_ACC;
 +    else if (waste_state.connected && waste_next_n_windowed(2, &wp, 1) > 0) { waste_when_text(wp.date, when, sizeof when); snprintf(b, sizeof b, "%s  %s", when, wp.labels); col = 0xb9f0b0; }
 +    else if (co >= 1200) { snprintf(b, sizeof b, "Even luchten, %d ppm", co); col = 0xffd98a; }
 +    else if (ml_new()) { int k = ml_new(); snprintf(b, sizeof b, k == 1 ? "%d nieuwe melding" : "%d nieuwe meldingen", k); col = 0xdbe5ef; }
 +    else { say_rain(b, sizeof b); if (!strncmp(b, "De komende", 10)) b[0] = 0; }
 +    { const lv_font_t * f = hand ? &pn_hand34 : &pn_title; if (lv_obj_get_style_text_font(p->q[5], 0) != f) lv_obj_set_style_text_font(p->q[5], f, 0); }
 +    ui_label_set_text(p->q[5], b); ui_obj_set_style_text_color(p->q[5], lv_color_hex((uint32_t)col), 0);
++    /* with the diary on the main screen the next three stand here too, on the lowest lines; the date and what matters now move up for them */
++    for (int i = 0; i < 3; i++) { ui_label_set_text(p->qa[i], i < na ? ag[i] : ""); ui_obj_set_style_text_color(p->qa[i], lv_color_hex(heet >> i & 1 ? C_ACC : PC_TXT), 0); } { const int top = 560 - (na - 1) * 27, y1 = na ? top - 40 : 522, y0 = na ? top - (b[0] ? 80 : 42) : 478; if (lv_obj_get_style_y(p->q[0], 0) != y0) lv_obj_set_y(p->q[0], y0); if (lv_obj_get_style_y(p->q[5], 0) != y1) lv_obj_set_y(p->q[5], y1); for (int i = 0; i < na; i++) if (lv_obj_get_style_y(p->qa[i], 0) != top + i * 27) lv_obj_set_y(p->qa[i], top + i * 27); }
 +    snprintf(b, sizeof b, "%02d:%02d", m.tm_hour, m.tm_min); ui_label_set_text(p->q[6], art_on() ? "" : b);
 +}
 +
@@ -116165,7 +116202,7 @@ index 0000000..61488f5
 +        static const struct { short x, y, w, al; } P[7] = { { 312, 478, 400, 2 }, { 62, 470, 230, 0 }, { 66, 452, 230, 0 }, { 732, 470, 230, 1 }, { 728, 452, 230, 1 }, { 262, 522, 500, 2 }, { 0, 150, W, 2 } };
 +        static const lv_font_t * const F[7] = { &pn_title, &pn_mid, &pn_small, &pn_mid, &pn_small, &pn_title, &pn_clock };
 +        for (int i = 0; i < 7; i++) { lv_obj_t * l = p->q[i] = pn_lbl(r, F[i], i == 2 || i == 4 ? PC_SOFT : PC_TXT, P[i].x, P[i].y, ""); lv_obj_set_width(l, P[i].w); lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); lv_obj_set_style_text_align(l, P[i].al == 2 ? LV_TEXT_ALIGN_CENTER : P[i].al ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0); }
-+        lv_obj_set_style_text_letter_space(p->q[2], 3, 0); lv_obj_set_style_text_letter_space(p->q[4], 3, 0); lv_label_set_text(p->q[4], "BUITEN"); goto up;
++        lv_obj_set_style_text_letter_space(p->q[2], 3, 0); lv_obj_set_style_text_letter_space(p->q[4], 3, 0); lv_label_set_text(p->q[4], "BUITEN"); for (int i = 0; i < 3; i++) { lv_obj_t * l = p->qa[i] = pn_lbl(r, &pn_text, PC_TXT, 242, 560, ""); lv_obj_set_width(l, 540); lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); lv_obj_set_height(l, lv_font_get_line_height(&pn_text) + 1); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0); } goto up;
 +    }
 +    for (int k = 0; k < BL_N; k++) { lv_obj_t * o = p->bx[k] = lv_obj_create(r); lv_obj_remove_style_all(o); lv_obj_set_size(o, W, H); lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE); }
 +    lv_obj_t * const bk = p->bx[B_KLOK], * const bz = p->bx[B_ZIN], * const bg = p->bx[B_REGEL], * const bo = p->bx[B_BUITEN], * const bt = p->bx[B_THERMO], * const bd = p->bx[B_DAG];
@@ -116262,6 +116299,7 @@ index 0000000..61488f5
 +#include "zelf.inc"
 +#include "tegels.inc"
 +#include "apps10.inc"
++#include "scherm.inc"
 +#include "jaar.inc"
 +#include "energie2.inc"
 +#include "dagelijks.inc"
@@ -234719,13 +234757,13 @@ index 9c28bf9..d1fc5aa 100644
      close(fd);
 diff --git a/lvgl_ui_recovered/src/pwa_versie.h b/lvgl_ui_recovered/src/pwa_versie.h
 new file mode 100644
-index 0000000..15f8bac
+index 0000000..59dfd5d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pwa_versie.h
 @@ -0,0 +1,3 @@
 +/* gemaakt door pwa/maak.sh */
-+#define PWA_V "v3.9.1"
-+#define PWA_KB 1357
++#define PWA_V "v4.0.0"
++#define PWA_KB 1541
 diff --git a/lvgl_ui_recovered/src/rain_graph.c b/lvgl_ui_recovered/src/rain_graph.c
 index 5547f83..a660c93 100644
 --- a/lvgl_ui_recovered/src/rain_graph.c
@@ -234957,6 +234995,186 @@ index 0000000..510273d
 +    if (was != col) { was = col; pic_t s; if (!pn_pic(&g_ad.d, &s, AD_S, AD_S)) return; const float c = AD_S / 2.0f; for (int y = 0; y < AD_S; y++) for (int x = 0; x < AD_S; x++) { float dx = x - c, dy = y - c, q = dx * dx + dy * dy; if (q > c * c || q < 90 * 90) continue; float r = sqrtf(q), k = r < 150 ? cl01((r - 92) / 58) : cl01(1 - (r - 150) / 68); int a = (int)(240 * k * k); if (a) s.p[y * AD_S + x] = (uint32_t)a << 24 | ((uint32_t)col & 0xffffff); } lv_img_set_src(g_ad.o, &g_ad.d); lv_obj_invalidate(g_ad.o); }
 +    lv_obj_set_pos(g_ad.o, (int)cx - AD_S / 2, (int)cy - AD_S / 2); lv_obj_clear_flag(g_ad.o, LV_OBJ_FLAG_HIDDEN);
 +}
+diff --git a/lvgl_ui_recovered/src/scherm.inc b/lvgl_ui_recovered/src/scherm.inc
+new file mode 100644
+index 0000000..c6ff3a1
+--- /dev/null
++++ b/lvgl_ui_recovered/src/scherm.inc
+@@ -0,0 +1,97 @@
++/* scherm.inc (part of wxbg.c): apps on the main screen, put down neatly. One grid, equal sizes, equal spaces, in line with the clock on the left and the
++ * thermostat on the right. Used by the button Netjes while arranging, and over SSH by scherm.sh: that one leaves a question in a file, which is answered here
++ * within a second, on the screen's own thread. So everything over SSH goes through the same rules as a finger, and what does not fit is never put down. */
++#include "uz_scherm.h"
++enum { SC_VANZELF, SC_MIDDEN, SC_ONDER };
++#define SC_L 34                                    /* the left side of the clock and the card below it */
++#define SC_B (1002 - SC_L)                         /* up to the right side of Comfort, Thuis, Slapen, Weg */
++#define SC_G 12                                    /* the space between two */
++/* one row: k in a grid of kol, from x, over a width of br. Whole dots, and the last one ends exactly at the edge. Round is really round */
++static void sc_rij(tg_t * o, const int * app, int k, int kol, int x, int br, int y, int h, int vorm) {
++    for (int i = 0; i < k; i++) { int a = x + i * (br + SC_G) / kol, b = x + (i + 1) * (br + SC_G) / kol - SC_G, yy = y, hh = h; if (b - a > TG_MW) b = a + TG_MW; if (vorm == TV_ROND && b - a < 160) { const int s = b - a < h ? b - a : h; a += (b - a - s) / 2; b = a + s; yy += (h - s) / 2; hh = s; } o[i] = (tg_t){ app[i] + 1, a, yy, b - a, hh, vorm }; }
++}
++/* which blocks somebody does not want (over SSH). Some others go by themselves when the apps need their place, and come back later. -1: not asked yet, then what is off now counts */
++static const unsigned char SC_BL[] = { B_KLOK, B_ZIN, B_REGEL, B_BUITEN, B_THERMO, B_PROG, B_TIP, B_DAG };
++static int sc_wil(int k) { return !(g_scz >> k & 1); }
++/* what somebody took away with a finger counts just as well. Only what had to give way to the apps is not "taken away" */
++static void sc_masker(void) { int n = 0, ond = 0; for (int i = 0; i < TG_N; i++) if (tg_is(i)) { n++; ond |= g_tg[i].y >= 430; } const int oud = g_scz < 0 ? 0 : g_scz; g_scz = 0; for (size_t i = 0; i < sizeof SC_BL; i++) { const int k = SC_BL[i]; if (g_bl[k].on) continue; const int vanzelf = (k == B_DAG && ond) || ((k == B_REGEL || k == B_TIP) && n > 16) || (k == B_TIP && rows_n() > 3); if (!vanzelf || oud >> k & 1) g_scz |= 1 << k; } }
++/* the free place in the middle: right of the clock, below the weather and the diary; without the thermostat it goes on to the edge */
++typedef struct { int x, y, br, ho, rij, kol; } sc_vak_t;
++static sc_vak_t sc_vak(void) { const int leeg = !sc_wil(B_THERMO) && !sc_wil(B_PROG), ruim = leeg && !g_bl[B_AGENDA].on; int y = 134; if (g_bl[B_AGENDA].on && !leeg) y = (g_bl[B_KETEL].on ? 124 + 62 + 93 : 124 + 136) + SC_G; else if (g_bl[B_KETEL].on) y = 122 + 58 + SC_G; sc_vak_t v = { 448, y, ruim ? 554 : 220, 424 - y, (424 - y + SC_G) / (88 + SC_G), ruim ? 4 : 2 }; return v; }
++/* where do n apps go? -> how many there is room for, and in words what that looks like */
++static int sc_plan(tg_t * o, const int * app, int n, int vorm, int * plek, char * w, size_t wn) {
++    const sc_vak_t v = sc_vak(); const int past = v.rij * v.kol; memset(o, 0, sizeof(tg_t) * TG_N); if (n > TG_N) n = TG_N; if (*plek == SC_VANZELF) *plek = n <= past && (n <= 6 || v.kol > 2) ? SC_MIDDEN : SC_ONDER;
++    if (*plek == SC_MIDDEN) { if (n > past) return 0;
++        int r = v.kol == 2 ? (n <= v.rij ? n : (n + 1) / 2) : n <= 3 ? 1 : n <= 8 ? 2 : 3; if (r > v.rij) r = v.rij; const int k = (n + r - 1) / r, hm = v.kol == 2 ? 106 : 220; int h = (v.ho - (r - 1) * SC_G) / r; if (h > hm) h = hm; const int y = v.y + (v.ho - r * h - (r - 1) * SC_G) / 2;
++        for (int i = 0; i < r; i++) { const int q = n - i * k < k ? n - i * k : k; if (q > 0) sc_rij(o + i * k, app + i * k, q, n == 1 && v.kol > 2 ? 2 : q, v.x, v.br, y + i * (h + SC_G), h, vorm); }      /* a last row that is not full is made to fit */
++        snprintf(w, wn, "%d %s in het midden, onder het weer", n, n == 1 ? "app" : "apps"); return n; }
++    if (n <= 8) { sc_rij(o, app, n, n < 3 ? 3 : n, SC_L, SC_B, 450, 118, vorm); snprintf(w, wn, "%d %s op een rij onderaan; de weerlijn maakt daarvoor plaats", n, n == 1 ? "app" : "apps"); return n; }
++    /* the first choice stands at the top left. More than sixteen: one or two short rows above, in the same columns */
++    const int on = n > 16 ? 16 : n, bo = n - on, kol = (on + 1) / 2, b1 = bo > 4 ? 4 : bo; if (bo) sc_rij(o, app, b1, 8, SC_L, SC_B, bo > 4 ? 276 : 354, 68, vorm); if (bo > 4) sc_rij(o + 4, app + 4, bo - 4, 8, SC_L, SC_B, 354, 68, vorm);
++    for (int r = 0; r < 2; r++) { const int k = r ? on - kol : kol; sc_rij(o + bo + r * kol, app + bo + r * kol, k, kol, SC_L, SC_B, 432 + r * 78, 68, vorm); }
++    snprintf(w, wn, bo ? "%d apps in een raster; de weerlijn, je regels en de slimme kaart maken daarvoor plaats" : "%d apps in twee rijen onderaan; de weerlijn maakt daarvoor plaats", n); return n;
++}
++/* call sc_masker first, then change what somebody wants, then this.
++ * Carry it out: everything back in line, with what somebody wants to see, and these apps (or none). -> 1, or 0 and then nothing has changed */
++static int sc_net(const int * app, int n, int vorm, int plek, char * w, size_t wn) {
++    tg_t o[TG_N], tg[TG_N]; typeof(g_bl) bl; const int kl = g_klein, z = g_scz, gr = g_abg; memcpy(bl, g_bl, sizeof bl); memcpy(tg, g_tg, sizeof tg); memset(o, 0, sizeof o); w[0] = 0;
++    for (int k = 0; k < BL_N; k++) g_bl[k].dx = g_bl[k].dy = 0; g_klein = 0; g_bl[B_APPS].on = 0; g_abg = g_bl[B_AGENDA].on && !sc_wil(B_THERMO) && !sc_wil(B_PROG); if (n && !sc_plan(o, app, n, vorm, &plek, w, wn)) { memcpy(g_bl, bl, sizeof bl); g_klein = kl; g_scz = z; g_abg = gr; return 0; }
++    const int ond = n && plek == SC_ONDER, vol = ond && n > 16; for (size_t i = 0; i < sizeof SC_BL; i++) g_bl[SC_BL[i]].on = sc_wil(SC_BL[i]); if (ond) g_bl[B_DAG].on = 0; if (vol) g_bl[B_REGEL].on = g_bl[B_TIP].on = 0; if (rows_n() > 3) g_bl[B_TIP].on = 0;      /* four or five lines take the place of the card below them */
++    memcpy(g_tg, o, sizeof g_tg); if (!g_bl[B_THERMO].on && g_bl[B_DIER].on) g_bl[B_DIER].on = 0; int f = 0; for (int i = 0; i < TG_N && !f; i++) if (tg_is(i) && (f = tg_clash(i)) != 0) fprintf(stderr, "[scherm] %s past niet (%d)\n", AP[g_tg[i].app - 1].f, f);
++    const int di = g_bl[B_DIER].on; g_bl[B_DIER].on = 0;      /* the pet may sit against the thermostat: it is looked at last */
++    for (int k = 0; k < BL_N && !f; k++) if (g_bl[k].on && (f = blk_clash(k)) != 0) fprintf(stderr, "[scherm] blok %s past niet (%d)\n", BLK[k].key, f);
++    g_bl[B_DIER].on = di; if (g_bl[B_DIER].on && blk_clash(B_DIER) > 99) g_bl[B_DIER].on = 0;
++    if (f) { memcpy(g_bl, bl, sizeof bl); memcpy(g_tg, tg, sizeof tg); g_klein = kl; g_scz = z; g_abg = gr; return 0; } return 1;
++}
++/* the tiles there are now, from left to right and from top to bottom */
++static int sc_nu(int * app) { int n = 0, p[TG_N]; for (int i = 0; i < TG_N; i++) if (tg_is(i)) p[n++] = i; for (int i = 1; i < n; i++) for (int j = i; j > 0; j--) { const tg_t * a = &g_tg[p[j - 1]], * b = &g_tg[p[j]]; const int zelfde = abs(a->y - b->y) < 30; if (zelfde ? a->x <= b->x : a->y < b->y) break; const int t = p[j]; p[j] = p[j - 1]; p[j - 1] = t; } for (int i = 0; i < n; i++) app[i] = g_tg[p[i]].app - 1; return n; }
++static void ix_netjes(void) { int a[TG_N], n = sc_nu(a); char w[120]; if (!n) return; const int v = g_tg[0].vorm; ix_onthoud(); sc_masker(); if (!sc_net(a, n, v < 0 || v >= TV_N ? TV_ZACHT : v, SC_VANZELF, w, sizeof w)) { g_ixn--; ix_say("Dat lukt hier niet netjes.", IX_GEEL); return; } g_ix.sel = -1; ix_apply(1); ix_paneel(); ix_rij(); cfg_save(); w[0] = w[0] >= 'a' ? (char)(w[0] - 32) : w[0]; ix_say(w, 0x9df0a8); }
++
++/* ---------- over SSH: scherm.sh ---------- */
++#define SC_OUD DATA_DIR "/pano_scherm.oud"
++static void sc_bewaar(void) { FILE * f = fopen(SC_OUD ".t", "w"); if (!f) return; fprintf(f, "agendagroot=%d\nkleineklok=%d\nzonder=%d\nuitzicht=%s\n", g_abg, g_klein, g_scz, wd_key()); for (int k = 0; k < BL_N; k++) fprintf(f, "blok=%s,%d,%d,%d\n", BLK[k].key, g_bl[k].on, g_bl[k].dx, g_bl[k].dy); for (int i = 0; i < ROWS; i++) fprintf(f, "rij=%d\n", g_rows[i]); tg_write(f); if (fclose(f) == 0) rename(SC_OUD ".t", SC_OUD); else unlink(SC_OUD ".t"); }
++static int sc_herstel(void) { char l[120]; int r = 0, v; FILE * f = fopen(SC_OUD, "r"); if (!f) return 0; for (int i = 0; i < TG_N; i++) g_tg[i].app = 0; while (fgets(l, sizeof l, f)) { if (sscanf(l, "rij=%d", &v) == 1) { if (r < ROWS) g_rows[r++] = v < 0 || v >= R_N ? R_LEEG : v; } else if (sscanf(l, "zonder=%d", &v) == 1) g_scz = v; else if (sscanf(l, "agendagroot=%d", &v) == 1) g_abg = v != 0; else if (!strncmp(l, "uitzicht=", 9)) wd_read(l); else if (!tg_line(l)) blk_read(l); } fclose(f); blk_check(); unlink(SC_OUD); return 1; }
++static int sc_app(const char * k) { for (int i = 0; i < APN; i++) if (!strcmp(AP[i].f, k) && !g_ap_weg[i] && AP[i].go != indeling_open) return i; return -1; }
++static int g_scw;                                  /* a view that is being fetched: its number plus one */
++static void sc_lijst(FILE * o) {                   /* everything there is to choose, one per line: kind|short name|name|group|now */
++    int nu[TG_N], n = sc_nu(nu); fprintf(o, "OK %d %d\n", n, TG_N); for (int i = 0; i < APN; i++) { if (sc_app(AP[i].f) != i) continue; int p = 0; for (int k = 0; k < n; k++) if (nu[k] == i) p = k + 1; fprintf(o, "app|%s|%s|%d|%d\n", AP[i].f, AP[i].n, AP[i].tab, p); }
++    for (int k = 0; k < BL_N; k++) if (k != B_APPS) fprintf(o, "blok|%s|%s|0|%d\n", BLK[k].key, BLK[k].name, g_bl[k].on); for (int k = 1; k < R_N; k++) { if (k == R_BUS && ap_gone(vertrek_open)) continue; int p = 0; for (int i = 0; i < ROWS; i++) if (g_rows[i] == k && !p) p = i + 1; fprintf(o, "regel|%s|%s|0|%d\n", R_KEY[k], R_NAME[k], p); }
++    for (int i = 0; i < WD_N; i++) if (wd_here(i)) fprintf(o, "uitzicht|%s|%s|%d|%d\n", WD[i].key, WD[i].name, wd_have(i), g_world == i); fprintf(o, "uitzicht|vanzelf|Vanzelf, bij je woonplaats|1|%d\nuitzicht|elkedag|Elke dag een ander|1|%d\n", g_world == WD_AUTO, g_world == WD_DAG); if (g_scw) fprintf(o, "haalt|%s\n", WD[g_scw - 1].key);
++}
++static int sc_blok(const char * k) { for (int i = 0; i < BL_N; i++) if (i != B_APPS && !strcmp(BLK[i].key, k)) return i; return -1; }
++static void sc_klaar(void) { ix_apply(1); cfg_save(); ui_wake_now(); to_home(); screen_home_force_page(0); }
++static void sc_doe(char * v, FILE * o) {
++    char w[120] = "", * sp = NULL; int a[TG_N], n = 0, at = 0, x; if (!strcmp(v, "lijst")) { sc_lijst(o); return; }
++    if (g_edit || g_ix.o) { fprintf(o, "MIS Iemand is het scherm nu zelf aan het indelen. Tik daar eerst op Klaar.\n"); return; } if (!g_pn[0].root) { fprintf(o, "MIS Het hoofdscherm is nog niet klaar. Probeer het zo nog eens.\n"); return; }
++    if (!strcmp(v, "terug")) { if (!sc_herstel()) { fprintf(o, "MIS Er is niets om terug te draaien.\n"); return; } refresh_scene(); snprintf(w, sizeof w, "Het scherm staat weer zoals het was"); }
++    else if (!strncmp(v, "blok ", 5) && sscanf(v + 5, "%d %n", &x, &at) == 1 && at) {      /* blok 0|1 key,key: away, or there */
++        int bl[BL_N], m = 0; for (char * k = strtok_r(v + 5 + at, " ,", &sp); k && m < BL_N; k = strtok_r(NULL, " ,", &sp)) { const int b = sc_blok(k); if (b < 0) { fprintf(o, "MIS Het onderdeel %.24s ken ik niet.\n", k); return; } bl[m++] = b; } if (!m) { fprintf(o, "MIS Geen onderdelen genoemd.\n"); return; }
++        sc_bewaar(); const int z = g_scz, ag = g_bl[B_AGENDA].on, kt = g_bl[B_KETEL].on, di = g_bl[B_DIER].on; sc_masker();
++        for (int i = 0; i < m; i++) { if (bl[i] == B_AGENDA || bl[i] == B_KETEL || bl[i] == B_DIER) g_bl[bl[i]].on = x; else if (x) g_scz &= ~(1 << bl[i]); else g_scz |= 1 << bl[i]; if (bl[i] == B_THERMO) { if (x) g_scz &= ~(1 << B_PROG); else g_scz |= 1 << B_PROG; } }      /* the thermostat and its four buttons go together */
++        n = sc_nu(a); if (!sc_net(a, n, n ? g_tg[0].vorm : 0, SC_VANZELF, w, sizeof w)) { g_scz = z; g_bl[B_AGENDA].on = ag; g_bl[B_KETEL].on = kt; g_bl[B_DIER].on = di; unlink(SC_OUD); fprintf(o, "MIS Daar is nu geen plek voor. Haal eerst iets anders weg.\n"); return; }
++        int mis = 0; for (int i = 0; i < m; i++) if (x && !g_bl[bl[i]].on) mis = bl[i] + 1; if (mis) snprintf(w, sizeof w, "%s komt terug zodra er weer plek voor is", BLK[mis - 1].name); else { at = 0; for (int i = 0; i < m && at < 80; i++) at += snprintf(w + at, sizeof w - (size_t)at, "%s%s", i ? ", " : "", BLK[bl[i]].name); snprintf(w + at, sizeof w - (size_t)at, x ? " staat erop" : " is weg"); if (ab_groot() && (x || g_scz >> B_THERMO & 1)) snprintf(w, sizeof w, "De agenda staat op de plek van de thermostaat"); } }
++    else if (!strncmp(v, "regels ", 7)) {          /* the lines under the clock, at most five */
++        int r[ROWS], m = 0; for (char * k = strtok_r(v + 7, " ,", &sp); k; k = strtok_r(NULL, " ,", &sp)) { int q = -1; for (int i = 0; i < R_N; i++) if (!strcmp(R_KEY[i], k)) q = i; if (q < 0) { fprintf(o, "MIS De regel %.24s ken ik niet.\n", k); return; } if (m == ROWS) { fprintf(o, "MIS Er passen vijf regels.\n"); return; } r[m++] = q; } if (!m) { fprintf(o, "MIS Geen regels genoemd.\n"); return; }
++        int oud[ROWS]; memcpy(oud, g_rows, sizeof oud); sc_bewaar(); const int z = g_scz; sc_masker(); g_scz &= ~(1 << B_REGEL); for (int i = 0; i < ROWS; i++) g_rows[i] = i < m ? r[i] : R_LEEG; n = sc_nu(a); if (!sc_net(a, n, n ? g_tg[0].vorm : 0, SC_VANZELF, w, sizeof w)) { memcpy(g_rows, oud, sizeof oud); g_scz = z; unlink(SC_OUD); fprintf(o, "MIS Die regels passen er nu niet bij.\n"); return; }
++        snprintf(w, sizeof w, !g_bl[B_REGEL].on ? "Bewaard. Je ziet de regels als er hooguit zestien apps staan" : m == 1 ? "%d regel onder de klok" : m > 3 ? "%d regels onder de klok; de slimme kaart maakt daarvoor plaats" : "%d regels onder de klok", m); }
++    else if (!strncmp(v, "uitzicht ", 9)) {
++        const char * k = v + 9; int q = !strcmp(k, "vanzelf") ? WD_AUTO : !strcmp(k, "elkedag") ? WD_DAG : WD_N; for (int i = 0; i < WD_N; i++) if (!strcmp(WD[i].key, k)) q = i; if (q == WD_N || (q >= 0 && !wd_here(q))) { fprintf(o, q == WD_N ? "MIS Dat uitzicht ken ik niet.\n" : "MIS Dat uitzicht is er alleen voor wie in die streek woont.\n"); return; }
++        if (q >= 0 && !wd_have(q)) { if (g_scw || !wh_start(q)) { fprintf(o, "MIS Er wordt al iets opgehaald. Probeer het over een paar minuten.\n"); return; } g_scw = q + 1; fprintf(o, "OK HAAL %s staat nog niet op deze Toon en wordt nu opgehaald (ongeveer %s).\n", WD[q].name, lite() ? "1 MB" : "20 MB"); return; }
++        sc_bewaar(); g_world = q; refresh_scene(); if (q >= 0) snprintf(w, sizeof w, "Uitzicht: %s", WD[q].name); else if (q == WD_DAG) snprintf(w, sizeof w, "Elke dag een ander uitzicht"); else snprintf(w, sizeof w, "Het uitzicht past bij je woonplaats: %s", WD[world_now()].name); }
++    else if (!strcmp(v, "leeg")) { sc_bewaar(); sc_masker(); if (!sc_net(a, 0, 0, 0, w, sizeof w)) { unlink(SC_OUD); fprintf(o, "MIS Dat lukt nu niet.\n"); return; } snprintf(w, sizeof w, "Geen apps meer op het hoofdscherm"); }
++    else { int vorm, plek; if (sscanf(v, "zet %d %d %n", &vorm, &plek, &at) != 2 || !at || vorm < 0 || vorm >= TV_N || plek < 0 || plek > SC_ONDER) { fprintf(o, "MIS Die vraag ken ik niet.\n"); return; }
++        for (char * k = strtok_r(v + at, " ,", &sp); k; k = strtok_r(NULL, " ,", &sp)) { const int i = sc_app(k); if (i < 0) { fprintf(o, "MIS De app %.24s staat niet op deze Toon.\n", k); return; } int dub = 0; for (int q = 0; q < n; q++) dub |= a[q] == i; if (dub) continue; if (n == TG_N) { fprintf(o, "MIS Er passen %d apps op het hoofdscherm.\n", TG_N); return; } a[n++] = i; }
++        if (!n) { fprintf(o, "MIS Geen apps gekozen.\n"); return; } sc_bewaar(); sc_masker(); if (!sc_net(a, n, vorm, plek, w, sizeof w)) { unlink(SC_OUD); const sc_vak_t q = sc_vak(); if (plek == SC_MIDDEN) fprintf(o, "MIS In het midden is nu plek voor %d apps. Kies onder, of laat de plek weg.\n", q.rij * q.kol); else if (n > 20 && g_bl[B_AGENDA].on && g_bl[B_KETEL].on) fprintf(o, "MIS Met de agenda en de ketel erop is er plek voor 20 apps. Haal er een weg, of kies minder apps.\n"); else fprintf(o, "MIS Dat past nu niet netjes.\n"); return; } }
++    sc_klaar(); fprintf(o, "OK %s.\n", w);
++}
++static void sc_haalt(void) { if (!g_scw) return; const int st = wh_look(); if (st == 1) return; const int w = g_scw - 1; g_scw = 0; if (st == 2 && wd_have(w)) { sc_bewaar(); g_world = w; refresh_scene(); sc_klaar(); } else fprintf(stderr, "[scherm] uitzicht %s ophalen lukte niet: %s\n", WD[w].key, wh_why()); }
++#ifdef SIM
++#define SC_W "/tmp/uz"
++#else
++#define SC_W UZ_W
++#endif
++static void sc_tick(void) {                        /* once a second */
++    sc_haalt(); char v[700]; FILE * f = fopen(SC_W "/scherm.vraag", "r"); if (!f) return; v[0] = 0; if (!fgets(v, sizeof v, f)) v[0] = 0; fclose(f); unlink(SC_W "/scherm.vraag"); v[strcspn(v, "\r\n")] = 0; if (!(f = fopen(SC_W "/scherm.uit.t", "w"))) return; sc_doe(v, f); if (fclose(f) == 0) rename(SC_W "/scherm.uit.t", SC_W "/scherm.uit");
++}
++/* the script itself stands where somebody looks for it. Only written when it is not there yet or another one */
++static void sc_script(void) { FILE * f = fopen(DATA_DIR "/scherm.sh", "r"); const char * p = UZ_SCHERM; int c, zelfde = f != NULL; if (f) { while (zelfde && (c = fgetc(f)) != EOF) zelfde = *p && (char)c == *p++; if (*p) zelfde = 0; fclose(f); } if (!zelfde && uz_put(DATA_DIR "/scherm.sh", UZ_SCHERM)) chmod(DATA_DIR "/scherm.sh", 0755); }
+diff --git a/lvgl_ui_recovered/src/scherm.sh b/lvgl_ui_recovered/src/scherm.sh
+new file mode 100644
+index 0000000..cd3533f
+--- /dev/null
++++ b/lvgl_ui_recovered/src/scherm.sh
+@@ -0,0 +1,71 @@
++#!/bin/sh
++# scherm.sh: richt vanaf SSH het hoofdscherm van je Toon in. Uitzicht zet alles zelf strak neer: gelijke maten, gelijke tussenruimte.
++#   sh scherm.sh                          een menu: apps, onderdelen, regels en uitzicht
++#   sh scherm.sh zet weer,agenda,timer    precies deze apps, in deze volgorde
++#   sh scherm.sh erbij radar              apps erbij                  sh scherm.sh weg timer           apps weghalen
++#   sh scherm.sh zonder thermostaat       onderdelen weghalen         sh scherm.sh met agenda          onderdelen neerzetten
++#   sh scherm.sh regels stroom,gas,agenda de regels onder de klok     sh scherm.sh uitzicht rotterdam  welk landschap
++#   sh scherm.sh netjes                   de apps opnieuw strak neerzetten     sh scherm.sh leeg        geen apps
++#   sh scherm.sh lijst                    alles wat er te kiezen is   sh scherm.sh terug               laatste verandering ongedaan
++#   sh scherm.sh herstel                  tegels van FreeToon weg die voor Uitzicht staan, op hoofdscherm en dimscherm
++# Bij apps kan erbij: --vorm zacht|rond|recht|los   --plek midden|onder
++# Iets noem je bij zijn nummer uit de lijst, zijn korte naam (radar) of zijn gewone naam (Buienradar). Uitzicht moet draaien: hij voert het uit.
++W=${UZ_WERK:-/var/volatile/tmp/uz}; VORM=0; PLEK=0; WAT=""; A=""
++mis() { echo "  [X] $*" >&2; exit 1; }
++while [ $# -gt 0 ]; do case "$1" in
++  --vorm) case "$2" in zacht) VORM=0 ;; rond) VORM=1 ;; recht) VORM=2 ;; los) VORM=3 ;; *) mis "Vorm: zacht, rond, recht of los" ;; esac; shift ;;
++  --plek) case "$2" in midden) PLEK=1 ;; onder) PLEK=2 ;; *) mis "Plek: midden of onder" ;; esac; shift ;;
++  -h|--help|help) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 0 ;;
++  *) if [ -z "$WAT" ]; then WAT=$1; else A="$A${A:+,}$1"; fi ;; esac; shift; done
++vraag() {
++  [ -d "$W" ] || mkdir -p "$W" || mis "Geen werkmap"; rm -f "${W:?}/scherm.uit"; printf '%s\n' "$*" > "$W/scherm.vraag.t" && mv -f "$W/scherm.vraag.t" "$W/scherm.vraag" || mis "Kan geen vraag stellen"
++  i=0; while [ ! -f "$W/scherm.uit" ]; do i=$((i + 1)); [ $i -le 15 ] || { rm -f "${W:?}/scherm.vraag"; mis "Uitzicht geeft geen antwoord. Draait het wel? (sh op-toon.sh --status)"; }; sleep 1; done
++  U=$(cat "$W/scherm.uit"); rm -f "${W:?}/scherm.uit"; case "$U" in OK*) return 0 ;; *) mis "${U#MIS }" ;; esac
++}
++lees() { vraag lijst; ALLES=$U; MAX=$(printf '%s\n' "$U" | sed -n '1s/.* //p'); NU=$(volg app); }
++soort() { printf '%s\n' "$ALLES" | sed -n "s/^$1|//p"; }
++volg() { soort "$1" | awk -F'|' '$4>0{k[$4]=$1;if($4>m)m=$4} END{s="";for(i=1;i<=m;i++)if(i in k){if(s!="")s=s ",";s=s k[i]} print s}'; }      # wat er nu staat, op volgorde
++toon() { # soort
++  if [ "$1" = app ]; then soort app | awk -F'|' 'BEGIN{split("Elke dag|Huis en geld|Gezin|Toon",T,"|")} {n++;t[n]=$3;r[n]=sprintf("%3d %s %-16s",n,($4>0?"*":" "),$2)} END{for(g=0;g<4;g++){printf "\n  %s\n",T[g+1];k=0;for(i=1;i<=n;i++)if(t[i]==g){printf "%s",r[i];if(++k%3==0)printf "\n"} if(k%3)printf "\n"}}'
++  else soort "$1" | awk -F'|' -v u="$1" '{n++;x=$2;if(u=="uitzicht"&&$3==0)x=x " (wordt opgehaald)";printf "%3d %s %-34s",n,($4>0?"*":" "),x;if(n%2==0)printf "\n"} END{if(n%2)printf "\n"}'; fi
++}
++# namen, korte namen of nummers -> korte namen; een die niet bestaat of op meer dan een ding slaat stopt alles
++kies() { # soort tekst
++  K=$(soort "$1" | awk -F'|' -v q="$2" '{n++;f[n]=$1;a[n]=tolower($2)} END{k=split(tolower(q),w,",");s="";for(i=1;i<=k;i++){x=w[i];gsub(/^ +| +$/,"",x);if(x=="")continue;h=0;if(x~/^[0-9]+$/){if(x+0>=1&&x+0<=n)h=x+0}else{for(j=1;j<=n;j++)if(f[j]==x||a[j]==x)h=j;if(!h){c=0;for(j=1;j<=n;j++)if(index(a[j],x)==1){c++;h=j}if(c>1){print "?" x;exit}}} if(!h){print "!" x;exit} if(s!="")s=s ",";s=s f[h]} print s}')
++  case "$K" in "!"*) mis "Dit ken ik niet: ${K#?}. Kijk met: sh scherm.sh lijst" ;; "?"*) mis "Dat kan op meer dingen slaan: ${K#?}. Schrijf de naam helemaal uit." ;; "") mis "Noem er een of meer" ;; esac
++}
++klaar() { echo "  [ok] ${U#OK }"; [ "$1" = stil ] || echo "       Toch liever zoals het was: sh scherm.sh terug"; }
++zet() { vraag "zet $VORM $PLEK $1"; klaar; }
++beeld() { case "$1" in *,*) mis "Kies een uitzicht" ;; esac; vraag "uitzicht $1"; case "$U" in "OK HAAL"*) echo "  [..] ${U#OK HAAL }"; h=0
++    while [ $h -lt 90 ]; do sleep 10; h=$((h + 1)); vraag lijst; case "$U" in *"haalt|$1"*) printf . ;; *) echo; printf '%s\n' "$U" | grep -q "^uitzicht|$1|.*|1$" && { echo "  [ok] Het staat erop."; return 0; }; mis "Ophalen lukte niet. Is er internet en genoeg ruimte?" ;; esac; done; echo; echo "  Het duurt lang. Je mag dit sluiten; het uitzicht komt er vanzelf op." ;; *) klaar ;; esac; }
++# tegels van FreeToon op de eerste bladzijde of op het dimscherm houden Uitzicht daar weg. Dit gaat buiten Uitzicht om: dan draait het hoofdscherm er immers niet
++herstel() {
++  D=${UZ_DATA:-/mnt/data}; n=0; grep -q "^wx_background=1" "$D/toonui.cfg" 2>/dev/null || n=1
++  for f in "$D"/toonui_layout*.cfg; do [ -f "$f" ] || continue; grep -q "^tile=[0-9]*,0,[0-9]*,[0-9]*,[0-9]*,[0-9]*,1," "$f" || continue; n=1; cp -p "$f" "$f.tegels" && sed "s/^\(tile=[0-9]*,0,[0-9]*,[0-9]*,[0-9]*,[0-9]*\),1,/\1,0,/" "$f.tegels" > "$f.t" && mv -f "$f.t" "$f" || mis "Kan $f niet schrijven"; done
++  f="$D/toonui_dim_layout.cfg"; if [ ! -s "$f" ] || grep -q "^dim=.*,1 *$" "$f"; then n=1; [ ! -s "$f" ] || cp -p "$f" "$f.tegels"; echo "dim=0,4,3,4,3,0" > "$f.t" && mv -f "$f.t" "$f" || mis "Kan $f niet schrijven"; fi
++  [ $n = 1 ] || { echo "  [ok] Er staan geen tegels van FreeToon in de weg."; return 0; }
++  if grep -q "^wx_background=" "$D/toonui.cfg" 2>/dev/null; then sed "s/^wx_background=.*/wx_background=1/" "$D/toonui.cfg" > "$D/toonui.cfg.t" && mv -f "$D/toonui.cfg.t" "$D/toonui.cfg"; else echo "wx_background=1" >> "$D/toonui.cfg"; fi
++  echo "  [ok] De tegels van FreeToon zijn weg van hoofdscherm en dimscherm. Het scherm start nu opnieuw."; sync; touch /var/volatile/tmp/toonui_restart 2>/dev/null; killall toonui 2>/dev/null; return 0
++}
++vraagt() { printf '  %s: ' "$1"; read -r x || x=""; x=$(echo "$x" | tr ' ' ','); [ -n "$x" ] || { echo "  Niets veranderd."; exit 0; }; }
++case "$WAT" in
++  lijst) lees; echo; echo "APPS (zet, erbij, weg)"; toon app; echo; echo "ONDERDELEN (met, zonder)"; toon blok; echo; echo "REGELS onder de klok (regels)"; toon regel; echo; echo "UITZICHT (uitzicht)"; toon uitzicht; echo; echo "  * staat er nu" ;;
++  zet) lees; kies app "$A"; zet "$K" ;;
++  erbij) lees; kies app "$A"; zet "$NU${NU:+,}$K" ;;
++  weg) lees; kies app "$A"; R=$(printf '%s\n' "$NU" | awk -v w="$K" '{n=split($0,a,",");m=split(w,b,",");s="";for(i=1;i<=n;i++){x=0;for(j=1;j<=m;j++)if(a[i]==b[j])x=1;if(!x){if(s!="")s=s ",";s=s a[i]}} print s}'); [ "$R" != "$NU" ] || mis "Die staat niet op je hoofdscherm"; if [ -n "$R" ]; then zet "$R"; else vraag leeg; klaar; fi ;;
++  met|zonder) lees; kies blok "$A"; [ "$WAT" = met ] && x=1 || x=0; vraag "blok $x $K"; klaar ;;
++  regels) lees; kies regel "$A"; vraag "regels $K"; klaar ;;
++  uitzicht|thema) lees; kies uitzicht "$A"; beeld "$K" ;;
++  netjes) lees; [ -n "$NU" ] || mis "Er staan nog geen apps op je hoofdscherm"; zet "$NU" ;;
++  terug) vraag terug; klaar stil ;;
++  herstel) herstel ;;
++  leeg) vraag leeg; klaar ;;
++  "") lees; echo; echo "Je hoofdscherm"; echo "  1  Apps kiezen"; echo "  2  Onderdelen weghalen of neerzetten (thermostaat, agenda, weer ...)"; echo "  3  Regels onder de klok (stroom, gas, afval ...)"; echo "  4  Uitzicht kiezen (Rotterdam, Twente, de kust ...)"; echo "  5  Laatste verandering ongedaan maken"; vraagt "Wat wil je doen? (Enter: niets)"
++    case "$x" in
++      1) toon app; echo; echo "  * staat er nu. Typ nummers in jouw volgorde, bijvoorbeeld: 2 5 11   (hooguit $MAX)"; vraagt "Jouw apps"; kies app "$x"; zet "$K" ;;
++      2) echo; toon blok; echo; echo "  * staat er nu. Wat je typt wisselt: wat er staat gaat weg, wat weg is komt terug."; vraagt "Welke"; kies blok "$x"; AAN=""; UITZ=""; for k in $(echo "$K" | tr ',' ' '); do if soort blok | grep -q "^$k|.*|1$"; then UITZ="$UITZ${UITZ:+,}$k"; else AAN="$AAN${AAN:+,}$k"; fi; done; [ -z "$UITZ" ] || { vraag "blok 0 $UITZ"; klaar stil; }; [ -z "$AAN" ] || { vraag "blok 1 $AAN"; klaar stil; } ;;
++      3) echo; toon regel; echo; echo "  * staat er nu. Hooguit vijf, in jouw volgorde."; vraagt "Jouw regels"; kies regel "$x"; vraag "regels $K"; klaar ;;
++      4) echo; toon uitzicht; echo; vraagt "Jouw uitzicht"; kies uitzicht "$x"; beeld "$K" ;;
++      5) vraag terug; klaar stil ;; *) mis "Kies 1 tot en met 5" ;; esac ;;
++  *) mis "Dat ken ik niet: $WAT. Uitleg: sh scherm.sh --help" ;;
++esac
 diff --git a/lvgl_ui_recovered/src/screen_dim_grid.c b/lvgl_ui_recovered/src/screen_dim_grid.c
 index de11703..740af7b 100644
 --- a/lvgl_ui_recovered/src/screen_dim_grid.c
@@ -237015,7 +237233,7 @@ index 0000000..fbf25cc
 +static const char * wd_key(void) { return g_world == WD_DAG ? "elkedag" : g_world < 0 ? "vanzelf" : WD[g_world].key; }
 diff --git a/lvgl_ui_recovered/src/systeem.inc b/lvgl_ui_recovered/src/systeem.inc
 new file mode 100644
-index 0000000..38c043c
+index 0000000..f320c67
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/systeem.inc
 @@ -0,0 +1,137 @@
@@ -237082,7 +237300,7 @@ index 0000000..38c043c
 +#endif
 +    /* and the watch that puts Uitzicht back after an update of FreeToon (uzbij.sh wacht) */
 +#ifndef SIM
-+    if (uz_prep()) { FILE * q = bg_popen("sh " UZ_W "/uzwerk.sh wacht 0 0 2>/dev/null", "r"); char w[80]; if (q) { while (fgets(w, sizeof w, q)) fprintf(stderr, "[wacht] %s", w); bg_pclose(q); } }
++    sc_script(); if (uz_prep()) { FILE * q = bg_popen("sh " UZ_W "/uzwerk.sh wacht 0 0 2>/dev/null", "r"); char w[80]; if (q) { while (fgets(w, sizeof w, q)) fprintf(stderr, "[wacht] %s", w); bg_pclose(q); } }
 +#endif
 +    return NULL;
 +}
@@ -237158,10 +237376,10 @@ index 0000000..38c043c
 +}
 diff --git a/lvgl_ui_recovered/src/tegels.inc b/lvgl_ui_recovered/src/tegels.inc
 new file mode 100644
-index 0000000..775f087
+index 0000000..c68f95d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tegels.inc
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,74 @@
 +/* tegels.inc (part of wxbg.c): any app on the main screen, as a tile of its own: where you want it, as large as you want it, and round, soft, straight or without
 + * an edge. A small one is a picture; a larger one also tells something: the temperature, the bus, what is in the diary. What does not fit is not put down.
 + * Arranging is done in apps10.inc. In g_tg the app is its number in AP plus one, so an empty place is 0. */
@@ -237191,30 +237409,37 @@ index 0000000..775f087
 +static int tg_br(const char * t, const lv_font_t * f) { return lv_txt_get_width(t, (uint32_t)strlen(t), f, 0, LV_TEXT_FLAG_NONE); }
 +/* the largest letter in which it fits */
 +static void tg_tekst(lv_obj_t * l, const char * t, const lv_font_t * f) { const lv_font_t * F[4] = { &pn_big, &pn_title, &pn_text, &pn_small }; int k = f == &pn_big ? 0 : f == &pn_title ? 1 : f == &pn_text ? 2 : 3; const int w = lv_obj_get_style_width(l, 0); while (k < 3 && tg_br(t, F[k]) > w) k++; if (lv_obj_get_style_text_font(l, 0) != F[k]) { lv_obj_set_style_text_font(l, F[k], 0); lv_obj_set_height(l, lv_font_get_line_height(F[k]) + 1); } ui_label_set_text(l, t); }
-+static int tg_wijze(const tg_t * g) { if (g->w < 150 && g->h >= 96 && tg_br(AP[g->app - 1].n, &pn_small) > (g->vorm == TV_ROND ? g->w * 66 / 100 : g->w - 8)) return TL_PLAAT;      /* a name that does not fit is no name */
-+    return g->w >= 150 && g->h >= 150 ? TL_GROOT : g->w >= 160 && g->w * 10 >= g->h * 16 ? TL_NAAST : g->h >= 96 && g->w >= 84 ? TL_ONDER : TL_PLAAT; }
++/* the name for under a picture: a few are too long for it, and half a name with dots is no name */
++static const char * tg_kort(int a, int w) { static const struct { const char * f, * k; } K[] = { { "hass", "Assistant" }, { "routine", "Routine" }, { "vier", "4 op een rij" }, { "herinner", "Herinnering" }, { "boodschap", "Boodschap" }, { "ovstoring", "OV" }, { "water", "Water" }, { "zonnepaneel", "Zon" }, { "sterren", "Sterren" }, { "sluip", "Sluip" }, { "slimplan", "Slim" }, { "stroom", "Stromen" }, { "klimaat", "Klimaat" }, { "budget", "Budget" }, { "dobbel", "Dobbel" } }; if (tg_br(AP[a].n, &pn_small) > w) for (size_t i = 0; i < sizeof K / sizeof K[0]; i++) if (!strcmp(AP[a].f, K[i].f)) return K[i].k; return AP[a].n; }
++static int tg_nb(const tg_t * g) { return g->vorm == TV_ROND ? g->w * 66 / 100 : g->w - 16; }      /* room for a name */
++static int tg_wijze(const tg_t * g); static const lv_font_t * tg_letter(const tg_t * g);
++static int tg_wijze(const tg_t * g) { if (g->w < 150 && g->h >= 96 && tg_br(tg_kort(g->app - 1, tg_nb(g)), &pn_small) > (g->vorm == TV_ROND ? g->w * 66 / 100 : g->w - 8)) return TL_PLAAT;      /* a name that does not fit is no name */
++    return g->h < 96 && g->h >= 66 && g->w >= 100 && g->w < 160 ? TL_ONDER : g->w >= 150 && g->h >= 150 ? TL_GROOT : g->w >= 160 && g->w * 10 >= g->h * 16 ? TL_NAAST : g->h >= 96 && g->w >= 84 ? TL_ONDER : TL_PLAAT; }
++/* names under pictures of one width all have the same letter: the large one when it fits for every one of them */
++static const lv_font_t * tg_letter(const tg_t * g) { if (g->w < 110 || g->h < 96 || g->vorm == TV_ROND) return &pn_small; for (int i = 0; i < TG_N; i++) if (tg_is(i) && abs(g_tg[i].w - g->w) < 6 && tg_wijze(&g_tg[i]) == TL_ONDER && tg_br(tg_kort(g_tg[i].app - 1, tg_nb(&g_tg[i])), &pn_text) > tg_nb(&g_tg[i])) return &pn_small; return &pn_text; }
 +/* everything where it belongs, for a tile of any size */
 +static void tg_leg(int i) {
-+    tg_t * g = &g_tg[i]; if (!g_tgo) return; if (!tg_is(i)) { if (g_tz[i].z) tg_weg(i); return; } const int a = g->app - 1, wz = tg_wijze(g), k = g->w < g->h ? g->w : g->h, rnd = g->vorm == TV_ROND; int ps = wz == TL_PLAAT ? k - 14 : wz == TL_ONDER ? (g->h - 40 < g->w - 16 ? g->h - 40 : g->w - 16) : wz == TL_NAAST ? g->h - 18 : g->h * 52 / 100; if (rnd && wz == TL_ONDER) ps = ps * 8 / 10; ps = ps > 116 ? 116 : ps < 40 ? 40 : ps & ~3;
++    tg_t * g = &g_tg[i]; if (!g_tgo) return; if (!tg_is(i)) { if (g_tz[i].z) tg_weg(i); return; } const int a = g->app - 1, wz = tg_wijze(g), k = g->w < g->h ? g->w : g->h, rnd = g->vorm == TV_ROND; int ps = wz == TL_PLAAT ? k - 14 : wz == TL_ONDER ? (g->h - 40 < g->w - 16 ? g->h - 40 : g->w - 16) : wz == TL_NAAST ? g->h - 18 : g->h * 52 / 100; if (rnd && wz == TL_ONDER) ps = ps * 8 / 10; ps = ps > 116 ? 116 : ps < 40 ? 40 : ps & ~3; if (wz == TL_ONDER && g->h < 96) ps = (g->h - 30) & ~3;      /* a low one: a small picture, so that the name stays */
 +    if (!g_tz[i].z) { lv_obj_t * z = g_tz[i].z = pn_zone(g_tgo, g->x, g->y, g->w, g->h, tg_go, i); lv_obj_set_style_bg_color(z, lv_color_hex(0x0a1626), 0); lv_obj_set_style_border_width(z, 1, 0); lv_obj_set_style_border_color(z, lv_color_white(), 0); lv_obj_set_style_clip_corner(z, false, 0); lv_obj_add_event_cb(z, on_arrange, LV_EVENT_PRESSED, NULL); lv_obj_add_event_cb(z, on_arrange, LV_EVENT_LONG_PRESSED, NULL);
 +        g_tz[i].im = lv_img_create(z); lv_obj_clear_flag(g_tz[i].im, LV_OBJ_FLAG_CLICKABLE); g_tz[i].v = app_txt(z, &pn_text, PC_TXT, 0, 0, 10, 2); g_tz[i].t = app_txt(z, &pn_small, PC_SOFT, 0, 0, 10, 2); g_tz[i].bd = card(z, 0, 0, 24, 22, 11, C_ACC, 255); g_tz[i].bl = pn_lbl(g_tz[i].bd, &pn_small, 0x15233a, 0, 0, ""); hid(g_tz[i].bd, 1); g_tz[i].app = g_tz[i].ps = 0; g_tz[i].n = 0; }
 +    lv_obj_t * z = g_tz[i].z; lv_obj_set_pos(z, g->x, g->y); lv_obj_set_size(z, g->w, g->h); lv_obj_set_style_radius(z, tg_rad(g), 0); const int los = g->vorm == TV_LOS; lv_obj_set_style_bg_opa(z, los ? 0 : 124, 0); lv_obj_set_style_border_opa(z, los ? 0 : 74, 0);
 +    if (g_tz[i].app != g->app || g_tz[i].ps != ps) { g_tz[i].app = g->app; g_tz[i].ps = ps; if (tg_pic(&g_tz[i].d, a, ps)) lv_img_set_src(g_tz[i].im, &g_tz[i].d); hid(g_tz[i].im, !g_tz[i].d.data); g_tz[i].n = -1; } g_tz[i].w = g->w; g_tz[i].h = g->h; g_tz[i].vorm = g->vorm;
 +    const int in = rnd ? 16 : 12, lh = 24; lv_obj_t * v = g_tz[i].v, * t = g_tz[i].t; hid(v, wz == TL_PLAAT); hid(t, wz != TL_NAAST && wz != TL_GROOT);
 +    #define ZET(o, f, x_, y_, w_, al) do { if (lv_obj_get_style_text_font(o, 0) != (f)) lv_obj_set_style_text_font(o, f, 0); lv_obj_set_pos(o, x_, y_); lv_obj_set_size(o, w_, lv_font_get_line_height((f)) + 1); lv_obj_set_style_text_align(o, al, 0); } while (0)
-+    if (wz == TL_PLAAT) lv_obj_set_pos(g_tz[i].im, (g->w - ps) / 2, (g->h - ps) / 2); else if (wz == TL_ONDER) { const int y = (g->h - ps - lh) / 2; lv_obj_set_pos(g_tz[i].im, (g->w - ps) / 2, y > 4 ? y : 4); ZET(v, g->w >= 110 && !rnd ? &pn_text : &pn_small, rnd ? 9 : 4, (y > 4 ? y : 4) + ps + 2, g->w - (rnd ? 18 : 8), LV_TEXT_ALIGN_CENTER); }
++    if (wz == TL_PLAAT) lv_obj_set_pos(g_tz[i].im, (g->w - ps) / 2, (g->h - ps) / 2); else if (wz == TL_ONDER) { const int y = (g->h - ps - lh) / 2; lv_obj_set_pos(g_tz[i].im, (g->w - ps) / 2, y > 4 ? y : 4); ZET(v, tg_letter(g), rnd ? 9 : 4, (y > 4 ? y : 4) + ps + 2, g->w - (rnd ? 18 : 8), LV_TEXT_ALIGN_CENTER); }
 +    else if (wz == TL_NAAST) { const int x = in + ps + 10, h1 = g->h >= 84; lv_obj_set_pos(g_tz[i].im, in - 2, (g->h - ps) / 2); ZET(v, h1 ? &pn_title : &pn_text, x, h1 ? g->h / 2 - 33 : g->h / 2 - 25, g->w - x - in, LV_TEXT_ALIGN_LEFT); ZET(t, &pn_small, x + 1, g->h / 2 + 4, g->w - x - in, LV_TEXT_ALIGN_LEFT); }
 +    else { const int gr = g->h >= 176, y = g->h - (gr ? 92 : 72) - (rnd ? 14 : 0); lv_obj_set_pos(g_tz[i].im, rnd ? (g->w - ps) / 2 : 14, rnd ? 14 : 10); ZET(v, gr ? &pn_big : &pn_title, rnd ? 26 : 16, y, g->w - (rnd ? 52 : 28), rnd ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT); ZET(t, &pn_text, rnd ? 34 : 17, y + (gr ? 52 : 36), g->w - (rnd ? 68 : 30), rnd ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT); }
 +    #undef ZET
 +    lv_obj_set_pos(g_tz[i].bd, rnd ? g->w - 40 : g->w - 30, rnd ? 8 : 5); lv_obj_move_foreground(g_tz[i].bd);
 +}
++static long g_tgat;                               /* when the words were last looked up; 0 = at once */
 +static void tg_toon(void) {                      /* from pn_update */
-+    if (!g_tgo) return; static long at; const long nu = (long)time(NULL); const int al = nu - at >= 5 || nu < at || g_edit; if (al) at = nu;
++    if (!g_tgo) return; const long nu = (long)time(NULL); const int al = nu - g_tgat >= 5 || nu < g_tgat || g_edit; if (al) g_tgat = nu;
 +    for (int i = 0; i < TG_N; i++) { if (!tg_is(i) || !g_tz[i].z) continue; const int a = g_tg[i].app - 1, wz = tg_wijze(&g_tg[i]); int n = ap_count(a); if (!strcmp(AP[a].f, "timer") && wz != TL_PLAAT) n = 0; if (n != g_tz[i].n) { char b[8]; g_tz[i].n = n; hid(g_tz[i].bd, n <= 0); snprintf(b, sizeof b, "%d", n > 99 ? 99 : n); ui_label_set_text(g_tz[i].bl, b); lv_obj_center(g_tz[i].bl); }
-+        if (wz == TL_PLAAT || (!al && strcmp(AP[a].f, "timer"))) continue; char v[128], t[96]; const int is = wz != TL_ONDER && tg_zeg(a, v, sizeof v, t, sizeof t); const lv_font_t * f = wz == TL_GROOT ? (g_tg[i].h >= 176 ? &pn_big : &pn_title) : wz == TL_NAAST ? (g_tg[i].h >= 84 ? &pn_title : &pn_text) : g_tg[i].w >= 110 && g_tg[i].vorm != TV_ROND ? &pn_text : &pn_small; if (is) { dl_cap(t); tg_tekst(g_tz[i].v, v, f); tg_tekst(g_tz[i].t, t[0] ? t : AP[a].n, wz == TL_GROOT ? &pn_text : &pn_small); } else { tg_tekst(g_tz[i].v, AP[a].n, f); ui_label_set_text(g_tz[i].t, ""); } }
++        if (wz == TL_PLAAT || (!al && strcmp(AP[a].f, "timer"))) continue; char v[128], t[96]; const int is = wz != TL_ONDER && tg_zeg(a, v, sizeof v, t, sizeof t); const lv_font_t * f = wz == TL_GROOT ? (g_tg[i].h >= 176 ? &pn_big : &pn_title) : wz == TL_NAAST ? (g_tg[i].h >= 84 ? &pn_title : &pn_text) : tg_letter(&g_tg[i]); if (is) { dl_cap(t); if (!strcmp(v, AP[a].n) && tg_br(t, &pn_small) > lv_obj_get_style_width(g_tz[i].t, 0)) { t[0] = 0; ui_label_set_text(g_tz[i].t, ""); tg_tekst(g_tz[i].v, v, f); continue; }      /* an explanation that does not fit is none */ tg_tekst(g_tz[i].v, v, f); tg_tekst(g_tz[i].t, t[0] ? t : AP[a].n, wz == TL_GROOT ? &pn_text : &pn_small); } else { tg_tekst(g_tz[i].v, wz == TL_ONDER ? tg_kort(a, tg_nb(&g_tg[i])) : AP[a].n, f); ui_label_set_text(g_tz[i].t, ""); } }
 +}
 +static void tg_del(lv_event_t * e) { (void)e; for (int i = 0; i < TG_N; i++) { lv_img_cache_invalidate_src(&g_tz[i].d); free((void *)g_tz[i].d.data); memset(&g_tz[i], 0, sizeof g_tz[i]); } g_tgo = NULL; }
-+static void tg_alles(void) { for (int i = 0; i < TG_N; i++) tg_leg(i); tg_toon(); }
++static void tg_alles(void) { g_tgat = 0; for (int i = 0; i < TG_N; i++) tg_leg(i); tg_toon(); }
 +static void tg_make(lv_obj_t * r) { lv_obj_t * o = g_tgo = lv_obj_create(r); lv_obj_remove_style_all(o); lv_obj_set_size(o, W, H); lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(o, tg_del, LV_EVENT_DELETE, NULL); tg_alles(); }
 +/* the nearest free place for a tile of this size; 0 = there is none, and nothing has changed */
 +static int tg_vind(int i) {
@@ -238484,16 +238709,18 @@ index 0000000..f256af9
 +;
 diff --git a/lvgl_ui_recovered/src/uz_maak.sh b/lvgl_ui_recovered/src/uz_maak.sh
 new file mode 100644
-index 0000000..36063f0
+index 0000000..5f6bcc8
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_maak.sh
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,8 @@
 +#!/bin/sh
 +# uz_maak.sh: zet uzbij.sh en de openbare sleutel in uz_script.h
 +cd "$(dirname "$0")"; c() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/.*/"&\\n"/' "$1"; }
 +{ echo "/* gemaakt door uz_maak.sh, niet met de hand wijzigen */"; echo "static const char UZ_SCRIPT[] ="; c uzbij.sh; echo ";"; echo "static const char UZ_SLEUTEL[] ="; c "${1:-uitzicht.pub}"; echo ";"; } > uz_script.h
 +# de afvalzoeker, zonder uitleg en in stukken (een C-tekst mag niet te lang zijn)
 +{ echo "/* gemaakt door uz_maak.sh uit uzafval.js */"; echo "static const char UZ_AFVAL[] ="; sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/.*/"&\\n"/' uzafval.js; echo ";"; echo "static const char UZ_CIRC[] ="; c uzcirc.sh; echo ";"; } > uz_afval.h
++# apps op het hoofdscherm zetten vanaf SSH
++{ echo "/* gemaakt door uz_maak.sh uit scherm.sh */"; echo "static const char UZ_SCHERM[] ="; c scherm.sh; echo ";"; } > uz_scherm.h
 diff --git a/lvgl_ui_recovered/src/uz_math.h b/lvgl_ui_recovered/src/uz_math.h
 new file mode 100644
 index 0000000..f503330
@@ -238551,6 +238778,86 @@ index 0000000..f503330
 +#define atan2f uz_atan2f
 +#endif
 +#endif
+diff --git a/lvgl_ui_recovered/src/uz_scherm.h b/lvgl_ui_recovered/src/uz_scherm.h
+new file mode 100644
+index 0000000..45114de
+--- /dev/null
++++ b/lvgl_ui_recovered/src/uz_scherm.h
+@@ -0,0 +1,74 @@
++/* gemaakt door uz_maak.sh uit scherm.sh */
++static const char UZ_SCHERM[] =
++"#!/bin/sh\n"
++"# scherm.sh: richt vanaf SSH het hoofdscherm van je Toon in. Uitzicht zet alles zelf strak neer: gelijke maten, gelijke tussenruimte.\n"
++"#   sh scherm.sh                          een menu: apps, onderdelen, regels en uitzicht\n"
++"#   sh scherm.sh zet weer,agenda,timer    precies deze apps, in deze volgorde\n"
++"#   sh scherm.sh erbij radar              apps erbij                  sh scherm.sh weg timer           apps weghalen\n"
++"#   sh scherm.sh zonder thermostaat       onderdelen weghalen         sh scherm.sh met agenda          onderdelen neerzetten\n"
++"#   sh scherm.sh regels stroom,gas,agenda de regels onder de klok     sh scherm.sh uitzicht rotterdam  welk landschap\n"
++"#   sh scherm.sh netjes                   de apps opnieuw strak neerzetten     sh scherm.sh leeg        geen apps\n"
++"#   sh scherm.sh lijst                    alles wat er te kiezen is   sh scherm.sh terug               laatste verandering ongedaan\n"
++"#   sh scherm.sh herstel                  tegels van FreeToon weg die voor Uitzicht staan, op hoofdscherm en dimscherm\n"
++"# Bij apps kan erbij: --vorm zacht|rond|recht|los   --plek midden|onder\n"
++"# Iets noem je bij zijn nummer uit de lijst, zijn korte naam (radar) of zijn gewone naam (Buienradar). Uitzicht moet draaien: hij voert het uit.\n"
++"W=${UZ_WERK:-/var/volatile/tmp/uz}; VORM=0; PLEK=0; WAT=\"\"; A=\"\"\n"
++"mis() { echo \"  [X] $*\" >&2; exit 1; }\n"
++"while [ $# -gt 0 ]; do case \"$1\" in\n"
++"  --vorm) case \"$2\" in zacht) VORM=0 ;; rond) VORM=1 ;; recht) VORM=2 ;; los) VORM=3 ;; *) mis \"Vorm: zacht, rond, recht of los\" ;; esac; shift ;;\n"
++"  --plek) case \"$2\" in midden) PLEK=1 ;; onder) PLEK=2 ;; *) mis \"Plek: midden of onder\" ;; esac; shift ;;\n"
++"  -h|--help|help) sed -n '2,13s/^# \\{0,1\\}//p' \"$0\"; exit 0 ;;\n"
++"  *) if [ -z \"$WAT\" ]; then WAT=$1; else A=\"$A${A:+,}$1\"; fi ;; esac; shift; done\n"
++"vraag() {\n"
++"  [ -d \"$W\" ] || mkdir -p \"$W\" || mis \"Geen werkmap\"; rm -f \"${W:?}/scherm.uit\"; printf '%s\\n' \"$*\" > \"$W/scherm.vraag.t\" && mv -f \"$W/scherm.vraag.t\" \"$W/scherm.vraag\" || mis \"Kan geen vraag stellen\"\n"
++"  i=0; while [ ! -f \"$W/scherm.uit\" ]; do i=$((i + 1)); [ $i -le 15 ] || { rm -f \"${W:?}/scherm.vraag\"; mis \"Uitzicht geeft geen antwoord. Draait het wel? (sh op-toon.sh --status)\"; }; sleep 1; done\n"
++"  U=$(cat \"$W/scherm.uit\"); rm -f \"${W:?}/scherm.uit\"; case \"$U\" in OK*) return 0 ;; *) mis \"${U#MIS }\" ;; esac\n"
++"}\n"
++"lees() { vraag lijst; ALLES=$U; MAX=$(printf '%s\\n' \"$U\" | sed -n '1s/.* //p'); NU=$(volg app); }\n"
++"soort() { printf '%s\\n' \"$ALLES\" | sed -n \"s/^$1|//p\"; }\n"
++"volg() { soort \"$1\" | awk -F'|' '$4>0{k[$4]=$1;if($4>m)m=$4} END{s=\"\";for(i=1;i<=m;i++)if(i in k){if(s!=\"\")s=s \",\";s=s k[i]} print s}'; }      # wat er nu staat, op volgorde\n"
++"toon() { # soort\n"
++"  if [ \"$1\" = app ]; then soort app | awk -F'|' 'BEGIN{split(\"Elke dag|Huis en geld|Gezin|Toon\",T,\"|\")} {n++;t[n]=$3;r[n]=sprintf(\"%3d %s %-16s\",n,($4>0?\"*\":\" \"),$2)} END{for(g=0;g<4;g++){printf \"\\n  %s\\n\",T[g+1];k=0;for(i=1;i<=n;i++)if(t[i]==g){printf \"%s\",r[i];if(++k%3==0)printf \"\\n\"} if(k%3)printf \"\\n\"}}'\n"
++"  else soort \"$1\" | awk -F'|' -v u=\"$1\" '{n++;x=$2;if(u==\"uitzicht\"&&$3==0)x=x \" (wordt opgehaald)\";printf \"%3d %s %-34s\",n,($4>0?\"*\":\" \"),x;if(n%2==0)printf \"\\n\"} END{if(n%2)printf \"\\n\"}'; fi\n"
++"}\n"
++"# namen, korte namen of nummers -> korte namen; een die niet bestaat of op meer dan een ding slaat stopt alles\n"
++"kies() { # soort tekst\n"
++"  K=$(soort \"$1\" | awk -F'|' -v q=\"$2\" '{n++;f[n]=$1;a[n]=tolower($2)} END{k=split(tolower(q),w,\",\");s=\"\";for(i=1;i<=k;i++){x=w[i];gsub(/^ +| +$/,\"\",x);if(x==\"\")continue;h=0;if(x~/^[0-9]+$/){if(x+0>=1&&x+0<=n)h=x+0}else{for(j=1;j<=n;j++)if(f[j]==x||a[j]==x)h=j;if(!h){c=0;for(j=1;j<=n;j++)if(index(a[j],x)==1){c++;h=j}if(c>1){print \"?\" x;exit}}} if(!h){print \"!\" x;exit} if(s!=\"\")s=s \",\";s=s f[h]} print s}')\n"
++"  case \"$K\" in \"!\"*) mis \"Dit ken ik niet: ${K#?}. Kijk met: sh scherm.sh lijst\" ;; \"?\"*) mis \"Dat kan op meer dingen slaan: ${K#?}. Schrijf de naam helemaal uit.\" ;; \"\") mis \"Noem er een of meer\" ;; esac\n"
++"}\n"
++"klaar() { echo \"  [ok] ${U#OK }\"; [ \"$1\" = stil ] || echo \"       Toch liever zoals het was: sh scherm.sh terug\"; }\n"
++"zet() { vraag \"zet $VORM $PLEK $1\"; klaar; }\n"
++"beeld() { case \"$1\" in *,*) mis \"Kies een uitzicht\" ;; esac; vraag \"uitzicht $1\"; case \"$U\" in \"OK HAAL\"*) echo \"  [..] ${U#OK HAAL }\"; h=0\n"
++"    while [ $h -lt 90 ]; do sleep 10; h=$((h + 1)); vraag lijst; case \"$U\" in *\"haalt|$1\"*) printf . ;; *) echo; printf '%s\\n' \"$U\" | grep -q \"^uitzicht|$1|.*|1$\" && { echo \"  [ok] Het staat erop.\"; return 0; }; mis \"Ophalen lukte niet. Is er internet en genoeg ruimte?\" ;; esac; done; echo; echo \"  Het duurt lang. Je mag dit sluiten; het uitzicht komt er vanzelf op.\" ;; *) klaar ;; esac; }\n"
++"# tegels van FreeToon op de eerste bladzijde of op het dimscherm houden Uitzicht daar weg. Dit gaat buiten Uitzicht om: dan draait het hoofdscherm er immers niet\n"
++"herstel() {\n"
++"  D=${UZ_DATA:-/mnt/data}; n=0; grep -q \"^wx_background=1\" \"$D/toonui.cfg\" 2>/dev/null || n=1\n"
++"  for f in \"$D\"/toonui_layout*.cfg; do [ -f \"$f\" ] || continue; grep -q \"^tile=[0-9]*,0,[0-9]*,[0-9]*,[0-9]*,[0-9]*,1,\" \"$f\" || continue; n=1; cp -p \"$f\" \"$f.tegels\" && sed \"s/^\\(tile=[0-9]*,0,[0-9]*,[0-9]*,[0-9]*,[0-9]*\\),1,/\\1,0,/\" \"$f.tegels\" > \"$f.t\" && mv -f \"$f.t\" \"$f\" || mis \"Kan $f niet schrijven\"; done\n"
++"  f=\"$D/toonui_dim_layout.cfg\"; if [ ! -s \"$f\" ] || grep -q \"^dim=.*,1 *$\" \"$f\"; then n=1; [ ! -s \"$f\" ] || cp -p \"$f\" \"$f.tegels\"; echo \"dim=0,4,3,4,3,0\" > \"$f.t\" && mv -f \"$f.t\" \"$f\" || mis \"Kan $f niet schrijven\"; fi\n"
++"  [ $n = 1 ] || { echo \"  [ok] Er staan geen tegels van FreeToon in de weg.\"; return 0; }\n"
++"  if grep -q \"^wx_background=\" \"$D/toonui.cfg\" 2>/dev/null; then sed \"s/^wx_background=.*/wx_background=1/\" \"$D/toonui.cfg\" > \"$D/toonui.cfg.t\" && mv -f \"$D/toonui.cfg.t\" \"$D/toonui.cfg\"; else echo \"wx_background=1\" >> \"$D/toonui.cfg\"; fi\n"
++"  echo \"  [ok] De tegels van FreeToon zijn weg van hoofdscherm en dimscherm. Het scherm start nu opnieuw.\"; sync; touch /var/volatile/tmp/toonui_restart 2>/dev/null; killall toonui 2>/dev/null; return 0\n"
++"}\n"
++"vraagt() { printf '  %s: ' \"$1\"; read -r x || x=\"\"; x=$(echo \"$x\" | tr ' ' ','); [ -n \"$x\" ] || { echo \"  Niets veranderd.\"; exit 0; }; }\n"
++"case \"$WAT\" in\n"
++"  lijst) lees; echo; echo \"APPS (zet, erbij, weg)\"; toon app; echo; echo \"ONDERDELEN (met, zonder)\"; toon blok; echo; echo \"REGELS onder de klok (regels)\"; toon regel; echo; echo \"UITZICHT (uitzicht)\"; toon uitzicht; echo; echo \"  * staat er nu\" ;;\n"
++"  zet) lees; kies app \"$A\"; zet \"$K\" ;;\n"
++"  erbij) lees; kies app \"$A\"; zet \"$NU${NU:+,}$K\" ;;\n"
++"  weg) lees; kies app \"$A\"; R=$(printf '%s\\n' \"$NU\" | awk -v w=\"$K\" '{n=split($0,a,\",\");m=split(w,b,\",\");s=\"\";for(i=1;i<=n;i++){x=0;for(j=1;j<=m;j++)if(a[i]==b[j])x=1;if(!x){if(s!=\"\")s=s \",\";s=s a[i]}} print s}'); [ \"$R\" != \"$NU\" ] || mis \"Die staat niet op je hoofdscherm\"; if [ -n \"$R\" ]; then zet \"$R\"; else vraag leeg; klaar; fi ;;\n"
++"  met|zonder) lees; kies blok \"$A\"; [ \"$WAT\" = met ] && x=1 || x=0; vraag \"blok $x $K\"; klaar ;;\n"
++"  regels) lees; kies regel \"$A\"; vraag \"regels $K\"; klaar ;;\n"
++"  uitzicht|thema) lees; kies uitzicht \"$A\"; beeld \"$K\" ;;\n"
++"  netjes) lees; [ -n \"$NU\" ] || mis \"Er staan nog geen apps op je hoofdscherm\"; zet \"$NU\" ;;\n"
++"  terug) vraag terug; klaar stil ;;\n"
++"  herstel) herstel ;;\n"
++"  leeg) vraag leeg; klaar ;;\n"
++"  \"\") lees; echo; echo \"Je hoofdscherm\"; echo \"  1  Apps kiezen\"; echo \"  2  Onderdelen weghalen of neerzetten (thermostaat, agenda, weer ...)\"; echo \"  3  Regels onder de klok (stroom, gas, afval ...)\"; echo \"  4  Uitzicht kiezen (Rotterdam, Twente, de kust ...)\"; echo \"  5  Laatste verandering ongedaan maken\"; vraagt \"Wat wil je doen? (Enter: niets)\"\n"
++"    case \"$x\" in\n"
++"      1) toon app; echo; echo \"  * staat er nu. Typ nummers in jouw volgorde, bijvoorbeeld: 2 5 11   (hooguit $MAX)\"; vraagt \"Jouw apps\"; kies app \"$x\"; zet \"$K\" ;;\n"
++"      2) echo; toon blok; echo; echo \"  * staat er nu. Wat je typt wisselt: wat er staat gaat weg, wat weg is komt terug.\"; vraagt \"Welke\"; kies blok \"$x\"; AAN=\"\"; UITZ=\"\"; for k in $(echo \"$K\" | tr ',' ' '); do if soort blok | grep -q \"^$k|.*|1$\"; then UITZ=\"$UITZ${UITZ:+,}$k\"; else AAN=\"$AAN${AAN:+,}$k\"; fi; done; [ -z \"$UITZ\" ] || { vraag \"blok 0 $UITZ\"; klaar stil; }; [ -z \"$AAN\" ] || { vraag \"blok 1 $AAN\"; klaar stil; } ;;\n"
++"      3) echo; toon regel; echo; echo \"  * staat er nu. Hooguit vijf, in jouw volgorde.\"; vraagt \"Jouw regels\"; kies regel \"$x\"; vraag \"regels $K\"; klaar ;;\n"
++"      4) echo; toon uitzicht; echo; vraagt \"Jouw uitzicht\"; kies uitzicht \"$x\"; beeld \"$K\" ;;\n"
++"      5) vraag terug; klaar stil ;; *) mis \"Kies 1 tot en met 5\" ;; esac ;;\n"
++"  *) mis \"Dat ken ik niet: $WAT. Uitleg: sh scherm.sh --help\" ;;\n"
++"esac\n"
++;
 diff --git a/lvgl_ui_recovered/src/uz_script.h b/lvgl_ui_recovered/src/uz_script.h
 new file mode 100644
 index 0000000..7f1af79
@@ -238701,14 +239008,14 @@ index 0000000..7f1af79
 +;
 diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
 new file mode 100644
-index 0000000..ba8a82a
+index 0000000..f311d7e
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_versie.h
 @@ -0,0 +1,4 @@
 +/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
-+#define UZ_VERSIE 11
++#define UZ_VERSIE 12
 +/* What people see. UZ_VERSIE only counts up, so that older Uitzicht versions (1 to 4) recognise it as newer. */
-+#define UZ_NAAM "11"
++#define UZ_NAAM "12"
 diff --git a/lvgl_ui_recovered/src/uzafval.js b/lvgl_ui_recovered/src/uzafval.js
 new file mode 100644
 index 0000000..c2af085

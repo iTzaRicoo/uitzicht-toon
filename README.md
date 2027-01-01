@@ -14,6 +14,25 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 12
+
+![Hoofdscherm zonder thermostaat, met de agenda op die plek, en met 8 en 12 apps](beelden/scherm12.jpg)
+
+**Richt je hoofdscherm in via SSH.** Log in op je Toon en typ:
+
+```
+sh /mnt/data/scherm.sh                          een menu met alles wat er te kiezen is
+sh /mnt/data/scherm.sh zet energie,weer,timer   precies deze apps
+sh /mnt/data/scherm.sh zonder thermostaat       iets weghalen
+sh /mnt/data/scherm.sh met agenda               iets neerzetten; zonder thermostaat komt hij op die plek
+sh /mnt/data/scherm.sh regels stroom,gas,afval  de regels onder de klok
+sh /mnt/data/scherm.sh uitzicht rotterdam       het landschap
+sh /mnt/data/scherm.sh terug                    laatste verandering ongedaan maken
+sh /mnt/data/scherm.sh herstel                  staan er nog tegels van FreeToon? Dan komt Uitzicht weer terug
+```
+
+Alles komt vanzelf strak te staan: 1 tot 24 apps, gelijke maten, gelijke tussenruimte. Met de vinger kan het ook: Indelen, **Netjes**. De eerste drie afspraken staan op het hoofdscherm en op het dimscherm.
+
 ## Nieuw in 11
 
 - **Elke regel op het scherm nagelopen:** ruim dertig fouten hersteld
