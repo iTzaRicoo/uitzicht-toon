@@ -5,6 +5,9 @@ Uitzicht is gratis en open source. Er is geen account, geen abonnement, geen rec
 ## Wat er op je Toon blijft
 Verbruik, temperaturen, boodschappen, briefjes, klusjes, foto's, tekeningen, agenda-adressen, sleutels en instellingen staan alleen in `/mnt/data` op je eigen Toon.
 
+## Meekijken met je telefoon
+Staat uit tot je het op de Toon zelf aanzet. Het beeld gaat rechtstreeks van de Toon naar jouw telefoon, binnen je eigen netwerk en alleen na inloggen; er wordt niets bewaard of doorgestuurd. Zolang er iemand kijkt, zie je dat op de Toon. Let op: wie meekijkt ziet alles wat op het scherm staat.
+
 ## Welke adressen je Toon wel bezoekt
 
 | Waarvoor | Waarheen | Wat er meegaat |

@@ -1,5 +1,33 @@
 # Wat is er veranderd
 
+## 10, 1 januari 2027
+
+Een strenge controle van alles, met drie nieuwe hulpjes en meekijken op je telefoon.
+
+### Nieuw
+- **Kijk mee met je telefoon**: je ziet het echte scherm van je Toon en kunt erop tikken, alsof je ervoor staat. Zo regel je landschap, apps en instellingen vanaf de bank. Staat uit tot je het op de Toon zelf aanzet (Apps, Telefoon, Briefjes en foto's), werkt alleen thuis en met je wachtwoord, en op de Toon is te zien dat er iemand meekijkt.
+- **De Toon is uit geweest**: na een stroomstoring staat er van wanneer tot wanneer, met de tip om de oven of de vriezer na te kijken.
+- **Vorst in huis**: een waarschuwing bij 4 graden of minder, voordat leidingen bevriezen.
+- **Vannacht gaat de klok om**: de avond ervoor, vooruit of terug.
+- **Toon op Afstand 3.9.0**: donker als je telefoon donker is, rustiger op tablet en computer, grotere knoppen.
+
+### Hersteld
+- **Sterrenhemel** kon na een paar keer openen, of een nacht als rustscherm, vastlopen.
+- **Landschap uitzetten** of het **lichte thema** kiezen kon het scherm laten herstarten.
+- Zonder weerbericht of thermostaat stond er "0,0 graden" en soms "Lekker warm". Nu staat er "--".
+- Onder nul stond de temperatuur binnen er verkeerd.
+- De agenda liep bij veel afspraken onder de knoppen door. Lange namen worden netjes afgekort.
+- De reservekopie neemt nu ook je briefjes, lijsten, namen en foto's mee.
+- Een kapotte MQTT-server kan de Toon niet meer om te veel geheugen vragen.
+
+### Zo is het gecontroleerd
+- Elke app is rechtstreeks geopend, in totaal 1.320 wissels achter elkaar, en daarna met extreme, lege en beschadigde gegevens. Een eerdere test sloeg door een fout ongeveer de helft van de apps over; ook dat is hersteld.
+- 54 bijzondere nachten zijn versneld nagespeeld: jaarwisseling, zomertijd, wintertijd en 29 februari.
+
+### Goed om te weten
+- Meekijken is uitgebreid getest in de simulator en een echte browser. Op echte Toons is het aflezen van het scherm gemeten (15 ms op een Toon 1, 32 ms op een Toon 2), nog niet de hele weg tot een telefoon.
+- "Uit geweest" is zeker vanaf een kwartier. Korter dan vijf minuten wordt nooit gemeld.
+
 ## 9, 31 december 2026
 
 ### Nieuw

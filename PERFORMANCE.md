@@ -1,5 +1,26 @@
 # Metingen
 
+## Versie 10, 1 januari 2027
+
+Versie 10 is een controleronde, geen snelheidsronde. Dit is de rust van drie minuten, 's nachts, scherm op het rustscherm (Toon 2: zwart, want op Slapen).
+
+| | Toon 1 | Toon 2 |
+|---|---|---|
+| Processor, alles samen | 15,9% | 12,3% |
+| Uitzicht zelf | 1,3% | 1,9% |
+| Werkgeheugen van Uitzicht, kort na de start | 23,1 MB | 46,6 MB |
+| Draden, open bestanden | 28, 12 | 28, 13 |
+| Naar het flashgeheugen, alles samen | niet te meten | 384 kB/min, van de meetgeschiedenis van de fabriek. Uitzicht zelf: 100 bytes per tien minuten |
+| Meekijken, een beeld aflezen | 15 ms | 32 ms |
+
+**Geen vergelijking met versie 9.** Die is op oudejaarsavond gemeten terwijl het vuurwerk op het scherm stond (Toon 2: 17,9% voor Uitzicht zelf). Dat is geen eerlijke "voor". Uitzicht zelf is in rust al zo zuinig dat daar weinig meer te halen valt; de rest van de belasting komt van de fabriekssoftware en losse apps.
+
+**Duurtest in de simulator:** alle 66 apps, 1.320 wissels, zes sessies. Geheugen, objecten, timers, draden en open bestanden bleven na de derde ronde gelijk.
+
+**Streefwaarden die niet gehaald of niet gemeten zijn:** 40% minder processor, 25% minder geheugen, 30% snellere navigatie. Daar is in deze ronde niet aan gewerkt; starttijd, beelden per seconde en reactietijd zijn niet opnieuw gemeten.
+
+## Eerdere versies
+
 Alles hieronder is gemeten op twee echte Toons in een gewoon huis (Toon 1 aan een kabel, Toon 2 op wifi), op 30 en 31 december 2026. Wat niet gemeten kon worden staat er zo bij. Er is niets geschat.
 
 **Hoe:** `bench/meet_toon.sh` leest op de Toon elke 10 seconden (scenario's: elke 5) de tellers van Linux uit `/proc` en stuurt ze door; er wordt niets op de Toon bewaard. De meting zelf kost zo'n 2 procentpunt op een Toon 1 en 1,5 op een Toon 2, bij beide versies evenveel. "Processor" is de hele Toon, dus ook het deel van Eneco en andere programma's. Rust is 15 minuten zonder aanraken. Versie 4 en 0.5 zijn in dezelfde nacht na elkaar gemeten, met dezelfde instellingen. Bij versie 4 is het oorspronkelijke supportscript van FreeToon gebruikt, zoals iedereen het had. De app-test opent en sluit veertien keer Energie; de landschapstest kiest elke zes seconden een ander seizoen of ander weer.

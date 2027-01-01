@@ -1,5 +1,5 @@
 diff --git a/lvgl_ui_recovered/src/Makefile b/lvgl_ui_recovered/src/Makefile
-index 8fd0227..8b9ca2a 100644
+index 8fd0227..7ffa73c 100644
 --- a/lvgl_ui_recovered/src/Makefile
 +++ b/lvgl_ui_recovered/src/Makefile
 @@ -112,6 +112,7 @@ LD         := $(CROSS)gcc
@@ -89,7 +89,7 @@ index 8fd0227..8b9ca2a 100644
  # Host-side unit test for a start later in the hour or day: stored readings stay (hist_late.h).
  .PHONY: test-hist-late
  test-hist-late:
-@@ -756,4 +780,42 @@ test-layoutmove:
+@@ -756,4 +780,47 @@ test-layoutmove:
  
  # Every host-side unit test, under ASan and UBSan. CI runs this in the "unit" job.
  .PHONY: test
@@ -122,6 +122,11 @@ index 8fd0227..8b9ca2a 100644
 +
 +# The thinking of version 9: whose appointment, the budget of a month, how well the house holds its warmth, charging, and parcels.
 +.PHONY: test-negen
++test-waak:
++	@mkdir -p ../build-test
++	gcc -O1 -g -Wall -Wextra -fsanitize=address,undefined -D_GNU_SOURCE -o ../build-test/waak_test ../tests/waak_test.c -lm
++	../build-test/waak_test
++
 +test-negen:
 +	@mkdir -p ../build-test
 +	gcc -O1 -g -Wall -Wextra -Wno-misleading-indentation -Wno-unused-function -Wno-format-truncation -fsanitize=address,undefined -D_GNU_SOURCE -o ../build-test/negen_test ../tests/negen_test.c energie_reken.c degday.c -lm
@@ -277,7 +282,7 @@ index 8d184a2..7cb1015 100644
 +__xstat@GLIBC_2.4
 diff --git a/lvgl_ui_recovered/src/agenda.inc b/lvgl_ui_recovered/src/agenda.inc
 new file mode 100644
-index 0000000..9cfea45
+index 0000000..048a177
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/agenda.inc
 @@ -0,0 +1,126 @@
@@ -400,7 +405,7 @@ index 0000000..9cfea45
 +    snprintf(b, sizeof b, "%d", m.tm_mday); l = pn_lbl(o, &pn_clock, PC_TXT, 40, 8, b); lv_obj_update_layout(l); int x = 40 + lv_obj_get_width(l) + 18; snprintf(b, sizeof b, "%s", AG_WD[m.tm_wday]); b[0] -= 32; pn_lbl(o, &pn_big, PC_TXT, x, 28, b); static const char * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" }; pn_lbl(o, &pn_title, PC_SOFT, x + 2, 82, MN[m.tm_mon]);
 +    int t = 0, y = 150, i = 0; for (; i < n && a[i].day == 0; i++) { if (t >= 4) continue; t++; card(o, 48, y + 4, 5, 56, 3, gz_kleur(a[i].e), 255); if (!a[i].e->time[0]) snprintf(b, sizeof b, "Hele dag"); else if (a[i].min <= 0) snprintf(b, sizeof b, "Nu, tot %s", a[i].e->end_time[0] ? a[i].e->end_time : "straks"); else if (a[i].e->end_time[0]) snprintf(b, sizeof b, "%s tot %s", a[i].e->time, a[i].e->end_time); else snprintf(b, sizeof b, "%s", a[i].e->time); { const int w = gz_wie(a[i].e); if (w >= 0 && g_gzf < 0) { const size_t q = strlen(b); snprintf(b + q, sizeof b - q, "  ·  %s", g_gz[w].n); } } l = app_txt(o, &pn_text, a[i].min <= 60 ? C_ACC : PC_SOFT, 70, y, 390, 0); lv_label_set_text(l, b); l = app_txt(o, &pn_title, PC_TXT, 70, y + 25, 396, 0); lv_label_set_text(l, a[i].e->summary); y += 76; }
 +    if (!t) { l = app_txt(o, &pn_title, PC_TXT, 48, 158, 420, 0); lv_label_set_text(l, g_gzf >= 0 ? "Niets gepland vandaag" : "Vandaag niets gepland"); }
-+    int yy = 18, last = -1; for (; i < n && yy < 420; i++) { if (a[i].day != last) { if (last >= 0) yy += 8; last = a[i].day; ag_day(a[i].day, a[i].e->date, d, sizeof d, 1); p2_line(o, 528, yy - 4, 450); l = app_txt(o, &pn_text, C_ACC, 528, yy + 2, 450, 0); lv_label_set_text(l, d); yy += 32; } card(o, 528, yy + 3, 4, 22, 2, gz_kleur(a[i].e), 255); l = app_txt(o, &pn_text, PC_SOFT, 544, yy + 1, 66, 0); lv_label_set_text(l, a[i].e->time[0] ? a[i].e->time : "dag"); l = app_txt(o, &pn_text, PC_TXT, 612, yy + 1, 366, 0); lv_label_set_text(l, a[i].e->summary); yy += 32; }
++    int yy = 18, last = -1; for (; i < n && yy + (a[i].day != last ? 72 : 32) <= 456; i++) { if (a[i].day != last) { if (last >= 0) yy += 8; last = a[i].day; ag_day(a[i].day, a[i].e->date, d, sizeof d, 1); p2_line(o, 528, yy - 4, 450); l = app_txt(o, &pn_text, C_ACC, 528, yy + 2, 450, 0); lv_label_set_text(l, d); yy += 32; } card(o, 528, yy + 3, 4, 22, 2, gz_kleur(a[i].e), 255); l = app_txt(o, &pn_text, PC_SOFT, 544, yy + 1, 66, 0); lv_label_set_text(l, a[i].e->time[0] ? a[i].e->time : "dag"); l = app_txt(o, &pn_text, PC_TXT, 612, yy + 1, 366, 0); lv_label_set_text(l, a[i].e->summary); yy += 32; }
 +    if (last < 0) { l = app_txt(o, &pn_text, PC_SOFT, 528, 24, 440, 0); lv_label_set_text(l, calendar_state.connected ? "De komende tijd staat er niets" : "Afspraken worden opgehaald"); }
 +    pill(o, 638, 462, 160, 46, "Agenda erbij", ag_man, 0); pill(o, 808, 462, 170, 46, "Beheren", ag_man, 1);
 +}
@@ -409,10 +414,10 @@ index 0000000..9cfea45
 +static void agenda_open(void) { if (g_ag.r) return; g_gzf = -1; g_ag.r = app_scr("Agenda", ag_del); ag_fill(); g_ag.tm = lv_timer_create(ag_tick, 1500, NULL); ui_push_owned(g_ag.r); }
 diff --git a/lvgl_ui_recovered/src/apps.inc b/lvgl_ui_recovered/src/apps.inc
 new file mode 100644
-index 0000000..f57f545
+index 0000000..82f0ac1
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps.inc
-@@ -0,0 +1,727 @@
+@@ -0,0 +1,733 @@
 +/*
 + * apps.inc (part of wxbg.c): the app screen and the small apps in the style of the rendered world.
 + */
@@ -441,6 +446,7 @@ index 0000000..f57f545
 +    if (t) lv_obj_center(pn_lbl(b, &pn_text, PC_TXT, 0, 0, t));
 +    return b;
 +}
++static void pill_kort(lv_obj_t * z, int w) { lv_obj_t * l = lv_obj_get_child(z, 0); if (!l) return; lv_obj_update_layout(l); if (lv_obj_get_width(l) <= w - 20) return; lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); lv_obj_set_size(l, w - 20, lv_font_get_line_height(&pn_text)); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0); lv_obj_center(l); }      /* a name longer than its button: with dots, not cut through the letters */
 +static lv_obj_t * app_scr(const char * title, lv_event_cb_t del) {
 +    lv_obj_t * r = lv_obj_create(NULL);
 +    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE); lv_obj_set_style_bg_color(r, lv_color_hex(0x0a1626), 0); lv_obj_set_style_pad_all(r, 0, 0);
@@ -847,12 +853,13 @@ index 0000000..f57f545
 +        int hit = 0; for (int b = B_MOON; b < B_N; b++) { const spos_t q = bo[b]; float u, v; if (q.alt < 0) continue; dome(q.alt, q.az, &u, &v); float x0 = u > 470 ? u - 76 : u - 12, x1 = u > 470 ? u + 12 : u + 76; if (x + w / 2.0f > x0 && x - w / 2.0f < x1 && fabsf(y - v) < 17) hit = 1; }
 +        static const signed char DY[5] = { 0, 17, -17, 32, -32 }; for (int t = 0; t < 5 && !hit; t++) { const float ny = y - 9 + DY[t], nx = x - w / 2.0f; int vol = 0; for (int j = 0; j < ln; j++) vol |= nx < lb[j][1] + 6 && lb[j][0] < nx + w + 6 && fabsf(ny - lb[j][2]) < 16; if (vol) continue; if (ln < 24) { lb[ln][0] = nx; lb[ln][1] = nx + w; lb[ln++][2] = ny; } text_px(s, &pn_small, CONS[k].n, nx, ny, 0xa9c4ff, 0.85f); break; }
 +    }
++    float ux[B_N], uy[B_N]; int un = 0, uw[B_N];      /* the names so far. For every picture from the start: this once only happened with the sun up, and a night of them wrote far past the end */
 +    for (int b = 0; b < B_N; b++) {
 +        const spos_t p = bo[b]; if (p.alt < 0) continue; float x, y; dome(p.alt, p.az, &x, &y);
 +        static const uint32_t C[B_N] = { 0xffe27a, 0xfdf6dc, 0xd9c7a8, 0xfff6d8, 0xff8a5c, 0xffe3b8, 0xf0d59a };
 +        if (b == B_MOON) { glow(s, x, y, 40, 0xcfdcff, 0.45f); disc(s, x, y, 9, 1.2f, C[b], 1); } else { glow(s, x, y, b == B_SUN ? 60 : 16, C[b], 0.7f); disc(s, x, y, b == B_SUN ? 11 : b == B_VENUS || b == B_JUP ? 3.6f : 2.6f, 1, C[b], 1); }
 +        int w = 0; for (const char * c = B_NAME[b]; *c; c++) { lv_font_glyph_dsc_t g; if (lv_font_get_glyph_dsc(&pn_small, &g, (uint8_t)*c, 0)) w += g.adv_w; }
-+        static float ux[B_N], uy[B_N]; static int un, uw[B_N]; if (b == 0) un = 0; float lx = x > 470 ? x - 12 - w : x + 12, ly = y - 9; for (int t = 0; t < un; t++) if (lx < ux[t] + uw[t] + 4 && ux[t] < lx + w + 4 && fabsf(ly - uy[t]) < 15) { ly = uy[t] + (y >= uy[t] + 9 ? 16 : -16); }      /* two that stand together: one name above the other */
++        float lx = x > 470 ? x - 12 - w : x + 12, ly = y - 9; for (int t = 0; t < un; t++) if (lx < ux[t] + uw[t] + 4 && ux[t] < lx + w + 4 && fabsf(ly - uy[t]) < 15) { ly = uy[t] + (y >= uy[t] + 9 ? 16 : -16); }      /* two that stand together: one name above the other */
 +        ux[un] = lx; uy[un] = ly; uw[un++] = w; text_px(s, &pn_small, B_NAME[b], lx, ly, 0xffe9b0, 1);
 +    }
 +    for (int i = 0; i < 720; i++) { float a = i * PI / 360; disc(s, 300 + cosf(a) * (SR + 13), 300 + sinf(a) * (SR + 13), 0.6f, 0.8f, 0xffffff, 0.30f); }
@@ -929,12 +936,12 @@ index 0000000..f57f545
 +
 +/* ---------- Week: what every day used ---------- */
 +typedef struct { int ymd; float kwh, gas, cost, temp; } day_t;
-+static day_t g_day[60]; static int g_dn;
++static day_t g_day[60]; static int g_dn; static long g_wkl;
 +static void day_tick(lv_timer_t * t) {
 +    (void)t; static int init;
-+    if (!init) { init = 1; FILE * f = fopen(DATA_DIR "/pano_week.bin", "rb"); if (f) { g_dn = (int)fread(g_day, sizeof g_day[0], 60, f); fclose(f); }
++    if (!init) { init = 1; FILE * f = fopen(DATA_DIR "/pano_week.bin", "rb"); if (f) { struct stat st; if (fstat(fileno(f), &st) == 0) g_wkl = (long)st.st_mtime; g_dn = (int)fread(g_day, sizeof g_day[0], 60, f); fclose(f); }
 +#ifdef SIM
-+        for (int i = 15; i > 0; i--) { time_t q = time(NULL) - i * 86400; struct tm m; localtime_r(&q, &m); g_day[g_dn++] = (day_t){ (m.tm_year + 1900) * 10000 + (m.tm_mon + 1) * 100 + m.tm_mday, 7 + 3 * sinf(i * 1.3f), 4.2f + 1.6f * cosf(i * 0.9f), 7.5f + 2 * sinf(i), 20.1f + 0.3f * i / 6 }; }
++        g_dn = 0; for (int i = 15; i > 0; i--) { time_t q = time(NULL) - i * 86400; struct tm m; localtime_r(&q, &m); g_day[g_dn++] = (day_t){ (m.tm_year + 1900) * 10000 + (m.tm_mon + 1) * 100 + m.tm_mday, 7 + 3 * sinf(i * 1.3f), 4.2f + 1.6f * cosf(i * 0.9f), 7.5f + 2 * sinf(i), 20.1f + 0.3f * i / 6 }; }
 +#endif
 +    }
 +    float k = energy_elec_today_kwh(), g = energy_gas_today_m3(); if (k < 0 && g < 0) return;
@@ -1058,6 +1065,10 @@ index 0000000..f57f545
 +    { "Tot rust", "rust", rust_open, 2 },
 +    { "Woordklok", "woord", woord_open, 2 },
 +};
++#ifdef SIM
++int uz_app_n(void) { return APN; }
++const char * uz_app_open(int i) { to_home(); if (i < 0) return "thuis"; AP[i].go(); return AP[i].n; }      /* the tests open every app by itself: tapping there and back went wrong unseen */
++#endif
 +static lv_img_dsc_t g_ico[APN];
 +static struct { lv_obj_t * r, * box, * z[APP_], * tb[5], * ed; int st, pg, edit; } g_ap; static int g_appg;
 +static int g_ap_weg[APN];                          /* apps that were left out at the installation: they do not exist here at all */
@@ -1309,7 +1320,7 @@ index 0000000..35d5671
 +#include "teken.inc"
 diff --git a/lvgl_ui_recovered/src/apps11.inc b/lvgl_ui_recovered/src/apps11.inc
 new file mode 100644
-index 0000000..f3c0e84
+index 0000000..ba7272a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps11.inc
 @@ -0,0 +1,402 @@
@@ -1449,7 +1460,7 @@ index 0000000..f3c0e84
 +}
 +static void rt_fill(void) {
 +    if (!g_rt.r) return; lv_obj_t * o = a11_box(g_rt.r, &g_rt.box); g_rt.ring = g_rt.rt = NULL; int done = g_rt.s >= RT_N; char b[96]; const char * nm = g_rt.kid >= 0 && g_rt.kid < g_kidn ? g_kid[g_rt.kid].n : NULL;
-+    chip_on(pill(o, 46, 2, 130, 50, "Ochtend", rt_go, 1), !g_rt.m); chip_on(pill(o, 184, 2, 120, 50, "Avond", rt_go, 2), g_rt.m); for (int i = 0; i < g_kidn && i < 4; i++) chip_on(pill(o, 340 + i * 132, 2, 124, 50, g_kid[i].n, rt_go, 20 + i), g_rt.kid == i);
++    chip_on(pill(o, 46, 2, 130, 50, "Ochtend", rt_go, 1), !g_rt.m); chip_on(pill(o, 184, 2, 120, 50, "Avond", rt_go, 2), g_rt.m); for (int i = 0; i < g_kidn && i < 4; i++) { lv_obj_t * z = pill(o, 340 + i * 132, 2, 124, 50, g_kid[i].n, rt_go, 20 + i); pill_kort(z, 124); chip_on(z, g_rt.kid == i); }
 +    if (done) { a11_img(o, &g_rt.im, "rt_ster", 260, 66, 86); if (nm) snprintf(b, sizeof b, "Knap gedaan, %s!", nm); else snprintf(b, sizeof b, "Knap gedaan!"); lv_obj_t * l = a11_wrap(o, &pn_big, PC_TXT, 400, 120, 560, b); (void)l;
 +        int q = rt_left(); if (q > 0 && q <= 90) snprintf(b, sizeof b, "En je hebt nog %d minuten over.%s", q, nm ? " Er staat een ster bij op je kaart." : ""); else snprintf(b, sizeof b, "Alles is klaar.%s", nm ? " Er staat een ster bij op je kaart." : ""); a11_wrap(o, &pn_title, C_ACC, 402, 186, 540, b); pill(o, 400, 290, 200, 62, "Nog een keer", rt_go, 0); }
 +    else { const int th = !strcmp(RT[g_rt.m][g_rt.s].f, "tanden"); snprintf(b, sizeof b, "rt_%s", RT[g_rt.m][g_rt.s].f); a11_img(o, &g_rt.im, b, 300, 56, 62);
@@ -1516,7 +1527,7 @@ index 0000000..f3c0e84
 +    if (g_be.r) return; be_load(); lv_obj_t * r = g_be.r = app_scr("Wie is aan de beurt?", be_del); g_be.wh = lv_img_create(r); lv_obj_set_pos(g_be.wh, 46, 94); lv_obj_clear_flag(g_be.wh, LV_OBJ_FLAG_CLICKABLE);
 +    for (int i = 0; i < BE_N; i++) { lv_obj_t * l = g_be.nm[i] = pn_lbl(r, &pn_title, 0xffffff, 0, 0, ""); lv_obj_set_width(l, 124); lv_obj_set_height(l, 32); lv_label_set_long_mode(l, LV_LABEL_LONG_DOT); lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0); lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE); lv_obj_set_ext_click_area(l, 16); lv_obj_add_event_cb(l, be_name, LV_EVENT_CLICKED, (void *)(intptr_t)i); }
 +    g_be.pt = lv_img_create(r); if (pic_get(&g_be.p, "beurt_pijl", 260)) lv_img_set_src(g_be.pt, &g_be.p); lv_obj_set_pos(g_be.pt, 46 + BE_S / 2 - 130, 94 + BE_S / 2 - 130); lv_img_set_pivot(g_be.pt, 130, 130); lv_img_set_antialias(g_be.pt, !lite()); lv_obj_clear_flag(g_be.pt, LV_OBJ_FLAG_CLICKABLE);
-+    g_be.say = app_txt(r, &pn_big, PC_TXT, 520, 92, 460, 0); g_be.sub = a11_wrap(r, &pn_text, PC_SOFT, 522, 146, 450, ""); for (int i = 0; i < BE_T; i++) g_be.tp[i] = pill(r, 520 + (i % 2) * 232, 214 + (i / 2) * 62, 224, 54, BE_W[i], be_btn, i);
++    g_be.say = app_txt(r, &pn_big, PC_TXT, 520, 92, 460, 0); g_be.sub = a11_wrap(r, &pn_text, PC_SOFT, 522, 146, 450, ""); lv_label_set_long_mode(g_be.sub, LV_LABEL_LONG_DOT); lv_obj_set_height(g_be.sub, 2 * lv_font_get_line_height(&pn_text) + 4); for (int i = 0; i < BE_T; i++) g_be.tp[i] = pill(r, 520 + (i % 2) * 232, 214 + (i / 2) * 62, 224, 54, BE_W[i], be_btn, i);
 +    g_be.go = pill(r, 520, 414, 456, 84, NULL, be_btn, 30); lv_obj_set_style_radius(g_be.go, 30, 0); lv_obj_set_style_bg_opa(g_be.go, 235, 0); lv_obj_center(pn_lbl(g_be.go, &pn_title, 0x15233a, 0, 0, "Draaien")); pill(r, 520, 516, 224, 50, "Naam erbij", be_btn, 20); g_be.nb = pill(r, 752, 516, 224, 50, "Naam eraf", be_btn, 21);
 +    be_show(); be_idle(); ui_push_owned(r);
 +}
@@ -1810,7 +1821,7 @@ index 0000000..868efae
 +static void clean_open(void) { if (g_cls.r) return; cl_want(); g_cls.r = app_scr("Cleanprofs", cl_del); cl_fill(); g_cls.tm = lv_timer_create(cl_tick, 1500, NULL); ui_push_owned(g_cls.r); }
 diff --git a/lvgl_ui_recovered/src/apps2.inc b/lvgl_ui_recovered/src/apps2.inc
 new file mode 100644
-index 0000000..db6fa91
+index 0000000..fd1f1c0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps2.inc
 @@ -0,0 +1,206 @@
@@ -1874,7 +1885,7 @@ index 0000000..db6fa91
 +    ui_label_set_text(g_kl.sub, mark >= 8 ? "Heerlijk frisse lucht" : mark >= 7 ? "Goede lucht in huis" : mark >= 5.5f ? "Kan frisser, zet vaker iets open" : "Te weinig frisse lucht");
 +    snprintf(b, sizeof b, "%d ppm", co); ui_label_set_text(g_kl.f[0], co > 0 ? b : "--"); ui_label_set_text(g_kl.g[0], co < 1000 ? "CO2, fris" : co < 1400 ? "CO2, matig" : "CO2, te hoog");
 +    snprintf(b, sizeof b, "%.0f%%", hum); ui_label_set_text(g_kl.f[1], hum > 1 ? b : "--"); ui_label_set_text(g_kl.g[1], hum < 40 ? "vocht, aan de droge kant" : hum <= 60 ? "vocht, precies goed" : "vocht, te hoog");
-+    double g = log((hum > 1 ? hum : 40) / 100.0) + 17.62 * tin / (243.12 + tin), dew = 243.12 * g / (17.62 - g); snprintf(b, sizeof b, "%.0f°", dew); ui_label_set_text(g_kl.f[2], b); ui_label_set_text(g_kl.g[2], dew > 14 ? "dauwpunt, kans op schimmel" : dew > 11 ? "dauwpunt, let op koude muren" : "dauwpunt, geen schimmelgevaar");
++    double g = log((hum > 1 ? hum : 40) / 100.0) + 17.62 * tin / (243.12 + tin), dew = 243.12 * g / (17.62 - g); snprintf(b, sizeof b, "%d°", t1((float)dew)); ui_label_set_text(g_kl.f[2], b); ui_label_set_text(g_kl.g[2], dew > 14 ? "dauwpunt, kans op schimmel" : dew > 11 ? "dauwpunt, let op koude muren" : "dauwpunt, geen schimmelgevaar");
 +    if (nn > 6) { snprintf(b, sizeof b, "%.0f ppm", nmax); ui_label_set_text(g_kl.f[3], b); ui_label_set_text(g_kl.g[3], nmax < 1000 ? "hoogste vannacht, prima" : nmax < 1400 ? "hoogste vannacht" : "vannacht, raam op een kier"); } else { snprintf(b, sizeof b, "%d ppb", voc); ui_label_set_text(g_kl.f[3], b); ui_label_set_text(g_kl.g[3], voc < 300 ? "vluchtige stoffen, laag" : "vluchtige stoffen, verhoogd"); }
 +    int key = (int)(now / 300); if (key == g_kl.key || !have) return; g_kl.key = key;
 +    pic_t s; if (!pn_pic(&g_kl.d, &s, DG_W, DG_H)) return;
@@ -1897,7 +1908,7 @@ index 0000000..db6fa91
 +    if (g_kl.r) return;
 +#ifndef SIM
 +    if (toon_state.eco2 <= 0 && toon_state.humidity <= 1) {      /* a Toon without a sensor for the air: say so, no marks for nothing */
-+        char b[24]; int in = (int)(toon_state.indoor_temp * 10 + 0.5f); lv_obj_t * r = g_kl.r = app_scr("Binnenklimaat", kl_del); if (in > 0) snprintf(b, sizeof b, "%d,%d°", in / 10, in % 10); else snprintf(b, sizeof b, "--"); pn_lbl(r, &pn_temp, PC_TXT, 46, 100, b); pn_lbl(r, &pn_text, PC_SOFT, 50, 192, "in huis, nu");
++        char b[24]; int in = t10(toon_state.indoor_temp); lv_obj_t * r = g_kl.r = app_scr("Binnenklimaat", kl_del); if (in) snprintf(b, sizeof b, "%s%d,%d°", T10(in)); else snprintf(b, sizeof b, "--"); pn_lbl(r, &pn_temp, PC_TXT, 46, 100, b); pn_lbl(r, &pn_text, PC_SOFT, 50, 192, "in huis, nu");
 +        lv_obj_t * l = pn_lbl(r, &pn_title, PC_TXT, 48, 270, ""); lv_obj_set_width(l, 600); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); lv_label_set_text(l, "Deze Toon meet alleen de temperatuur. Een sensor voor CO2 en vocht zit in de Toon 2."); l = pn_lbl(r, &pn_text, PC_SOFT, 48, 370, ""); lv_obj_set_width(l, 600); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); lv_label_set_text(l, "Heb je Home Assistant met een luchtmeter? Die kan zijn metingen naar de Toon sturen, en dan staan ze hier.");
 +        static lv_img_dsc_t d; if (d.data || pic_get(&d, "ico_klimaat", 116)) { lv_obj_t * m = lv_img_create(r); lv_img_set_src(m, &d); lv_obj_set_pos(m, 780, 220); lv_obj_clear_flag(m, LV_OBJ_FLAG_CLICKABLE); } pill(r, 48, 500, 280, 50, "Verloop van vandaag", kl_heat, 0); ui_push_owned(r); return; }
 +#endif
@@ -2429,7 +2440,7 @@ index 0000000..366138a
 +}
 diff --git a/lvgl_ui_recovered/src/apps7.inc b/lvgl_ui_recovered/src/apps7.inc
 new file mode 100644
-index 0000000..f91ce5f
+index 0000000..76619d3
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps7.inc
 @@ -0,0 +1,49 @@
@@ -2455,13 +2466,13 @@ index 0000000..f91ce5f
 +static size_t web_js(char * o, size_t n, const char * s) { size_t k = 0; if (n < 8) return 0; o[k++] = '"'; for (; *s && k + 3 < n; s++) { if (*s == '"' || *s == '\\') o[k++] = '\\'; if ((unsigned char)*s >= 32) o[k++] = *s; } o[k++] = '"'; o[k] = 0; return k; }
 +static size_t ml_web(char * o, size_t n); static void naam_set(const char * t);
 +int wxbg_web_json(char * o, size_t n) {
-+    size_t k = (size_t)snprintf(o, n, "{\"t\":\"%.1f°\",\"note\":", toon_state.indoor_temp); for (char * p = o; *p; p++) if (*p == '.') { *p = ','; break; }
++    size_t k = (size_t)snprintf(o, n, "{\"mee\":%d,\"t\":\"%.1f°\",\"note\":", settings.pwa_login_enabled ? wxbg_mee() : -1, toon_state.indoor_temp); for (char * p = o; *p; p++) if (*p == '.') { *p = ','; break; }
 +    k += web_js(o + k, n - k, g_note.t); k += (size_t)snprintf(o + k, n - k, ",\"bo\":[");
 +    for (int i = 0; i < BO_N && k + 60 < n; i++) k += (size_t)snprintf(o + k, n - k, "%s[\"%s\",%d]", i ? "," : "", BO[i], (int)(g_bo >> i & 1)); k += (size_t)snprintf(o + k, n - k, "],\"own\":[");
 +    for (int i = 0; i < BO_OWN && k + 80 < n; i++) { if (i) o[k++] = ','; k += web_js(o + k, n - k, g_boo[i]); } k += (size_t)snprintf(o + k, n - k, "],\"fo\":["); { char p[80]; int c = 0; for (int i = 0; i < 24 && k + 8 < n; i++) if (wxbg_photo_path(i, p, sizeof p)) k += (size_t)snprintf(o + k, n - k, "%s%d", c++ ? "," : "", i); } k += (size_t)snprintf(o + k, n - k, "],\"nm\":"); k += web_js(o + k, n - k, g_roep); k += (size_t)snprintf(o + k, n - k, ",\"ml\":["); k += ml_web(o + k, n - k - 4); k += (size_t)snprintf(o + k, n - k, "]}"); return (int)k;
 +}
 +static void web_run(void) {                       /* once a second, on the screen's own thread */
-+    static int ld; if (!ld) { ld = 1; bo_load(); } if (!g_wqn) return; int list = 0; pthread_mutex_lock(&g_wm);
++    static int ld; if (!ld) { ld = 1; bo_load(); } mk_tik(); if (!g_wqn) return; int list = 0; pthread_mutex_lock(&g_wm);
 +    for (int i = 0; i < g_wqn; i++) { const char * k = g_wq[i].k, * v = g_wq[i].v; int a = -1, b = 0;
 +        if (!strcmp(k, "note")) { note_set(v); if (g_bf.r) bf_show(); if (v[0]) { ui_wake_now(); char q_[60]; snprintf(q_, sizeof q_, "%.55s", v); ml_note(ML_FBRIEF, q_, "Een briefje vanaf een telefoon", 0); } }
 +        else if (!strcmp(k, "naam")) naam_set(v);
@@ -2480,11 +2491,11 @@ index 0000000..f91ce5f
 +    (void)e; if (g_tf.r) return; char ip[24] = "", u[64]; ft_lan_ip(ip, sizeof ip); lv_obj_t * r = g_tf.r = app_scr("Met je telefoon", tf_del); if (!ip[0]) { pn_lbl(r, &pn_title, PC_TXT, 48, 130, "De Toon heeft nu geen netwerk."); ui_push_owned(r); return; }
 +    snprintf(u, sizeof u, "http://%s:10081/thuis", ip); lv_qrcode_update(qr_card(r, 80, 104, 400), u, (uint32_t)strlen(u));
 +    lv_obj_t * l = pn_lbl(r, &pn_big, PC_TXT, 556, 120, "Stuur briefjes en foto's, vul de lijst aan"); lv_obj_set_width(l, 420); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-+    l = pn_lbl(r, &pn_text, PC_SOFT, 558, 256, settings.pwa_login_enabled && !settings.pwa_login_pass[0] ? "Scan met de camera, thuis op de wifi. De eerste keer kies je zelf een wachtwoord. Zet de pagina daarna op je beginscherm, dan is het een app." : "Scan met de camera, thuis op de wifi. Zet de pagina op je beginscherm, dan is het een app. Wat je stuurt staat binnen een tel op de Toon."); lv_obj_set_width(l, 410); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); lv_obj_set_style_text_line_space(l, 6, 0); snprintf(u, sizeof u, "%s:10081/thuis", ip); pn_lbl(r, &pn_title, C_ACC, 556, 410, u); ui_push_owned(r);
++    l = pn_lbl(r, &pn_text, PC_SOFT, 558, 256, settings.pwa_login_enabled && !settings.pwa_login_pass[0] ? "Scan met de camera, thuis op de wifi. De eerste keer kies je zelf een wachtwoord. Zet de pagina daarna op je beginscherm, dan is het een app." : "Scan met de camera, thuis op de wifi. Zet de pagina op je beginscherm, dan is het een app. Wat je stuurt staat binnen een tel op de Toon."); lv_obj_set_width(l, 410); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); lv_obj_set_style_text_line_space(l, 6, 0); snprintf(u, sizeof u, "%s:10081/thuis", ip); pn_lbl(r, &pn_title, C_ACC, 556, 404, u); mk_maak(r, 556, 456); ui_push_owned(r);
 +}
 diff --git a/lvgl_ui_recovered/src/apps8.inc b/lvgl_ui_recovered/src/apps8.inc
 new file mode 100644
-index 0000000..26aeb92
+index 0000000..8222938
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps8.inc
 @@ -0,0 +1,81 @@
@@ -2500,8 +2511,8 @@ index 0000000..26aeb92
 +    hand(s, cx, cy, hr, -26, 142, 15, 0xffffff, 1); hand(s, cx, cy, mn, -30, 216, 10, 0xffffff, 1); disc(s, cx, cy, 13, 1.2f, 0xffb45a, 1); disc(s, cx, cy, 5, 1.2f, 0x0b142a, 1);
 +    static const char * const DAG[7] = { "Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag" }, * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" };
 +    text_px(s, &pn_big, DAG[m.tm_wday], 690, 190, 0xffffff, 1); snprintf(b, sizeof b, "%d %s", m.tm_mday, MN[m.tm_mon]); text_px(s, &pn_title, b, 692, 244, 0xc9d6ee, 1);
-+    int in = (int)(toon_state.indoor_temp * 10 + 0.5f); snprintf(b, sizeof b, "%d,%d", in / 10, in % 10); int x = text_px(s, &pn_mid, b, 690, 330, 0xffffff, 1); glyph(s, &pn_mid, 0xB0, (float)x, 330, 0xffffff, 1); text_px(s, &pn_small, "binnen", 693, 392, 0xc9d6ee, 1);
-+    snprintf(b, sizeof b, "%.1f", weather_state.current_temp); x = text_px(s, &pn_mid, comma(b), 850, 330, 0xffffff, 1); glyph(s, &pn_mid, 0xB0, (float)x, 330, 0xffffff, 1); text_px(s, &pn_small, "buiten", 853, 392, 0xc9d6ee, 1);
++    int in = t10(toon_state.indoor_temp); if (in) snprintf(b, sizeof b, "%s%d,%d", T10(in)); else snprintf(b, sizeof b, "--"); int x = text_px(s, &pn_mid, b, 690, 330, 0xffffff, 1); if (in) glyph(s, &pn_mid, 0xB0, (float)x, 330, 0xffffff, 1); text_px(s, &pn_small, "binnen", 693, 392, 0xc9d6ee, 1);
++    wx_buiten(b, sizeof b, ""); x = text_px(s, &pn_mid, b, 850, 330, 0xffffff, 1); if (wx_heeft()) glyph(s, &pn_mid, 0xB0, (float)x, 330, 0xffffff, 1); text_px(s, &pn_small, "buiten", 853, 392, 0xc9d6ee, 1);
 +}
 +
 +/* which world is outside: the town of the weather by itself, or one that somebody chooses */
@@ -2571,7 +2582,7 @@ index 0000000..26aeb92
 +}
 diff --git a/lvgl_ui_recovered/src/apps9.inc b/lvgl_ui_recovered/src/apps9.inc
 new file mode 100644
-index 0000000..910e7fa
+index 0000000..29c0785
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/apps9.inc
 @@ -0,0 +1,42 @@
@@ -2596,7 +2607,7 @@ index 0000000..910e7fa
 +    for (int y = 330; y < H; y++) { int k = (int)(256 * (1 - 0.66f * smooth(330, 600, (float)y))); for (int x = 0; x < W; x++) { uint32_t c = s->p[y * W + x]; s->p[y * W + x] = 0xff000000u | ((c & 0xff00ff) * (uint32_t)k >> 8 & 0xff00ff) | ((c & 0x00ff00) * (uint32_t)k >> 8 & 0x00ff00); } }
 +    static const char * const DAG[7] = { "Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag" }, * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" };
 +    snprintf(b, sizeof b, "%02d:%02d", m.tm_hour, m.tm_min); text_px(s, klok_font(0), b, 39, 447 + klok_dy(0), 0x000000, 0.25f); text_px(s, klok_font(0), b, 38, 445 + klok_dy(0), klok_col(), 1);
-+    int in = (int)(toon_state.indoor_temp * 10 + 0.5f); snprintf(b, sizeof b, "%d,%d", in / 10, in % 10); int x = text_px(s, &pn_mid, b, 850, 500, 0xffffff, 1); glyph(s, &pn_mid, 0xB0, (float)x, 500, 0xffffff, 1);
++    int in = t10(toon_state.indoor_temp); if (in) snprintf(b, sizeof b, "%s%d,%d", T10(in)); else snprintf(b, sizeof b, "--"); int x = text_px(s, &pn_mid, b, 850, 500, 0xffffff, 1); if (in) glyph(s, &pn_mid, 0xB0, (float)x, 500, 0xffffff, 1);
 +    snprintf(b, sizeof b, "%s %d %s", DAG[m.tm_wday], m.tm_mday, MN[m.tm_mon]); int w = 0; for (const char * c = b; *c; c++) { lv_font_glyph_dsc_t g; if (lv_font_get_glyph_dsc(&pn_title, &g, (uint8_t)*c, 0)) w += g.adv_w; } text_px(s, &pn_title, b, 978 - w, 464, 0xffffff, 1);
 +}
 +static struct { lv_obj_t * r, * im, * n, * bar[4], * none, * cam; lv_img_dsc_t d, cd; int i; } g_fo;
@@ -3087,7 +3098,7 @@ index 0000000..d2e0a50
 +}
 diff --git a/lvgl_ui_recovered/src/auto.inc b/lvgl_ui_recovered/src/auto.inc
 new file mode 100644
-index 0000000..0fa591b
+index 0000000..65b714a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/auto.inc
 @@ -0,0 +1,168 @@
@@ -3247,7 +3258,7 @@ index 0000000..0fa591b
 +    /* the battery, over the width of the picture */
 +    { const int x = 46, y = 356, w = 540, hh = 34; lv_obj_t * z = card(o, x, y, w, hh, 12, 0xffffff, 34); (void)z; card(o, x + w + 3, y + 10, 6, 14, 3, 0xffffff, 90); int f = (int)(c.soc * (w - 8) / 100); uint32_t k = c.soc < 20 ? 0xff9f6a : c.soc < 40 ? 0xffd27a : 0x5fe08a; lv_obj_t * bar = card(o, x + 4, y + 4, f < 10 ? 10 : f, hh - 8, 9, k, 235); for (int i = 1; i < 10; i++) card(o, x + 4 + i * (w - 8) / 10, y + 4, 2, hh - 8, 0, 0x0c1326, 110); if (c.chg == AC_BUSY && fx_on()) { lv_anim_t a; lv_anim_init(&a); lv_anim_set_var(&a, bar); lv_anim_set_exec_cb(&a, au_glow); lv_anim_set_values(&a, 235, 130); lv_anim_set_time(&a, 1300); lv_anim_set_playback_time(&a, 1300); lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out); lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE); lv_anim_start(&a); } }
 +    /* small things */
-+    int x = 46; if (c.lock >= 0) { au_fact(o, x, 402, c.lock ? "Op slot" : "Niet op slot", "deuren"); x += 184; } if (c.odo >= 0) { snprintf(b, sizeof b, c.odo >= 1000 ? "%d.%03d km" : "%d km", c.odo >= 1000 ? (int)c.odo / 1000 : (int)c.odo, (int)c.odo % 1000); au_fact(o, x, 402, b, "gereden"); x += 184; } if (c.tout > -900) { snprintf(b, sizeof b, "%.0f°", c.tout); au_fact(o, x, 402, b, "buiten, bij de auto"); }
++    int x = 46; if (c.lock >= 0) { au_fact(o, x, 402, c.lock ? "Op slot" : "Niet op slot", "deuren"); x += 184; } if (c.odo >= 0) { snprintf(b, sizeof b, c.odo >= 1000 ? "%d.%03d km" : "%d km", c.odo >= 1000 ? (int)c.odo / 1000 : (int)c.odo, (int)c.odo % 1000); au_fact(o, x, 402, b, "gereden"); x += 184; } if (c.tout > -900) { snprintf(b, sizeof b, "%d°", t1((float)c.tout)); au_fact(o, x, 402, b, "buiten, bij de auto"); }
 +    /* charging at the best moment: only with a contract by the hour, and only when there is something to charge */
 +    { const double cap = c.cap > 0 ? c.cap : c.left > 0 && c.soc > 5 ? c.left * 100 / c.soc : 0, to = c.soc < 78 ? 80 : 100, need = cap * (to - c.soc) / 100, kw = c.kw > 1 ? c.kw : 7.4; lv_obj_t * z = card(o, 632, 306, 346, 138, 24, 0xffffff, 26); long at; double p; int hrs = (int)(need / kw + 0.99); if (hrs < 1) hrs = 1; if (hrs > 12) hrs = 12;
 +      if (need < 1) { l = app_txt(z, &pn_title, PC_TXT, 22, 14, 304, 0); lv_label_set_text(l, "Vol genoeg"); l = app_txt(z, &pn_text, PC_SOFT, 22, 54, 304, 0); lv_label_set_text(l, "Laden hoeft nu niet"); }
@@ -3319,6 +3330,27 @@ index 0a3b9ae..5233c50 100644
  /* Ambient-light sensor (Toon 2 LTR-303). raw: -1 if no sensor. auto_level maps
     ambient light into [dim..active]; -1 when no sensor (use the fixed value). */
  int  backlight_als_raw(void);            /* cached, non-blocking */
+diff --git a/lvgl_ui_recovered/src/backup.c b/lvgl_ui_recovered/src/backup.c
+index 0ca83cf..2a84047 100644
+--- a/lvgl_ui_recovered/src/backup.c
++++ b/lvgl_ui_recovered/src/backup.c
+@@ -26,6 +26,7 @@ static int put_if(FILE * out, int * n, const char * root, const char * path) {
+ static int data_file(const char * name) {
+     static const char * const EXT[] = { ".cfg", ".conf", ".json", ".ids", ".ics", ".dat", ".bin", ".map" };
+     size_t l = strlen(name);
++    if (!strncmp(name, "pano_", 5) && l > 9 && !strcmp(name + l - 4, ".txt")) return 1;      /* Uitzicht: notes, lists, names, all in small text files */
+     for (unsigned i = 0; i < sizeof EXT / sizeof EXT[0]; i++) {
+         size_t e = strlen(EXT[i]);
+         if (l > e && !strcmp(name + l - e, EXT[i])) return 1;
+@@ -53,7 +54,7 @@ int backup_write_list(FILE * out, const char * root, int retoon) {
+     static const char * const MORE[] = {
+         "/mnt/data/ui_choice", "/mnt/data/toonui_inbox.txt", "/mnt/data/toonui_telegram_chats.txt",
+         "/mnt/data/toonui_app_updates_seen", "/mnt/data/freetoon_hist", "/mnt/data/integrations-data",
+-        "/mnt/data/tsc",
++        "/mnt/data/tsc", "/mnt/data/fotos",
+     };
+     for (unsigned i = 0; i < sizeof MORE / sizeof MORE[0]; i++) put_if(out, &n, root, MORE[i]);
+     if (retoon) {
 diff --git a/lvgl_ui_recovered/src/bootpick.c b/lvgl_ui_recovered/src/bootpick.c
 index 2b432c9..4029f35 100644
 --- a/lvgl_ui_recovered/src/bootpick.c
@@ -5300,10 +5332,10 @@ index 0000000..5807dbe
 +/* the i-th tile of the page: what is here, the shop, and then what could be here. -1 = nothing */
 +static int me_at(int k) { for (int i = 0; i < ME_N; i++) if (me_has(i) && k-- == 0) return i; if (k-- == 0) return ME_N; for (int i = 0; i < ME_N; i++) if (!me_has(i) && strcmp(ME[i].id, "camera") && k-- == 0) return i; return -1; }
 diff --git a/lvgl_ui_recovered/src/fbdev.c b/lvgl_ui_recovered/src/fbdev.c
-index af79c85..b99a2b7 100644
+index af79c85..7f591fb 100644
 --- a/lvgl_ui_recovered/src/fbdev.c
 +++ b/lvgl_ui_recovered/src/fbdev.c
-@@ -275,6 +275,77 @@ static inline void fbflush_row(uint8_t *dst, const uint8_t *src,
+@@ -275,6 +275,96 @@ static inline void fbflush_row(uint8_t *dst, const uint8_t *src,
      }
  }
  
@@ -5363,6 +5395,25 @@ index af79c85..b99a2b7 100644
 +}
 +
 +int fbdev_bpp(void) { return fbp ? (int)vinfo.bits_per_pixel : 0; }
++#ifndef SIM                                       /* sim.c has its own */
++/* What is on the glass right now, for a phone that looks along (pwa_server.c, its own thread): RGB565, half size (the average of four
++ * dots) or whole. A line at a time into ordinary memory first: reading the panel's memory dot by dot is slow. o: room for the whole panel. */
++int fbdev_grab(uint16_t * o, int * w, int * h, int vol) {
++    if (!fbp || (intptr_t)fbp == -1 || (vinfo.bits_per_pixel != 32 && vinfo.bits_per_pixel != 16) || vinfo.xres > 1024 || vinfo.yres > 600) return 0;
++    const int pw = (int)vinfo.xres, ph = (int)vinfo.yres, b4 = vinfo.bits_per_pixel == 32; const size_t st = finfo.line_length, ln = (size_t)pw * (b4 ? 4 : 2); uint32_t l0[1024], l1[1024];
++    *w = vol ? pw : pw / 2; *h = vol ? ph : ph / 2;
++    for (int y = 0; y < *h; y++) {
++        const char * p = fbp + (size_t)((vol ? y : 2 * y) + (int)vinfo.yoffset) * st + (size_t)vinfo.xoffset * (b4 ? 4 : 2); memcpy(l0, p, ln); if (!vol) memcpy(l1, p + st, ln); uint16_t * q = o + (size_t)y * (size_t)*w; const uint16_t * s0 = (const uint16_t *)l0, * s1 = (const uint16_t *)l1;
++        if (vol) { if (!b4) memcpy(q, l0, ln); else for (int x = 0; x < pw; x++) q[x] = (uint16_t)((l0[x] >> 8 & 0xf800) | (l0[x] >> 5 & 0x07e0) | (l0[x] >> 3 & 0x1f)); continue; }
++        for (int x = 0; x < *w; x++) {
++            if (b4) { const uint32_t a = l0[2 * x], b = l0[2 * x + 1], c = l1[2 * x], d = l1[2 * x + 1], rb = ((a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff)) >> 2, g = ((a & 0xff00) + (b & 0xff00) + (c & 0xff00) + (d & 0xff00)) >> 2; q[x] = (uint16_t)((rb >> 8 & 0xf800) | (g >> 5 & 0x07e0) | (rb >> 3 & 0x1f)); }
++            else { const uint32_t a = s0[2 * x], b = s0[2 * x + 1], c = s1[2 * x], d = s1[2 * x + 1], rb = (a & 0xf81f) + (b & 0xf81f) + (c & 0xf81f) + (d & 0xf81f), g = (a & 0x07e0) + (b & 0x07e0) + (c & 0x07e0) + (d & 0x07e0); q[x] = (uint16_t)((rb >> 2 & 0xf81f) | (g >> 2 & 0x07e0)); }
++        }
++    }
++    return 1;
++}
++#endif
++
 +/* one line of the whole picture straight onto a 32 bpp panel (Toon 2, fx.inc) */
 +void fbdev_row(int y, const uint32_t * px)
 +{
@@ -5382,15 +5433,16 @@ index af79c85..b99a2b7 100644
   * Flush a buffer to the marked area
   * @param drv pointer to driver where this function belongs
 diff --git a/lvgl_ui_recovered/src/fbdev.h b/lvgl_ui_recovered/src/fbdev.h
-index a2ab101..3fcc592 100644
+index a2ab101..306fdbe 100644
 --- a/lvgl_ui_recovered/src/fbdev.h
 +++ b/lvgl_ui_recovered/src/fbdev.h
-@@ -43,6 +43,10 @@ extern "C" {
+@@ -43,6 +43,11 @@ extern "C" {
  void fbdev_init(void);
  void fbdev_exit(void);
  void fbdev_flush(lv_disp_drv_t * drv, const lv_area_t * area, lv_color_t * color_p);
 +void fbdev_flush_panel(const uint32_t * src, int sw, int sh, int x1, int y1, int x2, int y2);     /* Toon 1: smaller, to 16 bpp */
 +int  fbdev_bpp(void);
++int  fbdev_grab(uint16_t * o, int * w, int * h, int vol);      /* what is on the glass, RGB565 */
 +void fbdev_row(int y, const uint32_t * px);      /* one whole line, 32 bpp (fx.inc) */
 +void fbdev_flush_direct(lv_disp_drv_t * drv, const lv_area_t * area, lv_color_t * color_p);
  
@@ -5637,10 +5689,10 @@ index 0000000..1d1b632
 +static void freetoon_open(void) { if (g_vt2.r) return; g_vt2.r = app_scr("FreeToon", vt2_del); ftv_lees(); if (g_ftv.st != 2) ftv_vraag(); { int t = mesh_id("Mijn Toon"); for (int i = 0; i < NV; i++) if (g_v[i].o && lv_obj_get_parent(g_v[i].o) == g_vt2.r) g_v[i].th = t; g_theme = t; } vt2_fill(); g_vt2.tm = lv_timer_create(vt2_tick, 700, NULL); ui_push_owned(g_vt2.r); }
 diff --git a/lvgl_ui_recovered/src/fx.inc b/lvgl_ui_recovered/src/fx.inc
 new file mode 100644
-index 0000000..13314b6
+index 0000000..b5181c9
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/fx.inc
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,169 @@
 +/*
 + * fx.inc (part of wxbg.c): how one screen becomes the next.
 + *
@@ -5797,7 +5849,9 @@ index 0000000..13314b6
 +static int lamp_time(void); static void lamp_later(void * u);
 +static void touch_drop(void) { lv_indev_t * i = NULL; while ((i = lv_indev_get_next(i))) lv_indev_wait_release(i); }
 +static void ripple(int x, int y);
++static void mk_touch(lv_indev_data_t * d);
 +void wxbg_touch(lv_indev_data_t * d) {
++    mk_touch(d);                                   /* a finger on a phone (meekijk.inc) */
 +    int down = d->state == LV_INDEV_STATE_PR, first = down && !g_tc.on; if (down) { g_tc.vy = g_tc.on ? (g_tc.vy + d->point.y - g_tc.y) / 2 : 0; g_tc.x = d->point.x; g_tc.y = d->point.y; } if (first) { g_tc.x0 = g_tc.x; g_tc.y0 = g_tc.y; g_tc.t = lv_tick_get(); } g_tc.on = down;
 +    if (first) g_tc.dark = ui_is_dimmed(); if (!down) g_tc.dark = 0;
 +    if (ui_is_dimmed()) return;                        /* waking up is always allowed */
@@ -6498,6 +6552,34 @@ index 0000000..031b7e8
 +/* the parts that are tested without a Toon */
 +int    hl_adres(const char * s, char * host, size_t hn, char * poort, size_t pn);      /* 1 = http, 0 = no address, -1 = https */
 +#endif
+diff --git a/lvgl_ui_recovered/src/ha_mqtt.c b/lvgl_ui_recovered/src/ha_mqtt.c
+index cbbfdb4..e1e571e 100644
+--- a/lvgl_ui_recovered/src/ha_mqtt.c
++++ b/lvgl_ui_recovered/src/ha_mqtt.c
+@@ -93,6 +93,7 @@ static int enc_rl(unsigned int len, unsigned char * out) {
+     do { unsigned char d = len & 0x7f; len >>= 7; if (len) d |= 0x80; out[n++] = d; } while (len);
+     return n;
+ }
++#define HA_MAX_PKT 65536
+ static int read_rl(int fd) {
+     unsigned int v = 0, mult = 1;
+     for (int i = 0; i < 4; i++) {
+@@ -455,13 +456,13 @@ static void run_once(void) {
+         if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) continue;   /* timeout -> loop */
+         if (r <= 0) { fprintf(stderr, "[ha_mqtt] read hdr failed\n"); break; }
+         int rlen = read_rl(fd);
+-        if (rlen < 0) break;
++        if (rlen < 0 || rlen > HA_MAX_PKT) break;           /* no command to us is this long: a broken broker must not take the Toon's memory */
+         unsigned char * pkt = malloc(rlen + 1);
+         if (!pkt) break;
+         if (rlen > 0 && read_full(fd, pkt, rlen) < 0) { free(pkt); break; }
+         pkt[rlen] = 0;
+ 
+-        if ((fhdr & 0xf0) == 0x30) {                        /* PUBLISH */
++        if ((fhdr & 0xf0) == 0x30 && rlen >= 2) {           /* PUBLISH */
+             int qos = (fhdr & 0x06) >> 1;
+             int tlen = (pkt[0] << 8) | pkt[1];
+             if (tlen + 2 <= rlen) {
 diff --git a/lvgl_ui_recovered/src/ha_sax.h b/lvgl_ui_recovered/src/ha_sax.h
 new file mode 100644
 index 0000000..fbd1b94
@@ -7458,7 +7540,7 @@ index 0000000..d899370
 +static void huis_write(FILE * f) { sl_write(f); fprintf(f, "huis=%d,%d\n", g_hs.af, g_hs.melden); for (int i = 0; i < 6; i++) if (g_hs.kl[i][0]) fprintf(f, "huisklaar=%s\n", g_hs.kl[i]); }
 diff --git a/lvgl_ui_recovered/src/ketel.inc b/lvgl_ui_recovered/src/ketel.inc
 new file mode 100644
-index 0000000..4ca094e
+index 0000000..0d27afd
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/ketel.inc
 @@ -0,0 +1,196 @@
@@ -7623,7 +7705,7 @@ index 0000000..4ca094e
 +    ket_state(k, b, sizeof b); if (k->burn && k->kw > 0) { size_t l = strlen(b); snprintf(b + l, sizeof b - l, k->over > 1 ? ", laatste %d min" : "", k->over); } ui_label_set_text(g_kt.st, b);
 +    if (k->m3 >= 0) { snprintf(b, sizeof b, "%.1f m³", k->m3); ui_label_set_text(g_kt.f[0], comma(b)); snprintf(b, sizeof b, "gas vandaag, %s", euro(e, sizeof e, k->m3 * settings.rate_gas_m3)); ui_label_set_text(g_kt.g[0], b); } else { ui_label_set_text(g_kt.f[0], "--"); ui_label_set_text(g_kt.g[0], "gas vandaag"); }
 +    if (k->gas) snprintf(b, sizeof b, "%d:%02d uur", k->act / 60, k->act % 60); else snprintf(b, sizeof b, "--"); ui_label_set_text(g_kt.f[1], b); ui_label_set_text(g_kt.g[1], "gebrand vandaag"); 
-+    if (k->flow > 0 && k->ret > 0) { snprintf(b, sizeof b, "%.0f° verschil", k->flow - k->ret); ui_label_set_text(g_kt.f[2], b); ui_label_set_text(g_kt.g[2], k->ret < 50 ? "retour onder 50°: zuinig" : "retour hoog, zet aanvoer lager"); } else { int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in > 0) snprintf(b, sizeof b, "%d,%d°", in / 10, in % 10); else snprintf(b, sizeof b, "--"); ui_label_set_text(g_kt.f[2], b); ui_label_set_text(g_kt.g[2], "in huis"); }
++    if (k->flow > 0 && k->ret > 0) { snprintf(b, sizeof b, "%.0f° verschil", k->flow - k->ret); ui_label_set_text(g_kt.f[2], b); ui_label_set_text(g_kt.g[2], k->ret < 50 ? "retour onder 50°: zuinig" : "retour hoog, zet aanvoer lager"); } else { int in = t10(toon_state.indoor_temp); if (in) snprintf(b, sizeof b, "%s%d,%d°", T10(in)); else snprintf(b, sizeof b, "--"); ui_label_set_text(g_kt.f[2], b); ui_label_set_text(g_kt.g[2], "in huis"); }
 +    if (k->flow > 0) { snprintf(b, sizeof b, "Aanvoer %.0f°", k->flow); ui_label_set_text(g_kt.av, b); } else ui_label_set_text(g_kt.av, ""); if (k->ret > 0) { snprintf(b, sizeof b, "Retour %.0f°", k->ret); ui_label_set_text(g_kt.re, b); } else ui_label_set_text(g_kt.re, "");
 +    if (k->bar > 0) snprintf(b, sizeof b, "%.1f bar", k->bar); else snprintf(b, sizeof b, "-- bar"); ui_label_set_text(g_kt.bar, comma(b)); ui_obj_set_style_text_color(g_kt.bar, lv_color_hex(ket_low(k) ? 0xffb27a : PC_TXT), 0);
 +    if (ket_low(k)) ui_label_set_text(g_kt.st, "Waterdruk te laag: vul de ketel bij tot 1,5 bar"); snprintf(b, sizeof b, k->tap ? "WATER" : k->burn ? k->flow > 0 ? "AAN  %.0f°" : "AAN" : "RUST", k->flow); ui_label_set_text(g_kt.disp, b); ui_obj_set_style_text_color(g_kt.disp, lv_color_hex(k->burn ? 0xffb066 : 0x7fd8ff), 0);
@@ -49529,12 +49611,56 @@ index 3691e57..02f27f5 100644
              extern void hist_shadow_stop(void);
              hist_shadow_stop();
              /* the log goes through logstamp's pipe and reader thread: give
+diff --git a/lvgl_ui_recovered/src/meekijk.inc b/lvgl_ui_recovered/src/meekijk.inc
+new file mode 100644
+index 0000000..ef1dfe6
+--- /dev/null
++++ b/lvgl_ui_recovered/src/meekijk.inc
+@@ -0,0 +1,38 @@
++/* meekijk.inc (part of wxbg.c): the screen of the Toon on a phone, and a finger there that works here. Off until somebody on the
++ * Toon itself turns it on, only with the password of the phone page, and the Toon shows it as long as somebody is looking.
++ * The server thread (pwa_server.c) only puts a gesture in the queue; the screen's own thread plays it, through the same door as a
++ * real finger (wxbg_touch), so everything that holds for a finger holds for this one too: the lock of the children, the cleaning mode. */
++enum { MK_UIT, MK_KIJK, MK_BEDIEN };
++typedef struct { short x0, y0, x1, y1; int ms; } mk_t;
++static mk_t g_mkq[8]; static int g_mkn; static pthread_mutex_t g_mkm = PTHREAD_MUTEX_INITIALIZER; static int g_mee; static long g_mkt;
++static struct { mk_t g; int on, n; uint32_t t; } g_mkc; static lv_obj_t * g_mko;
++int wxbg_mee(void) { return __atomic_load_n(&g_mee, __ATOMIC_RELAXED); }
++void wxbg_mee_kijkt(void) { __atomic_store_n(&g_mkt, (long)time(NULL), __ATOMIC_RELAXED); }
++/* "x0 y0 x1 y1 ms" in points of the big screen. A tap, a swipe or a finger that stays */
++int wxbg_mee_tik(const char * v) {
++    int a, b, c, d, ms; if (wxbg_mee() != MK_BEDIEN || sscanf(v, "%d %d %d %d %d", &a, &b, &c, &d, &ms) != 5) return 0; if (a < 0 || b < 0 || c < 0 || d < 0 || a >= W || c >= W || b >= H || d >= H || ms < 0) return 0; if (ms < 60) ms = 60; if (ms > 5000) ms = 5000;
++    int ok = 0; pthread_mutex_lock(&g_mkm); if (g_mkn < 8) { g_mkq[g_mkn++] = (mk_t){ (short)a, (short)b, (short)c, (short)d, ms }; ok = 1; } pthread_mutex_unlock(&g_mkm); return ok;
++}
++static void mk_touch(lv_indev_data_t * d) {
++    if (d->state == LV_INDEV_STATE_PR) { g_mkc.on = 0; if (g_mkn) { pthread_mutex_lock(&g_mkm); g_mkn = 0; pthread_mutex_unlock(&g_mkm); } return; }      /* a real finger always comes first */
++    if (!g_mkc.on) { if (!g_mkn) return; if (g_mkc.n) { g_mkc.n = 0; return; }      /* one moment without a finger between two gestures */
++        pthread_mutex_lock(&g_mkm); if (g_mkn) { g_mkc.g = g_mkq[0]; memmove(g_mkq, g_mkq + 1, sizeof g_mkq[0] * (size_t)--g_mkn); g_mkc.on = 1; } pthread_mutex_unlock(&g_mkm); if (!g_mkc.on || g_mee != MK_BEDIEN) { g_mkc.on = 0; return; } g_mkc.n = 0; g_mkc.t = lv_tick_get(); }
++    const mk_t * g = &g_mkc.g; float f = cl01((float)lv_tick_elaps(g_mkc.t) / g->ms); const int klaar = f >= 1 && g_mkc.n >= 2; g_mkc.n++; d->point.x = (lv_coord_t)(g->x0 + (g->x1 - g->x0) * f); d->point.y = (lv_coord_t)(g->y0 + (g->y1 - g->y0) * f);
++    if (klaar) { g_mkc.on = 0; return; } d->state = LV_INDEV_STATE_PR; ui_mark_activity();
++}
++static void mk_weg(lv_event_t * e) { (void)e; g_mko = NULL; }
++static void mk_tik(void) {                        /* once a second: who looks along is never a secret. First in words, then a dot in the corner that covers nothing */
++    static int n; const long t = __atomic_load_n(&g_mkt, __ATOMIC_RELAXED), nu = (long)time(NULL); const int on = g_mee && t && nu - t < 6 && nu >= t; if (g_mko && on && ++n == 5) { lv_obj_clean(g_mko); lv_obj_set_pos(g_mko, 8, 8); lv_obj_set_size(g_mko, 16, 16); lv_obj_set_style_radius(g_mko, 8, 0); lv_obj_set_style_bg_color(g_mko, lv_color_hex(0xff8a5c), 0); lv_obj_set_style_bg_opa(g_mko, 255, 0); }
++    if (on == (g_mko != NULL)) return; if (!on) { lv_obj_del(g_mko); return; } n = 0;
++    lv_obj_t * o = g_mko = card(lv_layer_top(), W / 2 - 104, 4, 208, 30, 15, 0x0b1a33, 240); lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(o, mk_weg, LV_EVENT_DELETE, NULL); card(o, 14, 10, 10, 10, 5, 0xff8a5c, 255); lv_obj_t * l = pn_lbl(o, &pn_small, PC_TXT, 0, 0, "Er kijkt iemand mee"); lv_obj_align(l, LV_ALIGN_CENTER, 10, 0);
++}
++static void mk_kies(lv_event_t * e) {
++    const int k = (int)(intptr_t)lv_event_get_user_data(e); lv_obj_t * b = lv_event_get_current_target(e), * r = lv_obj_get_parent(b); __atomic_store_n(&g_mee, k, __ATOMIC_RELAXED); cfg_save(); mk_tik();
++    for (uint32_t i = 0; i < lv_obj_get_child_cnt(r); i++) { lv_obj_t * o = lv_obj_get_child(r, (int32_t)i); chip_on(o, o == b); }
++}
++static void mk_maak(lv_obj_t * r, int x, int y) {   /* the choice, on the page Met je telefoon */
++    static const char * const T[3] = { "Uit", "Kijken", "Kijken en tikken" }; static const short WX[3] = { 0, 88, 200 }, WW[3] = { 80, 104, 216 }; pn_lbl(r, &pn_text, PC_SOFT, x + 2, y, "Dit scherm op je telefoon"); lv_obj_t * o = lv_obj_create(r); lv_obj_remove_style_all(o); lv_obj_set_pos(o, x, y + 32); lv_obj_set_size(o, 424, 54); lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
++    for (int i = 0; i < 3; i++) chip_on(pill(o, WX[i], 2, WW[i], 48, T[i], mk_kies, i), g_mee == i); if (!settings.pwa_login_enabled) { lv_obj_t * l = pn_lbl(r, &pn_small, C_ACC, x + 2, y + 92, "Werkt pas als Inloggen vereist aan staat (Webtoegang)."); (void)l; }
++}
++static int mk_line(const char * l) { int v; if (sscanf(l, "mee=%d", &v) != 1) return 0; g_mee = v < 0 || v > 2 ? 0 : v; return 1; }
++static void mk_write(FILE * f) { fprintf(f, "mee=%d\n", g_mee); }
 diff --git a/lvgl_ui_recovered/src/meld.inc b/lvgl_ui_recovered/src/meld.inc
 new file mode 100644
-index 0000000..e745e7d
+index 0000000..eedc5cd
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/meld.inc
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,127 @@
 +/* meld.inc (part of wxbg.c): what happened today and yesterday. Everything that lit up the screen for a moment is kept, so
 + * nobody has to have been looking. At most forty, in one small file; a line that is swiped away is gone. */
 +enum { ML_TIMER, ML_HERINNER, ML_CODE, ML_ALERT, ML_112, ML_KLUS, ML_RAAM, ML_DRUK, ML_AFVAL, ML_TIP, ML_BRIEF, ML_NET, ML_AUTO, ML_UZ, ML_STROOM, ML_HUIS, ML_PAKKET, ML_KN };
@@ -49633,6 +49759,7 @@ index 0000000..e745e7d
 +static int raam_open(void); static int g_raamd;
 +/* a 112 message counts as news for three quarters of an hour; the list also gives yesterday's after a restart */
 +static int vers_112(const char * t) { int h, m; if (sscanf(t, "%d:%d", &h, &m) != 2) return 1; return (now_min() - h * 60 - m + 2880) % 1440 <= 45; }
++#include "waak.inc"
 +static void ml_tick(void) {
 +#ifdef SIM
 +    { static int q; if (getenv("TOONUI_TOAST") && ++q == 3) ml_add(ML_112, "Brandweer met spoed naar de Stationsweg", "112 in de buurt, 20:14", 0); }
@@ -49651,6 +49778,11 @@ index 0000000..e745e7d
 +#endif
 +        ) uz_meld();
 +    if (n % 60 == 0) cl_want();
++    if (n % 60 == 0
++#ifdef SIM
++        || getenv("SIM_UIT")
++#endif
++        ) wk_meld();
 +    if (n % 60 == 0) { char v[64], t[96]; uint32_t c; if (wc_row(v, sizeof v, t, sizeof t, &c)) { snprintf(b, sizeof b, "%.20s: %.60s", v, t); ml_add(ML_CODE, b, "Tik om te zien wat je kunt doen", 20); }
 +        if (ket_low(ket_get())) ml_add(ML_DRUK, "De waterdruk van de ketel is laag", "Vul de ketel bij", 48);
 +        if (raam_open()) { snprintf(b, sizeof b, "Het werd %d,%d° kouder terwijl de verwarming brandde", g_raamd / 10, g_raamd % 10); ml_add(ML_RAAM, "Staat er een raam open?", b, 3); }
@@ -115001,10 +115133,10 @@ index 0000000..303d614
 +#endif
 diff --git a/lvgl_ui_recovered/src/pano.inc b/lvgl_ui_recovered/src/pano.inc
 new file mode 100644
-index 0000000..e31fb47
+index 0000000..dfaa131
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pano.inc
-@@ -0,0 +1,1133 @@
+@@ -0,0 +1,1134 @@
 +/*
 + * pano.inc (part of wxbg.c): the home and the dim screen without tiles.
 + *
@@ -115363,10 +115495,10 @@ index 0000000..e31fb47
 +static int art_on(void);
 +static void pn_calm(pano_t * p) {
 +    static const char * const DAG[7] = { "zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag" }, * const MND[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" };
-+    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); char b[200], v[96], t[96]; int in = (int)(toon_state.indoor_temp * 10 + 0.5f), heat = toon_state.burner_on || boxtalk_preheat_shown();
++    time_t now = time(NULL); struct tm m; localtime_r(&now, &m); char b[200], v[96], t[96]; int in = t10(toon_state.indoor_temp), heat = toon_state.burner_on || boxtalk_preheat_shown();
 +    snprintf(b, sizeof b, "%s %d %s", DAG[m.tm_wday], m.tm_mday, MND[m.tm_mon]); b[0] -= 32; ui_label_set_text(p->q[0], b);
-+    if (in > 0) { snprintf(b, sizeof b, "%d,%d°", in / 10, in % 10); ui_label_set_text(p->q[1], b); } ui_label_set_text(p->q[2], heat ? "VERWARMT" : "BINNEN"); ui_obj_set_style_text_color(p->q[2], lv_color_hex(heat ? 0xffb27a : PC_SOFT), 0);
-+    snprintf(b, sizeof b, "%.1f°", weather_state.current_temp); ui_label_set_text(p->q[3], comma(b));
++    if (in) { snprintf(b, sizeof b, "%s%d,%d°", T10(in)); ui_label_set_text(p->q[1], b); } ui_label_set_text(p->q[2], heat ? "VERWARMT" : "BINNEN"); ui_obj_set_style_text_color(p->q[2], lv_color_hex(heat ? 0xffb27a : PC_SOFT), 0);
++    wx_buiten(b, sizeof b, "°"); ui_label_set_text(p->q[3], b);
 +    int col = PC_SOFT, hand = 0; const integration_meta_t * al = tile_slots_integration_by_id("nlalert"); waste_pickup_t wp; char when[32]; int co = toon_state.eco2;
 +    if (al && al->latest_alert[0]) { snprintf(b, sizeof b, "NL-Alert"); col = 0xff8f80; }
 +    else if (timer_line(v, sizeof v, t, sizeof t)) { snprintf(b, sizeof b, "%s", v); col = 0xffe27a; }
@@ -115396,27 +115528,27 @@ index 0000000..e31fb47
 +    if (tm.tm_mon == 11 && tm.tm_mday == 31 && tm.tm_hour == 23 && tm.tm_min == 59) { snprintf(b, sizeof b, "%d", 60 - (tm.tm_sec > 59 ? 59 : tm.tm_sec)); ui_label_set_text(p->h, b); }     /* the last minute of the year */
 +    snprintf(b, sizeof b, "%s %d %s", DAG[tm.tm_wday], tm.tm_mday, MND[tm.tm_mon]); ui_label_set_text(p->date, b);
 +    lv_obj_update_layout(p->h); { int cr = 38 + lv_obj_get_width(p->h) + 16, ox = cr > 456 && !g_klein && g_bl[B_KLOK].on && g_bl[B_KLOK].dx == g_bl[B_BUITEN].dx ? cr - 456 : 0; if (ox > 26) ox = 26; if (lv_obj_get_style_translate_x(p->oic, 0) != ox) { lv_obj_t * q[4] = { p->oic, p->ot, p->osub, p->olb }; for (int i = 0; i < 4; i++) if (q[i]) lv_obj_set_style_translate_x(q[i], (lv_coord_t)ox, 0); } }      /* 00:04 is wider than 11:11 */
-+    snprintf(b, sizeof b, "%s, het voelt als %d°", sky_word(), (int)lroundf(weather_state.feel_temp)); if (tm.tm_mon == 0 && tm.tm_mday == 1) snprintf(b, sizeof b, "Gelukkig nieuwjaar!"); else { char ot[48]; if (own_today(ot, sizeof ot)) snprintf(b, sizeof b, "Vandaag: %s", ot); } ui_label_set_text(p->say1, b);
++    if (wx_heeft()) snprintf(b, sizeof b, "%s, het voelt als %d°", sky_word(), (int)lroundf(weather_state.feel_temp)); else snprintf(b, sizeof b, "Nog geen weerbericht"); if (tm.tm_mon == 0 && tm.tm_mday == 1) snprintf(b, sizeof b, "Gelukkig nieuwjaar!"); else { char ot[48]; if (own_today(ot, sizeof ot)) snprintf(b, sizeof b, "Vandaag: %s", ot); } ui_label_set_text(p->say1, b);
 +    say_rain(b, sizeof b); ui_label_set_text(p->say2, b);
-+    snprintf(b, sizeof b, "%.1f°", weather_state.current_temp); ui_label_set_text(p->ot, comma(b));
++    wx_buiten(b, sizeof b, "°"); ui_label_set_text(p->ot, b);
 +    { char ic[8]; snprintf(ic, sizeof ic, "%s", weather_state.current_icon[0] ? weather_state.current_icon : "c"); if (strchr("fkmhlqituvw", ic[0]) && g_sc.sky <= SKY_CLOUD) snprintf(ic, sizeof ic, "c"); else if (g_sc.sky == SKY_RAIN || g_sc.sky == SKY_HEAVY) snprintf(ic, sizeof ic, "f");
 +        ui_label_set_text(p->oic, wx_glyph(ic)); }
 +    if (weather_state.hour_count > 0) snprintf(b, sizeof b, "wind %s %d", weather_state.hours[0].wind_dir, weather_state.hours[0].wind_bft); else b[0] = 0;
 +    ui_label_set_text(p->osub, b);
 +    pn_rows(p); tip_show(); ab_show(); ktb_show(); zo_show(); if (!p->dim) tg_toon();
-+    int sp = (int)(toon_state.setpoint * 10 + 0.5f), in = (int)(toon_state.indoor_temp * 10 + 0.5f);
++    int sp = (int)(toon_state.setpoint * 10 + 0.5f), in = t10(toon_state.indoor_temp);
 +    if (g_pn_hold > now) { if (sp == g_pn_val) g_pn_hold = 0; else sp = g_pn_val; }
 +    int heat = toon_state.burner_on || boxtalk_preheat_shown();
 +    int key = sp * 100000 + in * 10 + heat;
 +    if (key != p->ring_key) { p->ring_key = key; ring_paint(p, sp, in, heat); }
 +    int show = in, turning = g_turn && lv_tick_elaps(g_turn) < 1300; if (turning) show = sp; else g_turn = 0;      /* under the finger: what it will become */
 +    ui_label_set_text(p->ilb, turning ? "WORDT" : "BINNEN"); { lv_color_t c = lv_color_hex(turning ? 0xffd98a : PC_TXT); ui_obj_set_style_text_color(p->in, c, 0); ui_obj_set_style_text_color(p->in2, c, 0); ui_obj_set_style_text_color(p->ilb, c, 0); }
-+    if (show > 0) { snprintf(b, sizeof b, "%d", show / 10); ui_label_set_text(p->in, b); snprintf(b, sizeof b, ",%d°", show % 10); ui_label_set_text(p->in2, b);
++    if (show) { snprintf(b, sizeof b, "%s%d", show < 0 ? "-" : "", abs(show) / 10); ui_label_set_text(p->in, b); snprintf(b, sizeof b, ",%d°", abs(show) % 10); ui_label_set_text(p->in2, b);
 +        lv_obj_update_layout(p->in); lv_obj_update_layout(p->in2);
 +        int a = lv_obj_get_width(p->in), c = lv_obj_get_width(p->in2), x = RING_X - (a + c - 16) / 2;
 +        if (lv_obj_get_style_x(p->in, 0) != x) lv_obj_set_pos(p->in, x, RING_Y - 57);
 +        lv_obj_set_pos(p->in2, x + a - 1, RING_Y - 57 + (pn_temp.line_height - pn_temp.base_line) - (pn_mid.line_height - pn_mid.base_line)); }
-+    snprintf(b, sizeof b, "%s  ·  %d,%d°", program_label(), sp / 10, sp % 10); ui_label_set_text(p->goal, b);
++    if (sp > 0) snprintf(b, sizeof b, "%s  ·  %d,%d°", program_label(), sp / 10, sp % 10); else snprintf(b, sizeof b, "Even geduld"); ui_label_set_text(p->goal, b);
 +    long wa; if (heat && (wa = warm_at()) > 0) { time_t q = wa; struct tm wm; localtime_r(&q, &wm); snprintf(b, sizeof b, "Warm om %d:%02d", wm.tm_hour, wm.tm_min); }
 +    else if (heat) { int md = (int)toon_state.modulation_level; if (toon_state.boiler_type == 0 && md > 0 && md <= 100) snprintf(b, sizeof b, "Verwarmt op %d%%", md); else snprintf(b, sizeof b, "Verwarmt"); }
 +    else if (toon_state.dhw_on) snprintf(b, sizeof b, "Warm water");
@@ -115424,7 +115556,7 @@ index 0000000..e31fb47
 +    else if (toon_state.program_state != 0 && toon_state.next_time > now && toon_state.next_setpoint > 0) {
 +        time_t nt = toon_state.next_time; struct tm nm; localtime_r(&nt, &nm);
 +        snprintf(b, sizeof b, "om %02d:%02d naar %d,%d°", nm.tm_hour, nm.tm_min, (int)toon_state.next_setpoint, (int)(toon_state.next_setpoint * 10 + 0.5f) % 10);
-+    } else snprintf(b, sizeof b, in >= sp ? "Lekker warm" : "Ketel in rust");
++    } else snprintf(b, sizeof b, sp <= 0 || !in ? "wacht op de thermostaat" : in >= sp ? "Lekker warm" : "Ketel in rust");
 +    ui_label_set_text(p->stat, b); if (heat) vonk_go();
 +    ui_obj_set_style_text_color(p->stat, lv_color_hex(heat ? 0xffb27a : PC_SOFT), 0);
 +    int act = toon_state.active_state;
@@ -115687,8 +115819,8 @@ index 0000000..e31fb47
 +    static stats_series_t a; long now = (long)time(NULL); int co = toon_state.eco2; char b[96];
 +    uint32_t key = (uint32_t)(now / 300);
 +    if (co <= 0) {                                /* no air sensor (every Toon 1): what it does measure, the temperature */
-+        int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in <= 0) { ui_label_set_text(g_p3.ah, "Nog geen meting"); return; } int s = 0; while (s < g_rn && (long)g_rec[s].ts < now - 12 * 3600) s++; float lo = 99, hi = -99; for (int i = s; i < g_rn; i++) if (g_rec[i].in > 100) { float v = g_rec[i].in / 100.0f; if (v < lo) lo = v; if (v > hi) hi = v; }
-+        snprintf(b, sizeof b, "%d,%d° in huis", in / 10, in % 10); ui_label_set_text(g_p3.ah, b); if (hi < lo) { ui_label_set_text(g_p3.as, ""); return; } snprintf(b, sizeof b, "laagste %.1f°, hoogste %.1f°", lo, hi); ui_label_set_text(g_p3.as, comma(b)); if (key == g_p3.ak) return; g_p3.ak = key;
++        int in = t10(toon_state.indoor_temp); if (!in) { ui_label_set_text(g_p3.ah, "Nog geen meting"); return; } int s = 0; while (s < g_rn && (long)g_rec[s].ts < now - 12 * 3600) s++; float lo = 99, hi = -99; for (int i = s; i < g_rn; i++) if (g_rec[i].in > 100) { float v = g_rec[i].in / 100.0f; if (v < lo) lo = v; if (v > hi) hi = v; }
++        snprintf(b, sizeof b, "%s%d,%d° in huis", T10(in)); ui_label_set_text(g_p3.ah, b); if (hi < lo) { ui_label_set_text(g_p3.as, ""); return; } snprintf(b, sizeof b, "laagste %.1f°, hoogste %.1f°", lo, hi); ui_label_set_text(g_p3.as, comma(b)); if (key == g_p3.ak) return; g_p3.ak = key;
 +        pic_t p; if (!pn_pic(&g_p3.ad, &p, P3_AW, P3_AH)) return; if (hi - lo < 1.5f) { float m = (hi + lo) / 2; lo = m - 0.75f; hi = m + 0.75f; } float px0 = -1, py0 = 0; for (int i = s; i < g_rn; i++) { if (g_rec[i].in <= 100) continue; float x = (float)((long)g_rec[i].ts - (now - 12 * 3600)) / (12 * 3600) * (P3_AW - 8), y = P3_AH - 10 - (g_rec[i].in / 100.0f - lo) / (hi - lo) * (P3_AH - 24); if (px0 >= 0 && x - px0 < 14) line(&p, px0, py0, x, y, 2.8f, 0xffb27a, 1, 1); px0 = x; py0 = y; }
 +        if (px0 >= 0) disc(&p, px0, py0, 4.2f, 1.2f, 0xffffff, 1); lv_img_set_src(g_p3.ab, &g_p3.ad); lv_obj_invalidate(g_p3.ab); return;
 +    }
@@ -115790,9 +115922,9 @@ index 0000000..e31fb47
 +
 +static void heat_update(det_t * p) {
 +    char b[96], q[24]; int n = g_rn; uint32_t now = (uint32_t)time(NULL), t0 = now - 86400;
-+    int in = (int)(toon_state.indoor_temp * 10 + 0.5f), sp = (int)(toon_state.setpoint * 10 + 0.5f);
-+    snprintf(b, sizeof b, "%d,%d°", in / 10, in % 10); ui_label_set_text(p->a, b);
-+    if (toon_state.burner_on || boxtalk_preheat_shown()) snprintf(b, sizeof b, "Verwarmt naar %d,%d°", sp / 10, sp % 10); else if (gas_elsewhere()) snprintf(b, sizeof b, "Ketel brandt, maar niet voor de Toon"); else snprintf(b, sizeof b, "Ketel in rust, doel %d,%d°", sp / 10, sp % 10);
++    int in = t10(toon_state.indoor_temp), sp = (int)(toon_state.setpoint * 10 + 0.5f);
++    if (in) snprintf(b, sizeof b, "%s%d,%d°", T10(in)); else snprintf(b, sizeof b, "--"); ui_label_set_text(p->a, b);
++    if (toon_state.burner_on || boxtalk_preheat_shown()) snprintf(b, sizeof b, "Verwarmt naar %d,%d°", sp / 10, sp % 10); else if (gas_elsewhere()) snprintf(b, sizeof b, "Ketel brandt, maar niet voor de Toon"); else if (sp <= 0) snprintf(b, sizeof b, "Wacht op de thermostaat"); else snprintf(b, sizeof b, "Ketel in rust, doel %d,%d°", sp / 10, sp % 10);
 +    ui_label_set_text(p->b, b);
 +    int s = 0; while (s < n && g_rec[s].ts < t0) s++;
 +    if (n - s < 20) { fact(p, 0, "Even geduld", "de eerste metingen komen binnen"); return; }
@@ -116087,6 +116219,7 @@ index 0000000..e31fb47
 +#include "apps4.inc"
 +#include "apps5.inc"
 +#include "apps6.inc"
++#include "meekijk.inc"
 +#include "apps7.inc"
 +#include "apps9.inc"
 +#include "apps8.inc"
@@ -234405,7 +234538,7 @@ index 0000000..0c6b7f5
 +#endif
 +#endif
 diff --git a/lvgl_ui_recovered/src/pwa_server.c b/lvgl_ui_recovered/src/pwa_server.c
-index 9c28bf9..cb5f91b 100644
+index 9c28bf9..d1fc5aa 100644
 --- a/lvgl_ui_recovered/src/pwa_server.c
 +++ b/lvgl_ui_recovered/src/pwa_server.c
 @@ -22,6 +22,13 @@
@@ -234439,7 +234572,7 @@ index 9c28bf9..cb5f91b 100644
      update_install_now();
      return send_status(fd, 200, "OK", "{\"ok\":1}");
  }
-@@ -4916,6 +4924,37 @@ static int handle_stock_api(int fd, const char * method, const char * path, cons
+@@ -4916,6 +4924,53 @@ static int handle_stock_api(int fd, const char * method, const char * path, cons
      return send_status(fd, 404, "Not Found", "not found");
  }
  
@@ -234451,8 +234584,23 @@ index 9c28bf9..cb5f91b 100644
 +    char h[128] = ""; if (!req_header(req, "Host", h, sizeof h)) return 0; h[strcspn(h, ":")] = 0; int dot = strchr(h, '.') != NULL; size_t n = strlen(h);
 +    return n && (thuis_num(h) == n || !dot || (n > 6 && !strcasecmp(h + n - 6, ".local")) || (n > 4 && !strcasecmp(h + n - 4, ".lan")));
 +}
++/* GET /thuis/scherm?z=<what I have>[&v=1]: the picture on the glass as it is, RGB565. The phone does the work of showing it; nothing is compressed here.
++ * "UZ", width, height, a sum of the picture (all little endian), then the dots. The same sum as the phone has: 204, nothing to send. */
++static int thuis_scherm(int fd, const char * path) {
++    if (!settings.pwa_login_enabled) return send_status(fd, 403, "Forbidden", "wachtwoord"); if (!wxbg_mee()) return send_status(fd, 403, "Forbidden", "uit"); wxbg_mee_kijkt();
++    static int bezig; if (__sync_lock_test_and_set(&bezig, 1)) return send_status(fd, 503, "Busy", "druk");      /* one at a time */
++    const char * q = strchr(path, '?'); const int vol = q && strstr(q, "v=1") != NULL; const char * z = q ? strstr(q, "z=") : NULL; const unsigned heeft = z ? (unsigned)strtoul(z + 2, NULL, 10) : 0; int w = 0, h = 0, rc; unsigned char * b = malloc(12 + (vol ? 1024u * 600u : 512u * 300u) * 2);
++    if (!b || !fbdev_grab((uint16_t *)(void *)(b + 12), &w, &h, vol)) rc = send_status(fd, 503, "Busy", "geen beeld");
++    else {
++        const size_t n = (size_t)w * (size_t)h * 2; unsigned s = 2166136261u; for (size_t i = 0; i + 4 <= n; i += 4) { uint32_t v; memcpy(&v, b + 12 + i, 4); s = (s ^ v) * 16777619u; s ^= s >> 15; } if (!s) s = 1;
++        static const char LEEG[] = "HTTP/1.1 204 No Content\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"; if (s == heeft) rc = sock_send_all(fd, LEEG, sizeof LEEG - 1);
++        else { b[0] = 'U'; b[1] = 'Z'; b[2] = 0; b[3] = 0; b[4] = (unsigned char)w; b[5] = (unsigned char)(w >> 8); b[6] = (unsigned char)h; b[7] = (unsigned char)(h >> 8); for (int i = 0; i < 4; i++) b[8 + i] = (unsigned char)(s >> (8 * i)); char k[180]; int kn = snprintf(k, sizeof k, "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", n + 12); rc = sock_send_all(fd, k, (size_t)kn); if (rc >= 0) rc = sock_send_all(fd, (const char *)b, n + 12); }
++    }
++    __sync_lock_release(&bezig); free(b); return rc;
++}
 +static int handle_thuis(int fd, const char * req, const char * path, const char * body) {
 +    if (!thuis_host_ok(req)) return send_status(fd, 403, "Forbidden", "alleen op het eigen netwerk");
++    if (!strncmp(path, "/thuis/scherm", 13)) return body ? send_status(fd, 405, "Method Not Allowed", "alleen kijken") : thuis_scherm(fd, path);
 +    if (!strncmp(path, "/thuis/foto", 11)) {
 +        if (body) {
 +            if (!homey_same_origin(req)) return send_status(fd, 403, "Forbidden", "andere site");
@@ -234466,6 +234614,7 @@ index 9c28bf9..cb5f91b 100644
 +    if (body) {
 +        char k[8] = "", v[200] = ""; if (!homey_same_origin(req)) return send_status(fd, 403, "Forbidden", "andere site");
 +        form_get(body, "k", k, sizeof k); form_get(body, "v", v, sizeof v);
++        if (!strcmp(k, "tik")) return settings.pwa_login_enabled && wxbg_mee_tik(v) ? send_typed(fd, 200, "text/plain; charset=utf-8", "ok") : send_status(fd, 403, "Forbidden", "bedienen staat uit");
 +        if (strcmp(k, "note") && strcmp(k, "bo") && strcmp(k, "own") && strcmp(k, "weg") && strcmp(k, "leeg") && strcmp(k, "naam") && strcmp(k, "fotow")) return send_status(fd, 400, "Bad Request", "onbekend");
 +        if (!strcmp(k, "fotow")) return wxbg_photo_del(v[0] ? atoi(v) : -1) ? send_typed(fd, 200, "text/plain; charset=utf-8", "ok") : send_status(fd, 404, "Not Found", "geen foto");
 +        return wxbg_web_post(k, v) ? send_typed(fd, 200, "text/plain; charset=utf-8", "ok") : send_status(fd, 503, "Busy", "druk");
@@ -234477,7 +234626,7 @@ index 9c28bf9..cb5f91b 100644
  static int dispatch(int fd, char * req) {
      char method[8] = "", path[256] = "";
      if (sscanf(req, "%7s %255s", method, path) != 2) {
-@@ -4929,6 +4968,46 @@ static int dispatch(int fd, char * req) {
+@@ -4929,6 +4984,46 @@ static int dispatch(int fd, char * req) {
      if ((!strcmp(method, "GET") || !strcmp(method, "POST")) && stock_api_path(path))
          return handle_stock_api(fd, method, path, body);
  
@@ -234524,15 +234673,15 @@ index 9c28bf9..cb5f91b 100644
      /* Auth gate — redirects to /login or /set-password and returns 0
       * if the request shouldn't reach the normal route handlers.
       * Login routes themselves are on the public allowlist so the user
-@@ -4990,6 +5069,7 @@ static int dispatch(int fd, char * req) {
+@@ -4990,6 +5085,7 @@ static int dispatch(int fd, char * req) {
              return handle_diag_get(fd, path[5] == '?');
          if (!strcmp(path, "/ketellog") || !strcmp(path, "/ketellog?view"))
              return handle_ketellog_get(fd, path[9] == '?');
-+        if (!strcmp(path, "/thuis") || !strcmp(path, "/thuis.json") || !strncmp(path, "/thuis/foto/", 12)) return handle_thuis(fd, req, path, NULL);
++        if (!strcmp(path, "/thuis") || !strcmp(path, "/thuis.json") || !strncmp(path, "/thuis/foto/", 12) || !strcmp(path, "/thuis/scherm") || !strncmp(path, "/thuis/scherm?", 14)) return handle_thuis(fd, req, path, NULL);
          if (!strcmp(path, "/homey"))       return handle_homey_get(fd, NULL);
          if (!strcmp(path, "/client"))      return handle_client_get(fd, NULL, 0);
          if (!strcmp(path, "/ha"))          return handle_ha_get(fd, NULL, 0);
-@@ -5053,6 +5133,7 @@ static int dispatch(int fd, char * req) {
+@@ -5053,6 +5149,7 @@ static int dispatch(int fd, char * req) {
          if (!strcmp(path, "/client"))         return handle_client_post(fd, req, body);
          if (!strcmp(path, "/ha"))             return handle_ha_post(fd, req, body);
          if (!strcmp(path, "/agenda"))         return handle_agenda_post(fd, req, body);
@@ -234540,7 +234689,7 @@ index 9c28bf9..cb5f91b 100644
          if (!strcmp(path, "/afval"))          return handle_afval_post(fd, req, body);
          if (!strcmp(path, "/telegram"))       return handle_telegram_post(fd, req, body);
          if (!strcmp(path, "/postnl"))         return handle_postnl_post(fd, req, body);
-@@ -5136,13 +5217,15 @@ static void * conn_thread(void * arg) {
+@@ -5136,13 +5233,15 @@ static void * conn_thread(void * arg) {
          size_t hlen = (size_t)(eoh + 4 - req);
          size_t have = r - hlen;
          if (have >= need) break;
@@ -234559,13 +234708,13 @@ index 9c28bf9..cb5f91b 100644
      close(fd);
 diff --git a/lvgl_ui_recovered/src/pwa_versie.h b/lvgl_ui_recovered/src/pwa_versie.h
 new file mode 100644
-index 0000000..46b4903
+index 0000000..6d1fbed
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/pwa_versie.h
 @@ -0,0 +1,3 @@
 +/* gemaakt door pwa/maak.sh */
-+#define PWA_V "v3.8.0"
-+#define PWA_KB 1353
++#define PWA_V "v3.9.0"
++#define PWA_KB 1357
 diff --git a/lvgl_ui_recovered/src/rain_graph.c b/lvgl_ui_recovered/src/rain_graph.c
 index 5547f83..a660c93 100644
 --- a/lvgl_ui_recovered/src/rain_graph.c
@@ -234585,7 +234734,7 @@ index 5547f83..a660c93 100644
  }
 diff --git a/lvgl_ui_recovered/src/regels.inc b/lvgl_ui_recovered/src/regels.inc
 new file mode 100644
-index 0000000..8339af7
+index 0000000..103219a
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/regels.inc
 @@ -0,0 +1,83 @@
@@ -234631,7 +234780,7 @@ index 0000000..8339af7
 +        case R_VOCHT: *ic = I_LEAF; snprintf(v, n, hum ? "%d%%" : "--", hum); snprintf(t, m, "%s", !hum ? "vocht in huis" : hum < 40 ? "droge lucht" : hum <= 60 ? "vocht is prima" : hum <= 70 ? "wat vochtig" : "erg vochtig, luchten"); if (hum > 70) *col = 0xffb27a; return;
 +        case R_GAS: { float gas = energy_gas_today_m3(); *ic = I_FLAME; snprintf(v, n, gas >= 0 ? "%.1f m³" : "--", gas); comma(v); snprintf(t, m, "gas vandaag"); return; }
 +        case R_KOST: { double e, g; int f = day_cost(&e, &g); *ic = I_COINS; euro(v, n, e + g); double x; char q[24]; if (f > 0) snprintf(t, m, "sinds %d uur", f); else if (dg_expect(&x)) snprintf(t, m, "vandaag, verwacht %s", euro(q, sizeof q, e + g + x)); else snprintf(t, m, "stroom en gas vandaag"); return; }
-+        case R_BINNEN: { int in = (int)(toon_state.indoor_temp * 10 + 0.5f); *ic = I_HOUSE; if (in > 0) snprintf(v, n, "%d,%d°", in / 10, in % 10); else snprintf(v, n, "--"); if (toon_state.burner_on) { snprintf(t, m, "verwarmt naar %.1f°", toon_state.setpoint); comma(t); *col = 0xffb27a; } else snprintf(t, m, "%s", program_label()); return; }
++        case R_BINNEN: { int in = t10(toon_state.indoor_temp); *ic = I_HOUSE; if (in) snprintf(v, n, "%s%d,%d°", T10(in)); else snprintf(v, n, "--"); if (toon_state.burner_on) { snprintf(t, m, "verwarmt naar %.1f°", toon_state.setpoint); comma(t); *col = 0xffb27a; } else snprintf(t, m, "%s", program_label()); return; }
 +        case R_REGEN: { *ic = I_RAIN; say_rain(v, n); if (!v[0]) snprintf(v, n, "Regen onbekend"); if (!strncmp(v, "De komende", 10)) { *ic = I_SUN; snprintf(v, n, "24 uur droog"); } return; }
 +        case R_BUS: {
 +            static long ask; long now = (long)time(NULL); if (now - ask > 60) { ask = now; net_want(4); } *ic = "\xEE\x84\x86"; if (!g_cfg.halte[0]) { snprintf(v, n, "Kies je halte"); snprintf(t, m, "in de app Vertrek"); return; }
@@ -234735,7 +234884,7 @@ index 0000000..74fed37
 +static int ro_ready(void) { static ro_t q[RO_N]; int n = ro_list(q); for (int i = 0; i < n; i++) if (!q[i].st) return 0; return 1; }
 diff --git a/lvgl_ui_recovered/src/rust2.inc b/lvgl_ui_recovered/src/rust2.inc
 new file mode 100644
-index 0000000..c4e7b16
+index 0000000..510273d
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/rust2.inc
 @@ -0,0 +1,58 @@
@@ -234768,7 +234917,7 @@ index 0000000..c4e7b16
 +    const uint32_t cm = g_acc ? g_acc : 0x7fc0ff, ch = g_acc ? mixc(g_acc, 0xffffff, 0.45f) : 0xffb066; char b[48];
 +    for (int i = 0; i < 60; i++) { float a = i * PI / 30, q = i % 5 ? 0.9f : 1.9f; disc(s, cx + sinf(a) * 270, cy - cosf(a) * 270, q, 1, 0xffffff, i % 5 ? 0.28f : 0.62f); }
 +    comet(s, cx, cy, 236, 5, (m.tm_min + m.tm_sec / 60.0f) * PI / 30, cm, 1); comet(s, cx, cy, 176, 8, (m.tm_hour % 12 + m.tm_min / 60.0f) * PI / 6, ch, 1);
-+    int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in > 0) snprintf(b, sizeof b, "%d,%d° binnen", in / 10, in % 10); else b[0] = 0; rust_text(s, cx, cy, b, 0xffcf9a);
++    int in = t10(toon_state.indoor_temp); if (in) snprintf(b, sizeof b, "%s%d,%d° binnen", T10(in)); else b[0] = 0; rust_text(s, cx, cy, b, 0xffcf9a);
 +}
 +/* ---------- the day as a ring: what the house used, hour by hour, around the time ---------- */
 +static uint32_t watt_col(float w) { return w < 0 ? 0x9df0a8 : mixc(mixc(0x5fd8c0, 0xffd27a, cl01(w / 900)), 0xff7a4d, cl01((w - 900) / 2200)); }
@@ -234785,7 +234934,7 @@ index 0000000..c4e7b16
 +        float f = any ? sqrtf(v[i] / mx) : hi - lo > 0.3f ? (v[i] - lo) / (hi - lo) : 0.5f, l = 8 + 74 * f; uint32_t c = any ? watt_col(v[i] * 1000) : temp_col(v[i]); int me = i == m.tm_hour;
 +        line(s, cx + ux * r0, cy + uy * r0, cx + ux * (r0 + l), cy + uy * (r0 + l), me ? 17 : 14, me ? mixc(c, 0xffffff, 0.35f) : c, me ? 0.95f : 0.38f, me ? 1 : 0.85f); }
 +    static const char * const L[4] = { "0", "6", "12", "18" }; for (int i = 0; i < 4; i++) { float a = i * PI / 2 + PI; text_mid(s, &pn_small, L[i], cx + sinf(a) * 172, cy - cosf(a) * 172 - 9, 0x8fa3c0, 0.9f); }
-+    if (pw) { if (fabsf(w) >= 1000) snprintf(b, sizeof b, "%.1f kW %s", fabsf(w) / 1000, w < 0 ? "levert terug" : "in gebruik"); else snprintf(b, sizeof b, "%.0f W %s", fabsf(w), w < 0 ? "levert terug" : "in gebruik"); comma(b); } else { int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in > 0) snprintf(b, sizeof b, "%d,%d° binnen", in / 10, in % 10); else b[0] = 0; }
++    if (pw) { if (fabsf(w) >= 1000) snprintf(b, sizeof b, "%.1f kW %s", fabsf(w) / 1000, w < 0 ? "levert terug" : "in gebruik"); else snprintf(b, sizeof b, "%.0f W %s", fabsf(w), w < 0 ? "levert terug" : "in gebruik"); comma(b); } else { int in = t10(toon_state.indoor_temp); if (in) snprintf(b, sizeof b, "%s%d,%d° binnen", T10(in)); else b[0] = 0; }
 +    g_ad.col = (int)(pw ? watt_col(w) : temp_col(toon_state.indoor_temp)); rust_text(s, cx, cy, b, (uint32_t)g_ad.col);
 +}
 +/* it breathes: a ring of light that comes and goes, once in eight seconds */
@@ -234904,7 +235053,7 @@ index 3895ab7..75f91ad 100644
      lv_label_set_long_mode(lbl_body, LV_LABEL_LONG_WRAP);
      lv_label_set_text(lbl_body, tr("(laden...)", "(loading...)"));
 diff --git a/lvgl_ui_recovered/src/screen_home.c b/lvgl_ui_recovered/src/screen_home.c
-index 2446da8..0aaaab2 100644
+index 2446da8..3fc0a7c 100644
 --- a/lvgl_ui_recovered/src/screen_home.c
 +++ b/lvgl_ui_recovered/src/screen_home.c
 @@ -7,6 +7,7 @@
@@ -234933,7 +235082,17 @@ index 2446da8..0aaaab2 100644
  }
  
  /* Called every tick: rain_graph only redraws when the data, the minute or the settings changed. */
-@@ -2008,7 +2009,7 @@ static void fit_slot_ends(lv_obj_t * title, lv_obj_t * sub) {
+@@ -1270,7 +1271,8 @@ static void agenda_day_title(const char * ymd, char * out, size_t osz) {
+     tm.tm_year = y - 1900; tm.tm_mon = m - 1; tm.tm_mday = d; tm.tm_hour = 12;
+     mktime(&tm);
+     int en = settings.language == LANG_EN;
+-    snprintf(out, osz, "%s %d %s", (en ? wd_en : wd_nl)[tm.tm_wday % 7], d, (en ? mo_en : mo_nl)[m - 1]);
++    const int mi = m - 1, wi = tm.tm_wday % 7;
++    if (en) snprintf(out, osz, "%s %d %s", wd_en[wi], d, mo_en[mi]); else snprintf(out, osz, "%s %d %s", wd_nl[wi], d, mo_nl[mi]);
+ }
+ 
+ /* Cut `s` with "..." so it is at most `w` px wide in font `f` (whole UTF-8 characters). */
+@@ -2008,7 +2010,7 @@ static void fit_slot_ends(lv_obj_t * title, lv_obj_t * sub) {
      lv_coord_t th = lv_obj_get_height(pt);
      if (tw <= 0 || th < 110) return;  /* horizontal 1-row tiles keep their compact layout */
      int base = (th >= 150) ? 28 : (th >= 110 ? 22 : 18);
@@ -234942,7 +235101,7 @@ index 2446da8..0aaaab2 100644
      if (base > 22) base = 22;
      else if (base == 22) base = 20;
      else if (base == 18) base = 14;
-@@ -2852,6 +2853,7 @@ static void refresh_cb(lv_timer_t * t) {
+@@ -2852,6 +2854,7 @@ static void refresh_cb(lv_timer_t * t) {
      (void)t;
      nw_ticker_anim_sync(scr_root);
      if (!scr_root || lv_scr_act() != scr_root) return;
@@ -234950,7 +235109,7 @@ index 2446da8..0aaaab2 100644
      tile_slots_rot_frame();             /* the turns of rotating tiles follow this refresh */
  
      static int zw_poll_ticks = 0;
-@@ -3108,7 +3110,7 @@ static void refresh_cb(lv_timer_t * t) {
+@@ -3108,7 +3111,7 @@ static void refresh_cb(lv_timer_t * t) {
          }
          /* Top-right row: gear, then devices, envelope, update, each as big as the gear (54) with a
           * 6 px gap and the same top. Hidden buttons leave no hole: the rest slide to the right. */
@@ -234959,7 +235118,7 @@ index 2446da8..0aaaab2 100644
          if (dv) x += 60;
          if (envelope_btn && !lv_obj_has_flag(envelope_btn, LV_OBJ_FLAG_HIDDEN)) {
              ui_obj_align(envelope_btn,   LV_ALIGN_TOP_RIGHT, -x, 4);
-@@ -3151,6 +3153,8 @@ static void home_set_dot(int active) {
+@@ -3151,6 +3154,8 @@ static void home_set_dot(int active) {
          }
  }
  static void home_show_page(int n) {
@@ -234968,7 +235127,7 @@ index 2446da8..0aaaab2 100644
      home_tile_page = n;
      lv_obj_t * p0[5] = { tile_waste, tile_energy, tile_vent, tile_family, tile_water };
      static const int p0_type[5] = { LT_WASTE, LT_ENERGY, LT_VENT, LT_FAMILY, LT_WATER };
-@@ -3517,6 +3521,12 @@ static void on_home_gesture(lv_event_t * e) {
+@@ -3517,6 +3522,12 @@ static void on_home_gesture(lv_event_t * e) {
       * Left of it (the thermostat) a swipe right opens the Devices hub (it used
       * to open the lights screen). The split is in design pixels, so scale it
       * like the tile column (SX(556)) or a Toon 1 would split at ~70%. */
@@ -234981,7 +235140,7 @@ index 2446da8..0aaaab2 100644
      if (p.x >= SX(556)) {
          if (dir == LV_DIR_LEFT) {
              lv_indev_wait_release(indev);
-@@ -4035,8 +4045,8 @@ lv_obj_t * screen_home_create(void) {
+@@ -4035,8 +4046,8 @@ lv_obj_t * screen_home_create(void) {
          th_w = w; th_h = h;
          lv_obj_set_pos(th, x, y);
          lv_obj_set_size(th, w, h);
@@ -234992,7 +235151,7 @@ index 2446da8..0aaaab2 100644
           * (without either, the classic tile stays: never no thermostat) */
          ui_obj_add_flag(th, LV_OBJ_FLAG_HIDDEN);
      }
-@@ -4364,6 +4374,7 @@ lv_obj_t * screen_home_create(void) {
+@@ -4364,6 +4375,7 @@ lv_obj_t * screen_home_create(void) {
          for (int i = 0; i < g_p1_count; i++)
              make_slot_tile(home_page1, sx[i], sy[i], sw[i], sh[i], CYC[i % 6], on_page1_slot,
                             TILE_SLOT_P1_0 + i, &p1_title[i], &p1_main[i], &p1_sub[i]);
@@ -235000,7 +235159,7 @@ index 2446da8..0aaaab2 100644
          add_page_edit_btn(home_page1, 1);
      }
  
-@@ -4402,6 +4413,7 @@ lv_obj_t * screen_home_create(void) {
+@@ -4402,6 +4414,7 @@ lv_obj_t * screen_home_create(void) {
              make_slot_tile(home_page2, x + 4, y + 4, w - 8, h - 8, CYC3[i % 6], on_page3_slot,
                             TILE_SLOT_P3_0 + i, &p3_title[i], &p3_main[i], &p3_sub[i]);
          }
@@ -235008,7 +235167,7 @@ index 2446da8..0aaaab2 100644
          add_page_edit_btn(home_page2, 2);
          home_npages = 3;
      }
-@@ -4691,6 +4703,14 @@ lv_obj_t * screen_home_create(void) {
+@@ -4691,6 +4704,14 @@ lv_obj_t * screen_home_create(void) {
      ui_obj_align(gear_badge, LV_ALIGN_TOP_RIGHT, -2, 2);
      home_set_dot(home_tile_page);   /* the page dots over every tile built after them */
  
@@ -236039,19 +236198,20 @@ index 0000000..eab79c6
 +void settings_conn_sim_tab(int i) { ui_tabs_select(&g_c_tabs, i); }
 +#endif
 diff --git a/lvgl_ui_recovered/src/sim.c b/lvgl_ui_recovered/src/sim.c
-index b404557..b7bed9f 100644
+index b404557..4b50461 100644
 --- a/lvgl_ui_recovered/src/sim.c
 +++ b/lvgl_ui_recovered/src/sim.c
-@@ -18,6 +18,8 @@
+@@ -18,6 +18,9 @@
   */
  #include "lvgl/lvgl.h"
  #include "display.h"
 +#include "wxbg.h"
 +#include <malloc.h>
++#include <dirent.h>
  #include "screens.h"
  #include "screen_zwave.h"
  extern lv_obj_t * screen_zwave_sim_repeater(void);   /* screen_zwave.c (SIM) */
-@@ -270,18 +272,22 @@ static void x11_gui_close(void) {
+@@ -270,18 +273,25 @@ static void x11_gui_close(void) {
  }
  
  static int rs_trace;   /* redrawstat: REDRAW_TRACE=N prints the first N flushed areas */
@@ -236071,10 +236231,13 @@ index b404557..b7bed9f 100644
  }
  
 +static void sim_row(int y, const uint32_t * px) { for (int x = 0; x < DISP_HOR; x++) fb[y * DISP_HOR + x].full = px[x]; }
++int fbdev_grab(uint16_t * o, int * w, int * h, int vol) {      /* as fbdev.c on a Toon */
++    *w = vol ? DISP_HOR : DISP_HOR / 2; *h = vol ? DISP_VER : DISP_VER / 2; const int k = vol ? 1 : 2; for (int y = 0; y < *h; y++) for (int x = 0; x < *w; x++) { const lv_color_t c = fb[y * k * DISP_HOR + x * k]; o[y * *w + x] = (uint16_t)((c.ch.red & 0xf8) << 8 | (c.ch.green & 0xfc) << 3 | c.ch.blue >> 3); } return 1;
++}
  static void dump_ppm(const char * path) {
      FILE * f = fopen(path, "wb");
      if (!f) { perror("ppm"); return; }
-@@ -312,6 +318,8 @@ static void sim_indev_read(lv_indev_drv_t * drv, lv_indev_data_t * data) {
+@@ -312,6 +322,8 @@ static void sim_indev_read(lv_indev_drv_t * drv, lv_indev_data_t * data) {
      data->point.x = tap_x;
      data->point.y = tap_y;
      data->state = tap_pressed ? LV_INDEV_STATE_PR : LV_INDEV_STATE_REL;
@@ -236083,7 +236246,54 @@ index b404557..b7bed9f 100644
  }
  /* redrawstat: LVGL's monitor_cb reports each finished refresh (time, px). */
  static uint64_t * rs_px; static uint32_t * rs_n; static uint32_t * rs_ms;
-@@ -9076,6 +9084,7 @@ int main(int argc, char ** argv) {
+@@ -2686,6 +2698,46 @@ static int count_timers(void) {
+     return n;
+ }
+ 
++/* SIM_KLOK="2027-03-28 01:58:00,60": the simulator lives at that moment, and there a second lasts 1/60 (klok.sh: nights, new year, summer time, leap days) */
++time_t time(time_t * t) {
++    static time_t van; static double keer = 1; static struct timespec w0; static int stand; struct timespec w; clock_gettime(CLOCK_REALTIME, &w);
++    if (!stand) { const char * e = getenv("SIM_KLOK"); struct tm m = { 0 }; if (e && sscanf(e, "%d-%d-%d %d:%d:%d,%lf", &m.tm_year, &m.tm_mon, &m.tm_mday, &m.tm_hour, &m.tm_min, &m.tm_sec, &keer) >= 6) { m.tm_year -= 1900; m.tm_mon--; m.tm_isdst = -1; van = mktime(&m); w0 = w; stand = 2; } else stand = 1; }
++    time_t r = stand == 2 ? van + (time_t)(((double)(w.tv_sec - w0.tv_sec) + (w.tv_nsec - w0.tv_nsec) / 1e9) * keer) : w.tv_sec; if (t) *t = r; return r;
++}
++
++/* "stand:NAAM": what is in use right now: heap, LVGL screens/objects/timers/animations, threads, file descriptors (duurtest.sh) */
++static int stand_obj(lv_obj_t * o) { int n = 1; for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) n += stand_obj(lv_obj_get_child(o, (int32_t)i)); return n; }
++static int stand_dir(const char * p) { DIR * d = opendir(p); int n = 0; if (!d) return -1; while (readdir(d)) n++; closedir(d); return n - 2; }
++static void sim_stand(const char * naam) {
++    lv_disp_t * d = lv_disp_get_default(); int ob = 0; for (uint32_t i = 0; i < d->screen_cnt; i++) ob += stand_obj(d->screens[i]);
++    struct mallinfo2 m = mallinfo2(); fprintf(stderr, "[stand] %s heap=%zu mmap=%zu schermen=%u objecten=%d timers=%d anim=%d draden=%d fd=%d\n", naam, m.uordblks / 1024, m.hblkhd / 1024, (unsigned)d->screen_cnt, ob, count_timers(), (int)lv_anim_count_running(), stand_dir("/proc/self/task"), stand_dir("/proc/self/fd"));
++}
++
++/* "kijk:NAAM": looks at the screen as a careful person would (kijk.sh). Text outside the picture, text over text, text cut off,
++ * a button too small for a finger. What lies under something opaque does not count. */
++typedef struct { lv_area_t a; char t[64]; int kant; lv_obj_t * o; } kijk_t; static kijk_t g_kk[1500]; static int g_kkn;
++static int kk_dekt(const lv_area_t * a, const lv_area_t * b) { return a->x1 <= b->x1 + 2 && a->x2 >= b->x2 - 2 && a->y1 <= b->y1 + 2 && a->y2 >= b->y2 - 2; }
++static void kk_loop(lv_obj_t * o, lv_area_t clip, int rol, int opa, const char * nm) {
++    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return; opa = opa * lv_obj_get_style_opa(o, 0) / 255; if (opa < 20) return; lv_area_t c; lv_obj_get_coords(o, &c); lv_area_t z; int in = _lv_area_intersect(&z, &c, &clip); if (!in && !lv_obj_has_flag(o, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) return;
++    int vol = lv_obj_get_style_bg_opa(o, 0) >= 200 && opa >= 200; if (lv_obj_check_type(o, &lv_img_class) && opa > 200 && lv_area_get_width(&c) > DISP_HOR * 9 / 10 && lv_area_get_height(&c) > DISP_VER * 9 / 10) vol = 1;
++    if (vol) for (int i = 0; i < g_kkn; ) if (kk_dekt(&c, &g_kk[i].a)) { memmove(g_kk + i, g_kk + i + 1, sizeof g_kk[0] * (size_t)(g_kkn - i - 1)); g_kkn--; } else i++;
++    if (lv_obj_check_type(o, &lv_label_class) && lv_obj_get_style_text_opa(o, 0) > 40) { const char * t = lv_label_get_text(o); if (t && *t && strcmp(t, " ")) {
++        const lv_font_t * f = lv_obj_get_style_text_font(o, 0); lv_coord_t w = lv_obj_get_content_width(o), hh = lv_obj_get_content_height(o), ls = lv_obj_get_style_text_letter_space(o, 0), ln = lv_obj_get_style_text_line_space(o, 0); lv_point_t q; lv_label_long_mode_t m = lv_label_get_long_mode(o); int wrap = m == LV_LABEL_LONG_WRAP;
++        lv_txt_get_size(&q, t, f, ls, ln, wrap ? w : LV_COORD_MAX, LV_TEXT_FLAG_NONE); lv_area_t b = c; int al = lv_obj_calculate_style_text_align(o, LV_PART_MAIN, t); if (q.x < w) { if (al == LV_TEXT_ALIGN_CENTER) b.x1 += (w - q.x) / 2; else if (al == LV_TEXT_ALIGN_RIGHT) b.x1 += w - q.x; b.x2 = b.x1 + q.x - 1; } if (q.y < hh) b.y2 = b.y1 + q.y - 1;
++        size_t tl = strlen(t); if (tl > 3 && !strcmp(t + tl - 3, "...") && m == LV_LABEL_LONG_DOT) fprintf(stderr, "[kijk] %s PUNTJES '%.60s'\n", nm, t); else if (!wrap && m != LV_LABEL_LONG_DOT && q.x > w + 1 && w > 0) fprintf(stderr, "[kijk] %s AFGEKAPT '%.60s' %d in %d\n", nm, t, q.x, w); else if (wrap && q.y > hh + 2) fprintf(stderr, "[kijk] %s TEHOOG '%.60s' %d in %d\n", nm, t, q.y, hh);
++        if (!rol && (b.x1 < -1 || b.y1 < -1 || b.x2 > DISP_HOR || b.y2 > DISP_VER + 1)) fprintf(stderr, "[kijk] %s BUITEN '%.60s' %d,%d-%d,%d\n", nm, t, b.x1, b.y1, b.x2, b.y2);
++        else if (!rol && !kk_dekt(&clip, &b)) fprintf(stderr, "[kijk] %s WEGGESNEDEN '%.60s' %d,%d-%d,%d in %d,%d-%d,%d\n", nm, t, b.x1, b.y1, b.x2, b.y2, clip.x1, clip.y1, clip.x2, clip.y2);
++        if (_lv_area_intersect(&b, &b, &clip) && g_kkn < 1500) { kijk_t * k = &g_kk[g_kkn++]; int ld = f->line_height / 6; k->a = b; k->a.y1 += ld; k->a.y2 -= ld; k->o = o; snprintf(k->t, sizeof k->t, "%s", t); } } }
++    if (lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) && lv_obj_has_flag(o, LV_OBJ_FLAG_CLICK_FOCUSABLE) && in && opa > 100) { int ex = o->spec_attr ? o->spec_attr->ext_click_pad : 0, bw = lv_area_get_width(&c) + 2 * ex, bh = lv_area_get_height(&c) + 2 * ex; if (o->spec_attr && o->spec_attr->event_dsc_cnt && (bw < 40 * DISP_HOR / 1024 || bh < 34 * DISP_HOR / 1024)) fprintf(stderr, "[kijk] %s KLEIN %dx%d op %d,%d\n", nm, bw, bh, c.x1, c.y1); }
++    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) clip = z; if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_bottom(o) > 4 || lv_obj_get_scroll_top(o) > 4 || lv_obj_get_scroll_left(o) > 4 || lv_obj_get_scroll_right(o) > 4)) rol = 1;
++    for (uint32_t i = 0; i < lv_obj_get_child_cnt(o); i++) kk_loop(lv_obj_get_child(o, (int32_t)i), clip, rol, opa, nm);
++}
++static void sim_kijk(const char * nm) {
++    lv_obj_update_layout(lv_scr_act()); g_kkn = 0; lv_area_t v = { 0, 0, DISP_HOR - 1, DISP_VER - 1 }; kk_loop(lv_scr_act(), v, 0, 255, nm); kk_loop(lv_layer_top(), v, 0, 255, nm);
++    for (int i = 0; i < g_kkn; i++) for (int j = i + 1; j < g_kkn; j++) { lv_area_t z; if (_lv_area_intersect(&z, &g_kk[i].a, &g_kk[j].a) && lv_area_get_width(&z) > 3 && lv_area_get_height(&z) > 3 && strcmp(g_kk[i].t, g_kk[j].t)) fprintf(stderr, "[kijk] %s OVERELKAAR '%.40s' en '%.40s' %dx%d op %d,%d\n", nm, g_kk[i].t, g_kk[j].t, lv_area_get_width(&z), lv_area_get_height(&z), z.x1, z.y1); }
++    fprintf(stderr, "[kijk] %s klaar %d teksten\n", nm, g_kkn);
++}
++
+ static void soak_advance(uint32_t ms) {          /* let idle time pass */
+     lv_tick_inc(ms);
+     lv_timer_handler();
+@@ -9076,6 +9128,7 @@ int main(int argc, char ** argv) {
      dd.hor_res  = DISP_HOR;
      dd.ver_res  = DISP_VER;
      lv_disp_drv_register(&dd);
@@ -236091,7 +236301,7 @@ index b404557..b7bed9f 100644
      ui_theme_install();
  
      static lv_indev_drv_t id;
-@@ -9319,7 +9328,7 @@ int main(int argc, char ** argv) {
+@@ -9319,7 +9372,7 @@ int main(int argc, char ** argv) {
                  "</notifications></u:UpdateDataSet></action>");
          }
          int secs = (argc > 2) ? atoi(argv[2]) : 600;
@@ -236100,7 +236310,7 @@ index b404557..b7bed9f 100644
          return 0;
      }
      /* Client mode against a running master: `toonui-sim clientlink <master> [seconds]`.
-@@ -11048,7 +11057,8 @@ int main(int argc, char ** argv) {
+@@ -11048,7 +11101,8 @@ int main(int argc, char ** argv) {
          }
      }
      lv_obj_t * scr = fn();
@@ -236110,7 +236320,7 @@ index b404557..b7bed9f 100644
      else scr = lv_scr_act();       /* SCR_SELF_PUSH (ha_picker): fn pushed itself */
      pump(150);
      /* SIM_CHANGELOG=<file>: the update modal with that text as the release
-@@ -11191,6 +11201,21 @@ int main(int argc, char ** argv) {
+@@ -11191,6 +11245,21 @@ int main(int argc, char ** argv) {
              }
              continue;
          }
@@ -236132,9 +236342,15 @@ index b404557..b7bed9f 100644
          /* "film:<prefix>:<n>": n pictures, 30 ms apart in real time (the Toon's frame period), prefixNNN.ppm:
           * to look at an animation frame by frame (thermo_ring.c's swap) */
          if (!strncmp(argv[a], "film:", 5)) {
-@@ -11219,8 +11244,25 @@ int main(int argc, char ** argv) {
+@@ -11218,9 +11287,31 @@ int main(int argc, char ** argv) {
+             }
              continue;
          }
++        if (!strncmp(argv[a], "land:", 5)) { settings.wx_background = atoi(argv[a] + 5) & 1; settings.home_light_mode = atoi(argv[a] + 5) >> 1 & 1; ui_refresh_home(); continue; }      /* the landscape off (bit 0) or the light theme (bit 1): the main screen is made anew */
++        if (!strncmp(argv[a], "app:", 4)) { extern const char * uz_app_open(int i); int i = atoi(argv[a] + 4); const char * n = uz_app_open(i); fprintf(stderr, "[app] %d %s\n", i, n); continue; }
++        if (!strncmp(argv[a], "kijk:", 5)) { sim_kijk(argv[a] + 5); continue; }
++        if (!strncmp(argv[a], "ppm:", 4)) { dump_ppm(argv[a] + 4); continue; }
++        if (!strncmp(argv[a], "stand:", 6)) { sim_stand(argv[a] + 6); continue; }
          /* "wait:<ms>": keep the UI running that long (background fetches) */
 +        /* SIM_DT=-16: the whole mock forecast that much warmer or colder (for the pictures of other seasons) */
 +        { static int dt; if (!dt && getenv("SIM_DT")) { dt = 1; float d = (float)atof(getenv("SIM_DT")); weather_state.current_temp += d; weather_state.feel_temp += d - 2; for (int i = 0; i < weather_state.hour_count; i++) weather_state.hours[i].temperature += d; for (int i = 0; i < weather_state.day_count; i++) { weather_state.days[i].min_temp += d; weather_state.days[i].max_temp += d; for (int k = 0; k < weather_state.days[i].hour_count; k++) weather_state.days[i].hours[k].temperature += d; } } }
@@ -236272,7 +236488,7 @@ index 0000000..3f0d9a9
 +}
 diff --git a/lvgl_ui_recovered/src/sluip.inc b/lvgl_ui_recovered/src/sluip.inc
 new file mode 100644
-index 0000000..672a06b
+index 0000000..408ea88
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/sluip.inc
 @@ -0,0 +1,95 @@
@@ -236365,7 +236581,7 @@ index 0000000..672a06b
 +        if (w) { float f = cl01(logf(w / 20.0f) / logf(20.0f)); lv_obj_t * k = card(o, 48 + (int)(f * 400) - 3, 205, 28, 28, 14, 0xffffff, 255); (void)k; } }
 +    pn_lbl(o, &pn_text, PC_SOFT, 48, 272, g_nwn > 1 ? "De laatste nachten" : "Elke nacht komt er een staafje bij"); { int d = g_nwn > 1 ? g_nac[0].w - g_nac[g_nwn - 1].w : 0; if (d >= 5) { snprintf(b, sizeof b, "%d W minder dan in het begin", d); pn_lbl(o, &pn_text, 0x9dffc4, 48, 298, b); } } sl_bars(o); lv_obj_set_y(lv_obj_get_child(o, (int32_t)lv_obj_get_child_cnt(o) - 1), 336);
 +    pn_lbl(o, &pn_text, PC_SOFT, 540, 6, "Gevonden sluipers"); int sum = 0, all = 0;
-+    for (int i = 0; i < g_sln && i < 6; i++) { int k = g_sln > 6 ? g_sln - 6 + i : i, y = 38 + i * 62; if (g_sl[k].off) sum += g_sl[k].w; all += g_sl[k].w; lv_obj_t * z = pn_zone(o, 532, y, 448, 56, sl_flip, k); lv_obj_set_style_radius(z, 20, 0); lv_obj_set_style_bg_color(z, lv_color_white(), 0); lv_obj_set_style_bg_opa(z, 24, 0); lv_obj_t * c = card(z, 14, 14, 28, 28, 14, 0x9dffc4, g_sl[k].off ? 255 : 40); if (g_sl[k].off) lv_obj_center(pn_lbl(c, &pn_ic24, 0x0b2a22, 0, 0, "\xEE\x86\x82")); l = app_txt(z, &pn_title, PC_TXT, 56, 9, 200, 0); lv_label_set_text(l, g_sl[k].n); snprintf(b, sizeof b, "%d W", g_sl[k].w); l = app_txt(z, &pn_text, PC_SOFT, 250, 15, 80, 1); lv_label_set_text(l, b); snprintf(b, sizeof b, "€ %.0f", sl_year(g_sl[k].w)); l = app_txt(z, &pn_title, g_sl[k].off ? 0x9dffc4 : 0xffd98a, 330, 9, 100, 1); lv_label_set_text(l, b); }
++    for (int i = 0; i < g_sln && i < 6; i++) { int k = g_sln > 6 ? g_sln - 6 + i : i, y = 38 + i * 62; if (g_sl[k].off) sum += g_sl[k].w; all += g_sl[k].w; lv_obj_t * z = pn_zone(o, 532, y, 448, 56, sl_flip, k); lv_obj_set_style_radius(z, 20, 0); lv_obj_set_style_bg_color(z, lv_color_white(), 0); lv_obj_set_style_bg_opa(z, 24, 0); lv_obj_t * c = card(z, 14, 14, 28, 28, 14, 0x9dffc4, g_sl[k].off ? 255 : 40); if (g_sl[k].off) lv_obj_center(pn_lbl(c, &pn_ic24, 0x0b2a22, 0, 0, "\xEE\x86\x82")); l = app_txt(z, &pn_title, PC_TXT, 56, 9, 200, 0); lv_label_set_text(l, g_sl[k].n); snprintf(b, sizeof b, "%d W", g_sl[k].w); l = app_txt(z, &pn_text, PC_SOFT, 236, 15, 80, 1); lv_label_set_text(l, b); snprintf(b, sizeof b, "€ %.0f", sl_year(g_sl[k].w)); l = app_txt(z, &pn_title, g_sl[k].off ? 0x9dffc4 : 0xffd98a, 330, 9, 100, 1); lv_label_set_text(l, b); }
 +    if (!g_sln) { l = lv_label_create(o); lv_obj_set_style_text_font(l, &pn_title, 0); lv_obj_set_style_text_color(l, lv_color_white(), 0); lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP); lv_obj_set_width(l, 430); lv_obj_set_pos(l, 540, 44); lv_label_set_text(l, "Loop een rondje door het huis. Trek een stekker eruit en ik vertel je meteen wat die per jaar kost."); }
 +    else { if (sum) snprintf(b, sizeof b, "Uit: € %.0f per jaar bespaard", sl_year(sum)); else snprintf(b, sizeof b, "Tik op wat je hebt uitgezet"); l = app_txt(o, &pn_text, 0x9dffc4, 540, 420, 440, 0); lv_label_set_text(l, b); }
 +    { lv_obj_t * p = pill(o, 540, 448, 438, 54, "Zoek een sluiper", sl_go, 1); chip_on(p, 1); }
@@ -236373,10 +236589,10 @@ index 0000000..672a06b
 +static void sluip_open(void) { if (g_su.r) return; g_su.r = app_scr("Sluipverbruik", sl_del); sl_build(0); g_su.tm = lv_timer_create(sl_tick, 1000, NULL); ui_push_owned(g_su.r); }
 diff --git a/lvgl_ui_recovered/src/snel.inc b/lvgl_ui_recovered/src/snel.inc
 new file mode 100644
-index 0000000..fbca2f9
+index 0000000..e757234
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/snel.inc
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,202 @@
 +/* snel.inc (part of wxbg.c): everything that is one pull away. A finger that comes down from the top edge brings a panel of
 + * frosted glass: the brightness, night, rest, a lamp, cleaning the glass, the lock for children, and the last messages. */
 +
@@ -236568,7 +236784,8 @@ index 0000000..fbca2f9
 +/* the finger let go before the panel was drawn: down it comes by itself */
 +static void pull_open(void * u) { (void)u; if (pull_may()) snel_open(1); }
 +static void snel_tap(lv_event_t * e);
-+static void hint_make(lv_obj_t * r) { memset(&g_hint, 0, sizeof g_hint); g_hint.bar = card(r, W / 2 - 36, 6, 72, 5, 2, 0xffffff, 120); lv_obj_t * z = g_hint.o = pn_zone(r, W / 2 - 90, 0, 180, 24, snel_tap, 0); lv_obj_set_style_radius(z, 12, 0); g_hint.dot = card(r, W / 2 + 46, 1, 18, 18, 9, 0xff6a5a, 255); g_hint.n = pn_lbl(g_hint.dot, &pn_small, PC_TXT, 0, 0, ""); lv_obj_center(g_hint.n); hint_show(); }
++static void hint_del(lv_event_t * e) { if (lv_event_get_target(e) == g_hint.o) memset(&g_hint, 0, sizeof g_hint); }      /* the main screen it stood on is gone; the next one may have none */
++static void hint_make(lv_obj_t * r) { memset(&g_hint, 0, sizeof g_hint); g_hint.bar = card(r, W / 2 - 36, 6, 72, 5, 2, 0xffffff, 120); lv_obj_t * z = g_hint.o = pn_zone(r, W / 2 - 90, 0, 180, 24, snel_tap, 0); lv_obj_add_event_cb(z, hint_del, LV_EVENT_DELETE, NULL); lv_obj_set_style_radius(z, 12, 0); g_hint.dot = card(r, W / 2 + 46, 1, 18, 18, 9, 0xff6a5a, 255); g_hint.n = pn_lbl(g_hint.dot, &pn_small, PC_TXT, 0, 0, ""); lv_obj_center(g_hint.n); hint_show(); }
 +static void snel_tap(lv_event_t * e) { (void)e; if (pull_may()) snel_open(0); }
 +static void wat_tick(void); static void start_tick(void);
 +static void snel_tick(void) {                      /* once a second */
@@ -236930,7 +237147,7 @@ index 0000000..38c043c
 +}
 diff --git a/lvgl_ui_recovered/src/tegels.inc b/lvgl_ui_recovered/src/tegels.inc
 new file mode 100644
-index 0000000..f721735
+index 0000000..775f087
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tegels.inc
 @@ -0,0 +1,67 @@
@@ -236948,8 +237165,8 @@ index 0000000..f721735
 +/* what an app has to say in two lines; 0 = nothing now, then its name is there */
 +static int tg_zeg(int app, char * v, size_t n, char * t, size_t m) {
 +    static const struct { const char * f; int r; } K[] = { { "energie", R_STROOM }, { "klimaat", R_LUCHT }, { "ketel", R_KETEL }, { "vertrek", R_BUS }, { "aftel", R_AFVAL }, { "radar", R_REGEN }, { "ballon", R_AFTEL }, { "nieuws", R_NIEUWS }, { "kosten", R_KOST }, { "sluip", R_NACHT }, { "agenda", R_AGENDA }, { "voetbal", R_VOETBAL }, { "eten", R_ETEN }, { "vandaag", R_MORGEN } }; const char * f = AP[app].f; v[0] = t[0] = 0;
-+    if (!strcmp(f, "weer")) { if (weather_state.current_temp < -60 || weather_state.day_count < 1) return 0; snprintf(v, n, "%.0f°", (double)weather_state.current_temp); snprintf(t, m, "%s", weather_state.current_desc); return 1; }
-+    if (!strcmp(f, "verwarming")) { snprintf(v, n, "%.1f°", (double)toon_state.indoor_temp); km_komma(v); snprintf(t, m, "ingesteld %.1f°", (double)toon_state.setpoint); km_komma(t); return 1; }
++    if (!strcmp(f, "weer")) { if (!wx_heeft() || weather_state.current_temp < -60 || weather_state.day_count < 1) return 0; snprintf(v, n, "%d°", t1(weather_state.current_temp)); snprintf(t, m, "%s", weather_state.current_desc); return 1; }
++    if (!strcmp(f, "verwarming")) { if (toon_state.indoor_temp == 0) return 0; snprintf(v, n, "%.1f°", (double)toon_state.indoor_temp); km_komma(v); snprintf(t, m, "ingesteld %.1f°", (double)toon_state.setpoint); km_komma(t); return 1; }
 +    if (!strcmp(f, "kamers")) { if (hl_stand() != HLS_OK) return 0; hk_som s; hl_lock(); hk_kamer(hl_huis(), -1, &s); hl_unlock(); if (s.aan) snprintf(v, n, s.aan == 1 ? "1 lamp" : "%d lampen", s.aan); else snprintf(v, n, "Alles uit"); snprintf(t, m, s.aan ? "aan in huis" : "in huis"); return 1; }
 +    if (!strcmp(f, "budget")) return mb_tegel(v, n, t, m); if (!strcmp(f, "pakket")) return pz_tegel(v, n, t, m);
 +    if (!strcmp(f, "boodschap")) { int k = ap_count(app); if (!k) return 0; snprintf(v, n, "%d", k); snprintf(t, m, k == 1 ? "boodschap" : "boodschappen"); return 1; }
@@ -237003,7 +237220,7 @@ index 0000000..f721735
 +static void tg_write(FILE * f) { for (int i = 0; i < TG_N; i++) if (tg_is(i)) fprintf(f, "tegel=%s,%d,%d,%d,%d,%d\n", AP[g_tg[i].app - 1].f, g_tg[i].x, g_tg[i].y, g_tg[i].w, g_tg[i].h, g_tg[i].vorm); }
 diff --git a/lvgl_ui_recovered/src/teken.inc b/lvgl_ui_recovered/src/teken.inc
 new file mode 100644
-index 0000000..6987b56
+index 0000000..a913944
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/teken.inc
 @@ -0,0 +1,122 @@
@@ -237127,11 +237344,11 @@ index 0000000..6987b56
 +    if (v) for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) { int fx = x * (TB_W - 1) * 16 / FW, fy = y * (TB_H - 1) * 16 / FH, X = fx >> 4, Y = fy >> 4, a = fx & 15, c = fy & 15; uint32_t p00 = from565(v[Y * TB_W + X]), p10 = from565(v[Y * TB_W + X + 1]), p01 = from565(v[(Y + 1) * TB_W + X]), p11 = from565(v[(Y + 1) * TB_W + X + 1]), o = 0xff000000u; for (int k = 0; k < 24; k += 8) { int q = ((int)(p00 >> k & 255) * (16 - a) + (int)(p10 >> k & 255) * a) * (16 - c) + ((int)(p01 >> k & 255) * (16 - a) + (int)(p11 >> k & 255) * a) * c; o |= (uint32_t)((q >> 8) * 218 >> 8) << k; } s->p[(FY + y) * W + FX + x] = o; }
 +    free(v); static const char * const DAG[7] = { "Zondag", "Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag" }, * const MN[12] = { "januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december" };
 +    snprintf(b, sizeof b, "%02d:%02d", m.tm_hour, m.tm_min); text_px(s, &pn_klok2, b, 738, 206, 0xffffff, 0.94f); text_px(s, &pn_title, DAG[m.tm_wday], 744, 296, 0xdbe5ef, 0.9f); snprintf(b, sizeof b, "%d %s", m.tm_mday, MN[m.tm_mon]); text_px(s, &pn_text, b, 745, 336, 0xb4c0d0, 0.9f);
-+    int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in > 0) { snprintf(b, sizeof b, "%d,%d", in / 10, in % 10); int x = text_px(s, &pn_title, b, 744, 394, 0xffffff, 0.9f); glyph(s, &pn_title, 0xB0, (float)x, 394, 0xffffff, 0.9f); text_px(s, &pn_text, "binnen", x + 20.0f, 401, 0xb4c0d0, 0.9f); }
++    int in = t10(toon_state.indoor_temp); if (in) { snprintf(b, sizeof b, "%s%d,%d", T10(in)); int x = text_px(s, &pn_title, b, 744, 394, 0xffffff, 0.9f); glyph(s, &pn_title, 0xB0, (float)x, 394, 0xffffff, 0.9f); text_px(s, &pn_text, "binnen", x + 20.0f, 401, 0xb4c0d0, 0.9f); }
 +}
 diff --git a/lvgl_ui_recovered/src/telefoon.inc b/lvgl_ui_recovered/src/telefoon.inc
 new file mode 100644
-index 0000000..8727d32
+index 0000000..bb29e6b
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/telefoon.inc
 @@ -0,0 +1,75 @@
@@ -237208,8 +237425,8 @@ index 0000000..8727d32
 +    else { snprintf(b, sizeof b, "Op deze Toon past hij niet: er is %ld MB vrij, en er is %ld MB nodig. De pagina voor briefjes en foto's werkt wel.", vrij, te_nodig()); a11_wrap(o, &pn_small, 0xffd98a, 50, 346, 560, b); pill(o, 48, 412, 300, 50, "Briefjes en foto's", te_brief, 0); }
 +}
 +static void telefoon_open(void) { if (g_te.r) return; if (!g_tegezien) { g_tegezien = 1; cfg_save(); } g_te.r = app_scr("Telefoon", te_del); te_vraag(); te_fill(); g_te.tm = lv_timer_create(te_tick, 700, NULL); ui_push_owned(g_te.r); }
-+static int te_line(const char * l) { int v; if (sscanf(l, "telefoon=%d", &v) != 1) return 0; g_tegezien = v != 0; return 1; }
-+static void te_write(FILE * f) { fprintf(f, "telefoon=%d\n", g_tegezien); }
++static int te_line(const char * l) { int v; if (mk_line(l)) return 1; if (sscanf(l, "telefoon=%d", &v) != 1) return 0; g_tegezien = v != 0; return 1; }
++static void te_write(FILE * f) { mk_write(f); fprintf(f, "telefoon=%d\n", g_tegezien); }
 diff --git a/lvgl_ui_recovered/src/theme.h b/lvgl_ui_recovered/src/theme.h
 index 12da8ef..a46da77 100644
 --- a/lvgl_ui_recovered/src/theme.h
@@ -237225,10 +237442,10 @@ index 12da8ef..a46da77 100644
        0x1e2838, 0x687c94, 0x8898aa, 0xc8d4e2, 0xd97706, 0x1d4ed8, 0xd0d8e2 },
 diff --git a/lvgl_ui_recovered/src/thuis_page.h b/lvgl_ui_recovered/src/thuis_page.h
 new file mode 100644
-index 0000000..a3abbef
+index 0000000..ad05918
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/thuis_page.h
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,25 @@
 +/* The page a phone gets: http://<toon>:10081/thuis . A note for the main screen and the shopping list. */
 +static const char THUIS_PAGE[] =
 +"<!doctype html><html lang=nl><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name=theme-color content='#0b1233'><title>Thuis</title><style>"
@@ -237236,8 +237453,9 @@ index 0000000..a3abbef
 +"main{max-width:560px;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 20px 60px}header{display:flex;justify-content:space-between;align-items:baseline}h1{font-weight:200;font-size:40px;margin:0}header b{font-weight:300;font-size:30px}h2{font-weight:400;font-size:20px;margin:34px 0 12px}"
 +".c{background:#ffffff17;border:1px solid #ffffff2e;border-radius:26px;padding:16px;backdrop-filter:blur(14px)}form{display:flex;gap:10px}input{flex:1;min-width:0;background:#0006;border:1px solid #ffffff30;border-radius:18px;color:#fff;font:inherit;padding:13px 16px;outline:0}input:focus{border-color:#fff}input::placeholder{color:#c3cfe6}"
 +"button{font:inherit;border:0;border-radius:18px;padding:13px 18px;background:#fff;color:#15233a;cursor:pointer}button:active{transform:scale(.96)}#n{margin:0 0 12px;color:#ffe27a;font-size:20px;min-height:0}#n:empty{display:none}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px;margin-bottom:14px}"
-+".g button{padding:12px 4px;font-size:15px;border-radius:16px;background:#ffffff17;color:#fff;border:1px solid #ffffff2e;overflow:hidden;text-overflow:ellipsis}.g button.a{background:#fff;color:#15233a}.r{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#d3dcee}.r button,#w{background:#ffffff17;color:#fff;border:1px solid #ffffff2e}#w{margin-top:10px;width:100%}#w[hidden]{display:none}.b{display:block;text-align:center;background:#fff;color:#15233a;border-radius:18px;padding:13px;cursor:pointer}.p{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}.p:empty{display:none}a{display:block;text-align:center;margin-top:30px;color:#c3cfe6}.p div{position:relative;aspect-ratio:128/75;border-radius:14px;overflow:hidden;background:#0004}.p img{width:100%;height:100%;object-fit:cover;display:block}.p button{position:absolute;right:5px;top:5px;width:30px;height:30px;padding:0;border-radius:15px;background:#000a;color:#fff}</style></head><body><main>"
++".g button{padding:12px 4px;font-size:15px;border-radius:16px;background:#ffffff17;color:#fff;border:1px solid #ffffff2e;overflow:hidden;text-overflow:ellipsis}.g button.a{background:#fff;color:#15233a}.r{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#d3dcee}.r button,#w{background:#ffffff17;color:#fff;border:1px solid #ffffff2e}#w{margin-top:10px;width:100%}#w[hidden]{display:none}.b{display:block;text-align:center;background:#fff;color:#15233a;border-radius:18px;padding:13px;cursor:pointer}.p{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}.p:empty{display:none}a{display:block;text-align:center;margin-top:30px;color:#c3cfe6}.p div{position:relative;aspect-ratio:128/75;border-radius:14px;overflow:hidden;background:#0004}.p img{width:100%;height:100%;object-fit:cover;display:block}#sc{display:block;width:100%;aspect-ratio:128/75;border-radius:16px;background:#0006;touch-action:none;cursor:pointer}#sv[hidden]{display:none}#sp{margin:0;color:#d3dcee}#sv p{margin:10px 2px 0;font-size:15px;color:#d3dcee}#sv:fullscreen{background:#000;display:grid;place-items:center}#sv:fullscreen #sc{width:auto;max-width:100vw;max-height:100vh;border-radius:0}#sv:fullscreen .r,#sv:fullscreen p{display:none}.p button{position:absolute;right:5px;top:5px;width:30px;height:30px;padding:0;border-radius:15px;background:#000a;color:#fff}</style></head><body><main>"
 +"<header><h1>Thuis</h1><b id=t></b></header><h2>Briefje op de Toon</h2><div class=c><p id=n></p><form id=f><input id=i maxlength=44 placeholder='Schrijf iets liefs' autocomplete=off><button>Stuur</button></form><button id=w hidden>Briefje weghalen</button></div>"
++"<h2>Het scherm van je Toon</h2><div class=c><p id=sp></p><div id=sv hidden><canvas id=sc width=512 height=300></canvas><p id=su></p><div class=r><button id=sg>Groot</button><button id=sb>Stoppen</button></div></div><button id=sk hidden style='width:100%;margin-top:12px'>Kijk mee</button></div>"
 +"<h2>Foto's op de Toon</h2><div class=c><div class=p id=p></div><label class=b><input id=u type=file accept='image/*' multiple hidden><span id=us>Foto's kiezen</span></label></div>"
 +"<h2>Boodschappen</h2><div class=c><div class=g id=g></div><form id=e><input id=o maxlength=18 placeholder='Iets anders' autocomplete=off><button>Erbij</button></form><div class=r><span id=k></span><button id=l>Lijst leeg</button></div></div><h2>Wat er gebeurde</h2><div class=c id=m></div><h2>Hoe heet je?</h2><div class=c><form id=q><input id=z maxlength=22 placeholder='Dan groet de Toon je' autocomplete=off><button>Bewaar</button></form></div><a href='/'>Thermostaat bedienen</a></main><script>"
 +"const $=i=>document.getElementById(i);let D;async function go(k,v){try{await fetch('/thuis',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'k='+k+'&v='+encodeURIComponent(v)});setTimeout(load,1300)}catch(e){}}"
@@ -237246,10 +237464,16 @@ index 0000000..a3abbef
 +"async function klein(f){const b=await createImageBitmap(f),c=document.createElement('canvas');c.width=1024;c.height=600;const s=Math.max(1024/b.width,600/b.height),w=b.width*s,h=b.height*s;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,(1024-w)/2,(600-h)*.35,w,h);return new Promise(r=>c.toBlob(r,'image/jpeg',.84))}"
 +"$('u').onchange=async e=>{const l=[...e.target.files];let n=0,m='';for(const f of l){$('us').textContent='Bezig, '+(++n)+' van '+l.length;try{const r=await fetch('/thuis/foto',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:await klein(f)});if(r.status==507){m='Er passen 24 foto\\'s op de Toon';break}if(!r.ok)m='Een foto lukte niet'}catch(x){m='Een foto lukte niet'}}e.target.value='';$('us').textContent=m||'Foto\\'s kiezen';load()};"
 +"function meld(){const m=$('m');m.textContent='';(D.ml||[]).forEach(a=>{const d=document.createElement('div'),s=document.createElement('small');d.style.padding='6px 0';s.textContent=a[0]+' \u00a0';s.style.opacity=.65;d.append(s,a[1]);m.append(d)});if(!D.ml||!D.ml.length)m.textContent='Alles rustig in huis.';$('z').value=D.nm||''}"
-+"async function load(){try{D=await(await fetch('/thuis.json')).json();draw();fotos();meld()}catch(e){}}$('q').onsubmit=e=>{e.preventDefault();D.nm=$('z').value.trim();$('z').blur();go('naam',D.nm)};$('f').onsubmit=e=>{e.preventDefault();const v=$('i').value.trim();if(!v)return;D.note=v;$('i').value='';draw();go('note',v)};$('w').onclick=()=>{D.note='';draw();go('note','')};$('e').onsubmit=e=>{e.preventDefault();const v=$('o').value.trim();if(!v)return;const j=D.own.indexOf('');if(j<0){alert('Er passen vier eigen dingen bij.');return}D.own[j]=v;$('o').value='';draw();go('own',v)};$('l').onclick=()=>{if(confirm('Hele lijst leegmaken?'))go('leeg','')};load();setInterval(()=>{if(!document.hidden&&document.activeElement.tagName!='INPUT')load()},8000)</script></body></html>";
++"let MA=0,MZ=0,MT=0,MB=0;const sc=$('sc'),cx=sc.getContext('2d');"
++"function mee(){const m=D.mee;$('sp').textContent=m<0?'Meekijken kan pas als deze pagina een wachtwoord heeft. Zet op de Toon Inloggen vereist aan.':m?'':'Zie hier wat er op je Toon staat, en tik erop. Zet het aan op de Toon: Apps, Telefoon, Briefjes en foto\\'s.';$('sp').hidden=m>0;$('sk').hidden=!(m>0)||MA;if(!(m>0))stop();$('su').textContent=m==2?'Tik, veeg of hou vast, net als op de Toon zelf.':'Je kijkt alleen mee.'}"
++"function stop(t){MA=0;$('sv').hidden=true;if(D)$('sk').hidden=!(D.mee>0);if(document.fullscreenElement)document.exitFullscreen()}"
++"async function beeld(){if(!MA)return;if(document.hidden){setTimeout(beeld,800);return}if(Date.now()-MT>3e5){stop();return}let w=700;try{const r=await fetch('/thuis/scherm?z='+MZ);if(r.status==200){const b=await r.arrayBuffer(),v=new DataView(b),W=v.getUint16(4,true),H=v.getUint16(6,true);if(b.byteLength>=12+W*H*2){MZ=v.getUint32(8,true);if(sc.width!=W||sc.height!=H){sc.width=W;sc.height=H}const im=cx.createImageData(W,H),d=new Uint32Array(im.data.buffer),p=new Uint16Array(b,12,W*H);for(let i=0;i<p.length;i++){const c=p[i],r5=c>>11,g=c>>5&63,l=c&31;d[i]=4278190080|(l<<3|l>>2)<<16|(g<<2|g>>4)<<8|(r5<<3|r5>>2)}cx.putImageData(im,0,0);let uit=1;for(let i=0;i<p.length&&uit;i+=97)if(p[i])uit=0;$('su').textContent=uit?D.mee==2?'Het scherm staat uit. Tik erop om het aan te zetten.':'Het scherm staat uit.':D.mee==2?'Tik, veeg of hou vast, net als op de Toon zelf.':'Je kijkt alleen mee.'}w=150}else if(r.status==204)w=400;else if(r.status==403){load();stop();return}}catch(e){w=2000}if(Date.now()-MB<1500)w=60;setTimeout(beeld,w)}"
++"$('sk').onclick=()=>{if(MA)return;MA=1;MZ=0;MT=Date.now();$('sv').hidden=false;$('sk').hidden=true;beeld()};$('sb').onclick=()=>stop();$('sg').onclick=()=>{const v=$('sv');if(v.requestFullscreen)v.requestFullscreen().catch(()=>{});else{sc.scrollIntoView()}};"
++"let P0=null;const pt=e=>{const r=sc.getBoundingClientRect(),q=(v,m)=>Math.max(0,Math.min(m-1,Math.round(v)));return[q((e.clientX-r.left)/r.width*1024,1024),q((e.clientY-r.top)/r.height*600,600)]};sc.onpointerdown=e=>{if(D.mee!=2)return;e.preventDefault();sc.setPointerCapture(e.pointerId);P0=[...pt(e),performance.now()]};sc.onpointercancel=()=>{P0=null};sc.onpointerup=async e=>{if(!P0)return;const a=P0,b=pt(e);P0=null;MT=MB=Date.now();const n=Math.hypot(b[0]-a[0],b[1]-a[1])<14;try{await fetch('/thuis',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'k=tik&v='+encodeURIComponent([a[0],a[1],n?a[0]:b[0],n?a[1]:b[1],Math.round(Math.min(5000,performance.now()-a[2]))].join(' '))})}catch(x){}};"
++"async function load(){try{D=await(await fetch('/thuis.json')).json();draw();mee();fotos();meld()}catch(e){}}$('q').onsubmit=e=>{e.preventDefault();D.nm=$('z').value.trim();$('z').blur();go('naam',D.nm)};$('f').onsubmit=e=>{e.preventDefault();const v=$('i').value.trim();if(!v)return;D.note=v;$('i').value='';draw();go('note',v)};$('w').onclick=()=>{D.note='';draw();go('note','')};$('e').onsubmit=e=>{e.preventDefault();const v=$('o').value.trim();if(!v)return;const j=D.own.indexOf('');if(j<0){alert('Er passen vier eigen dingen bij.');return}D.own[j]=v;$('o').value='';draw();go('own',v)};$('l').onclick=()=>{if(confirm('Hele lijst leegmaken?'))go('leeg','')};load();setInterval(()=>{if(!document.hidden&&document.activeElement.tagName!='INPUT')load()},8000)</script></body></html>";
 diff --git a/lvgl_ui_recovered/src/tijd.inc b/lvgl_ui_recovered/src/tijd.inc
 new file mode 100644
-index 0000000..9aa9d66
+index 0000000..bad1c01
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tijd.inc
 @@ -0,0 +1,37 @@
@@ -237257,7 +237481,7 @@ index 0000000..9aa9d66
 +static struct { lv_obj_t * o; lv_img_dsc_t d; lv_timer_t * t; int n; } g_vk;
 +static void vk_del(lv_event_t * e) { (void)e; if (g_vk.t) lv_timer_del(g_vk.t); free((void *)g_vk.d.data); memset(&g_vk, 0, sizeof g_vk); }
 +static void vk_step(lv_timer_t * t) {
-+    const int N = 34, REST = 60; if (!g_vk.o) { lv_timer_del(t); return; } int in = (int)(toon_state.indoor_temp * 10 + 0.5f), sp = (int)(toon_state.setpoint * 10 + 0.5f), heat = toon_state.burner_on || boxtalk_preheat_shown();
++    const int N = 34, REST = 60; if (!g_vk.o) { lv_timer_del(t); return; } int in = t10(toon_state.indoor_temp), sp = (int)(toon_state.setpoint * 10 + 0.5f), heat = toon_state.burner_on || boxtalk_preheat_shown();
 +    if (!heat || !fx_on() || g_fxm < 2 || sp <= in || g_turn || !obj_showing(g_vk.o)) { if (lv_obj_get_style_img_opa(g_vk.o, 0)) lv_obj_set_style_img_opa(g_vk.o, 0, 0); g_vk.n = 0; lv_timer_pause(t); return; }
 +    int n = g_vk.n++ % (N + REST); if (n > N) return; if (n == N) { lv_obj_set_style_img_opa(g_vk.o, 0, 0); return; } int from = in < SP_LO ? SP_LO : in; if (sp - from < 14) from = sp - 14; float u = ease_io((float)n / N), a = ring_ang(from + (sp - from) * u), o = cl01(n / 6.0f) * cl01((N - n) / 6.0f);
 +    lv_obj_set_pos(g_vk.o, (lv_coord_t)(RING_X + cosf(a) * (RING_R - 8) - 22), (lv_coord_t)(RING_Y + sinf(a) * (RING_R - 8) - 22)); lv_obj_set_style_img_opa(g_vk.o, (lv_opa_t)(255 * o), 0);
@@ -237453,7 +237677,7 @@ index d8af779..5ed72c2 100644
  }
 diff --git a/lvgl_ui_recovered/src/tip.inc b/lvgl_ui_recovered/src/tip.inc
 new file mode 100644
-index 0000000..0bb297b
+index 0000000..2864fee
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/tip.inc
 @@ -0,0 +1,179 @@
@@ -237545,7 +237769,7 @@ index 0000000..0bb297b
 +    { const int uv = h >= 8 && h < 23 ? uz_ready() : 0; if (uv && TIP(TP_UZ, "\xEE\x86\x82", 0x9dffc4, update_open)) { snprintf(o->v, sizeof o->v, "Er is een nieuwe versie"); snprintf(o->t, sizeof o->t, "Tik om te zien wat er nieuw is"); return 1; } }
 +    if (ket_low(ket_get()) && TIP(TP_DRUK, "\xEE\x88\x90", 0x9fd4ff, ketel_open)) { snprintf(o->v, sizeof o->v, "Vul de ketel bij"); snprintf(o->t, sizeof o->t, "De waterdruk is te laag"); return 1; }
 +    { static weather_state_t w2; char z[80] = "", nm[32] = ""; if (g_roep[0]) snprintf(nm, sizeof nm, ", %s", g_roep); weather_get_snapshot(&w2);
-+      if (g_groet) { if (g_mo.thuis > now && TIP(TP_WELKOM, I_HOUSE, C_ACC, vandaag_open)) { long wa = warm_at(); int in = (int)(toon_state.indoor_temp * 10 + 0.5f); snprintf(o->v, sizeof o->v, "Welkom thuis%s", nm); if (wa) { time_t q = wa; struct tm k; localtime_r(&q, &k); snprintf(o->t, sizeof o->t, "Nu %d,%d°, warm om %d:%02d", in / 10, in % 10, k.tm_hour, k.tm_min); } else snprintf(o->t, sizeof o->t, "Het is %d,%d° in huis", in / 10, in % 10); return 1; }
++      if (g_groet) { if (g_mo.thuis > now && TIP(TP_WELKOM, I_HOUSE, C_ACC, vandaag_open)) { long wa = warm_at(); int in = t10(toon_state.indoor_temp); snprintf(o->v, sizeof o->v, "Welkom thuis%s", nm); if (wa) { time_t q = wa; struct tm k; localtime_r(&q, &k); snprintf(o->t, sizeof o->t, "Nu %s%d,%d°, warm om %d:%02d", T10(in), k.tm_hour, k.tm_min); } else snprintf(o->t, sizeof o->t, "Het is %s%d,%d° in huis", T10(in)); return 1; }
 +      if (g_mo.bed > now && w2.day_count > 1 && TIP(TP_TRUSTEN, I_MOON, 0xc3d4ff, vandaag_open)) { const weather_day_t * d = &w2.days[h < 4 ? 0 : 1]; snprintf(o->v, sizeof o->v, "Welterusten%s", nm); snprintf(o->t, sizeof o->t, "Morgen %s", dag_zin(d, z, sizeof z)); return 1; }
 +      if (g_mo.ochtend > now && w2.day_count > 0 && TIP(TP_OCHTEND, I_SUN, C_ACC, vandaag_open)) { snprintf(o->v, sizeof o->v, "Goedemorgen%s", nm); snprintf(o->t, sizeof o->t, "Vandaag %s", dag_zin(&w2.days[0], z, sizeof z)); return 1; } } }
 +    { waste_pickup_t wp; char when[32]; if (waste_state.connected && waste_next_n_windowed(2, &wp, 1) > 0) { waste_when_text(wp.date, when, sizeof when); int mo = when[0] == 'M' || when[0] == 'm'; if (((mo && h >= 16) || (!mo && h < 9)) && TIP(TP_AFVAL, I_TRASH, 0xb9f0b0, kalender_open)) { snprintf(o->v, sizeof o->v, mo ? "Container naar buiten" : "Afval vandaag"); snprintf(o->t, sizeof o->t, mo ? "Morgen: %.60s" : "%.60s, staat het al buiten?", wp.labels); return 1; } } }
@@ -237598,7 +237822,7 @@ index 0000000..0bb297b
 +        case 1: if (a > 0 && b > 0 && c > 0 && d > 0) { int l = (d - c) - (b - a); if (l) { snprintf(o, n, l > 0 ? "Morgen is het %d %s langer licht" : "Morgen is het %d %s korter licht", abs(l), abs(l) == 1 ? "minuut" : "minuten"); return; } } break;
 +        case 2: if (next_day(w, sizeof w, &k) && k > 1 && k < 40) { snprintf(o, n, "Nog %d nachtjes tot %.60s", k, w); return; } break;
 +        case 3: { double tf = 14.765 - age; if (tf < 0) tf += 29.53; if (tf < 4) { if (tf < 1) snprintf(o, n, "Het is vannacht volle maan"); else snprintf(o, n, "Over %d %s volle maan", (int)(tf + 0.5), (int)(tf + 0.5) == 1 ? "dag" : "dagen"); return; } break; }
-+        default: { int in = (int)(toon_state.indoor_temp * 10 + 0.5f); if (in > 0) { snprintf(o, n, "Alles rustig in huis"); return; } }
++        default: { int in = t10(toon_state.indoor_temp); if (in) { snprintf(o, n, "Alles rustig in huis"); return; } }
 +    }
 +    snprintf(o, n, "Hou je vinger op de lijn onderaan");
 +}
@@ -238466,14 +238690,14 @@ index 0000000..7f1af79
 +;
 diff --git a/lvgl_ui_recovered/src/uz_versie.h b/lvgl_ui_recovered/src/uz_versie.h
 new file mode 100644
-index 0000000..a2ab9d6
+index 0000000..83e9bd0
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/uz_versie.h
 @@ -0,0 +1,4 @@
 +/* The number of this Uitzicht. nieuwe-versie.sh raises it; a release with a higher number is offered on the screen. */
-+#define UZ_VERSIE 9
++#define UZ_VERSIE 10
 +/* What people see. UZ_VERSIE only counts up, so that older Uitzicht versions (1 to 4) recognise it as newer. */
-+#define UZ_NAAM "9"
++#define UZ_NAAM "10"
 diff --git a/lvgl_ui_recovered/src/uzafval.js b/lvgl_ui_recovered/src/uzafval.js
 new file mode 100644
 index 0000000..c2af085
@@ -239023,6 +239247,46 @@ index 0000000..d788ddf
 +static long vr_brug(long d, int * len) { int w = vr_wday(d), n = 1; long q = w == 4 ? d + 1 : w == 2 ? d - 1 : 0, k; if (!q || vr_is(q)) return 0; for (k = q - 1; vr_rust(k); k--) n++; for (k = q + 1; vr_rust(k); k++) n++; *len = n; return q; }
 +/* the clock: the last Sunday of March goes forward (1), that of October back (-1) */
 +static int vr_klok(long d) { int y = 1970 + (int)(d / 365.2425); for (int q = y - 1; q <= y + 1; q++) { long a = dayno(q, 3, 31), b = dayno(q, 10, 31); a -= vr_wday(a); b -= vr_wday(b); if (d == a) return 1; if (d == b) return -1; } return 0; }
++#endif
+diff --git a/lvgl_ui_recovered/src/waak.inc b/lvgl_ui_recovered/src/waak.inc
+new file mode 100644
+index 0000000..384a95d
+--- /dev/null
++++ b/lvgl_ui_recovered/src/waak.inc
+@@ -0,0 +1,14 @@
++/* waak.inc (part of wxbg.c): on the watch. The power was gone, it freezes inside, the clock changes tonight. Once in a few minutes, from ml_tick. */
++#include "waak_hart.h"
++/* g_wkl (apps.inc): when the Toon last wrote something before this start; day_tick looks before its own first write */
++static void wk_tijd(char * o, size_t n, long t, long nu) { time_t q = t; struct tm a, b; localtime_r(&q, &a); q = nu; localtime_r(&q, &b); if (a.tm_yday == b.tm_yday && a.tm_year == b.tm_year) snprintf(o, n, "%d:%02d", a.tm_hour, a.tm_min); else snprintf(o, n, "%s %d:%02d", AG_WD[a.tm_wday], a.tm_hour, a.tm_min); }
++static void wk_meld(void) {
++    static int uit, kou; const long nu = (long)time(NULL); char b[110], v[32], t[32];
++    if (!uit) { double op = -1; FILE * f = fopen("/proc/uptime", "r"); if (f) { if (fscanf(f, "%lf", &op) != 1) op = -1; fclose(f); }
++#ifdef SIM
++        if (getenv("SIM_UIT")) { op = 120; g_wkl = nu - 120 - atol(getenv("SIM_UIT")); }
++#endif
++        uit = 1; const long g = wk_uit(g_wkl, (long)op, nu); if (g) { wk_tijd(v, sizeof v, g_wkl, nu); wk_tijd(t, sizeof t, nu - (long)op, nu); snprintf(b, sizeof b, g > 4 * 3600 ? "Van rond %s tot %s. Kijk ook even naar de vriezer" : "Van rond %s tot %s. Kijk ook even naar de klok van de oven", v, t); ml_add(ML_STROOM, "De Toon is uit geweest", b, 0); } }
++    if (wk_kou(toon_state.indoor_temp)) { if (++kou == 2) { snprintf(b, sizeof b, "Leidingen kunnen bevriezen. Zet de verwarming hoger"); snprintf(v, sizeof v, "Het is %s%d,%d° in huis", T10(t10(toon_state.indoor_temp))); ml_add(ML_TIP, v, b, 12); } if (kou > 720) kou = 0; } else kou = 0;
++    const int k = wk_klok((time_t)nu); if (k) ml_add(ML_TIP, k > 0 ? "Vannacht gaat de klok een uur vooruit" : "Vannacht gaat de klok een uur terug", k > 0 ? "De Toon doet het zelf. Je slaapt een uur korter" : "De Toon doet het zelf. Je slaapt een uur langer", 20);
++}
+diff --git a/lvgl_ui_recovered/src/waak_hart.h b/lvgl_ui_recovered/src/waak_hart.h
+new file mode 100644
+index 0000000..954fb67
+--- /dev/null
++++ b/lvgl_ui_recovered/src/waak_hart.h
+@@ -0,0 +1,14 @@
++/* waak_hart.h: three things the Toon can notice by itself, without any screen in it (tests/waak_test.c). */
++#ifndef WAAK_HART_H
++#define WAAK_HART_H
++#include <time.h>
++#include <math.h>
++#define WK_STAP 600                                /* so often the Toon writes down that it lives: pano_week.bin, every ten minutes */
++/* How long the Toon was off, in seconds, or 0. laatst: when it last wrote something; op: seconds since it started; nu: now.
++ * Only when it must have been off for five minutes at least: a restart by hand or for an update is no news. */
++static inline long wk_uit(long laatst, long op, long nu) { const long aan = nu - op; if (laatst < 1700000000L || op < 0 || nu < laatst || op > 900) return 0; const long g = aan - laatst; return g >= WK_STAP + 300 && g < 366 * 86400L ? g : 0; }
++/* The night that comes: 1 the clock goes an hour forward, -1 back, 0 nothing. From five in the afternoon. */
++static inline int wk_klok(time_t nu) { struct tm a, b; localtime_r(&nu, &a); if (a.tm_hour < 17) return 0; b = a; b.tm_mday++; b.tm_hour = 12; b.tm_min = b.tm_sec = 0; b.tm_isdst = -1; const time_t m = mktime(&b); localtime_r(&m, &b); return b.tm_gmtoff > a.tm_gmtoff ? 1 : b.tm_gmtoff < a.tm_gmtoff ? -1 : 0; }
++/* So cold inside that pipes are in danger. 0 is no reading; below -30 the sensor is broken */
++static inline int wk_kou(float t) { return isfinite(t) && t != 0 && t <= 4.0f && t > -30; }
 +#endif
 diff --git a/lvgl_ui_recovered/src/waste_providers.c b/lvgl_ui_recovered/src/waste_providers.c
 index 6dba186..c6eeb7f 100644
@@ -240930,10 +241194,10 @@ index 0000000..6e26bc4
 +#define JD_FASTDECODE 2
 diff --git a/lvgl_ui_recovered/src/wxbg.c b/lvgl_ui_recovered/src/wxbg.c
 new file mode 100644
-index 0000000..9cbdd2d
+index 0000000..8eb01a7
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.c
-@@ -0,0 +1,1274 @@
+@@ -0,0 +1,1285 @@
 +/*
 + * wxbg.c: the moving weather background.
 + *
@@ -240975,6 +241239,9 @@ index 0000000..9cbdd2d
 +int wxbg_photo_path(int i, char * o, size_t n) { (void)i; if (n) o[0] = 0; return 0; }
 +int wxbg_web_json(char * o, size_t n) { if (n) o[0] = 0; return 0; }
 +int wxbg_web_post(const char * k, const char * v) { (void)k; (void)v; return 0; }
++int wxbg_mee(void) { return 0; }
++void wxbg_mee_kijkt(void) { }
++int wxbg_mee_tik(const char * v) { (void)v; return 0; }
 +int wxbg_pair_open(void) { return 0; }
 +int wxbg_auto_open(void) { return 0; }
 +int wxbg_zon_open(void) { return 0; }
@@ -241186,6 +241453,14 @@ index 0000000..9cbdd2d
 +static const char * gr_txt(char * o, size_t n, float t) { const int k = (int)lroundf(t), a = k < 0 ? -k : k; snprintf(o, n, "%d %s%s", a, a == 1 ? "graad" : "graden", k < 0 ? " onder nul" : ""); return o; }
 +/* the moment something began, to measure from; never 0 (that means: not begun) and never later than now */
 +static uint32_t tik_nu(void) { const uint32_t t = lv_tick_get(); return t ? t : UINT32_MAX; }
++/* a temperature in tenths, also below zero: "-9,4", never "-9,-4" and never "-0". 0 = no reading yet */
++static int t10(float v) { return (int)floor((double)v * 10 + 0.5); }
++#define T10(t) (t) < 0 ? "-" : "", abs(t) / 10, abs(t) % 10
++/* is there a temperature outside at all? Right after the start, or without internet, there is none: "--", not "0,0" */
++static int wx_heeft(void) { return weather_state.connected || weather_state.current_temp != 0; }
++static void wx_buiten(char * b, size_t n, const char * graad) { if (!wx_heeft()) { snprintf(b, n, "--"); return; } const int t = t10(weather_state.current_temp); snprintf(b, n, "%s%d,%d%s", T10(t), graad); }
++static int t1(float v) { return (int)floor((double)v + 0.5); }
++
 +#include "streek.inc"
 +static int g_fxm;                                  /* fx.inc */
 +#include "stijl.inc"
@@ -242210,15 +242485,16 @@ index 0000000..9cbdd2d
 +#endif
 diff --git a/lvgl_ui_recovered/src/wxbg.h b/lvgl_ui_recovered/src/wxbg.h
 new file mode 100644
-index 0000000..ea2c23e
+index 0000000..52a9ca7
 --- /dev/null
 +++ b/lvgl_ui_recovered/src/wxbg.h
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,47 @@
 +/* wxbg: a moving weather landscape behind the tiles of the home and the dim screen.
 + * Follows the current Buienradar icon, the wind, the temperature, the season and the sun. */
 +#ifndef WXBG_H
 +#define WXBG_H
 +#include "lvgl/lvgl.h"
++#include <stdint.h>
 +int  wxbg_pano(void);                             /* is the landscape with its own blocks the main screen? */
 +int  wxbg_kind(void);                             /* the children have the screen: no going home by itself */
 +int  wxbg_on(void);                               /* settings.wx_background, never in the light theme */
@@ -242233,6 +242509,10 @@ index 0000000..ea2c23e
 +int  wxbg_photo_path(int i, char * out, size_t n);
 +int  wxbg_web_json(char * out, size_t n);         /* for the page /thuis on a phone (pwa_server.c) */
 +int  wxbg_web_post(const char * k, const char * v);
++int  wxbg_mee(void);                         /* a phone may look along: 0 no, 1 look, 2 look and tap (meekijk.inc) */
++void wxbg_mee_kijkt(void);
++int  wxbg_mee_tik(const char * v);
++int  fbdev_grab(uint16_t * o, int * w, int * h, int vol);
 +void wxbg_update_open(void);                      /* the page with the version of Uitzicht itself */
 +int  wxbg_zon_open(void);                         /* the page /omvormer: is the Toon showing a code? */
 +void wxbg_zon(const char * code, const char * key, char * o, size_t n);
@@ -244535,6 +244815,28 @@ index 0000000..8b97618
 +uit 8 x; t "geen nieuwere" "MIS geennieuwe" "$(r zet 1 8)"; uit 9 x; echo rommel > /tmp/web/versie.sig; t "vreemde handtekening" "MIS handtekening" "$(r zet 1 8)"; uit 9 0000; echo iets > /tmp/web/p.gz; t "beschadigd" "MIS beschadigd" "$(r zet 1 8)"; t "met versie bewaard" "beschadigd 9" "$(cut -d' ' -f1,2 /tmp/d/uz_mis.txt)"
 +mkdir /tmp/b; echo $$ > /tmp/b/pid; t "bezig" "MIS bezig" "$(r zet 1 8)"; rm -rf /tmp/b
 +echo "uzbij: $G goed, $F fout"; [ $F = 0 ]
+diff --git a/lvgl_ui_recovered/tests/waak_test.c b/lvgl_ui_recovered/tests/waak_test.c
+new file mode 100644
+index 0000000..e0c2058
+--- /dev/null
++++ b/lvgl_ui_recovered/tests/waak_test.c
+@@ -0,0 +1,16 @@
++/* waak_test.c: waak_hart.h */
++#include <stdio.h>
++#include <stdlib.h>
++#include "../src/waak_hart.h"
++static int g, f; static void t(const char * n, long a, long b) { if (a == b) g++; else { f++; printf("FOUT %s: %ld, verwacht %ld\n", n, a, b); } }
++static time_t op(int y, int m, int d, int h, int mi) { struct tm q = { 0 }; q.tm_year = y - 1900; q.tm_mon = m - 1; q.tm_mday = d; q.tm_hour = h; q.tm_min = mi; q.tm_isdst = -1; return mktime(&q); }
++int main(void) {
++    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1); tzset(); const long N = op(2026, 12, 31, 15, 0);
++    t("een uur zonder stroom", wk_uit(N - 3720, 120, N), 3600); t("herstart met de hand", wk_uit(N - 600, 90, N), 0); t("net te kort om zeker te zijn", wk_uit(N - 120 - 899, 120, N), 0); t("precies lang genoeg", wk_uit(N - 120 - 900, 120, N), 900);
++    t("scherm herstart, Toon niet", wk_uit(N - 7200, 90000, N), 0); t("nog nooit iets geschreven", wk_uit(0, 60, N), 0); t("klok staat nog op 2000", wk_uit(N, 60, 946684800L), 0); t("klok liep voor", wk_uit(N + 500, 60, N), 0); t("jaren in de doos", wk_uit(N - 500 * 86400L, 60, N), 0); t("zonder uptime", wk_uit(N - 7200, -1, N), 0);
++    /* a real off-time of x seconds, last written up to ten minutes before: never told below five minutes, always from fifteen */
++    for (int x = 0; x < 4000; x += 7) for (int w = 0; w < WK_STAP; w += 13) { const long r = wk_uit(N - 100 - x - w, 100, N); if (x < 300) t("te kort", r, 0); if (x >= 900) t("lang", r > 0, 1); }
++    for (int y = 2026; y < 2040; y++) { int v = 0, tr = 0; for (int d = 1; d <= 366; d++) { const time_t q = op(y, 1, d, 20, 0); struct tm m; localtime_r(&q, &m); if (m.tm_year != y - 1900) break; const int k = wk_klok(q); if (k) { t("zaterdag", m.tm_wday, 6); t(k > 0 ? "maart" : "oktober", m.tm_mon, k > 0 ? 2 : 9); t("laatste weekend", m.tm_mday >= 24, 1); if (k > 0) v++; else tr++; } t("overdag niets", wk_klok(op(y, 1, d, 12, 0)), 0); } t("een keer vooruit", v, 1); t("een keer terug", tr, 1); }
++    t("vorst in huis", wk_kou(-2), 1); t("vier graden", wk_kou(4), 1); t("vakantiestand 6", wk_kou(6), 0); t("geen meting", wk_kou(0), 0); t("kapotte sensor", wk_kou(-99), 0); t("NAN", wk_kou(NAN), 0);
++    printf("waak: %d goed, %d fout\n", g, f); return f != 0;
++}
 diff --git a/lvgl_ui_recovered/tests/zon_dag_test.py b/lvgl_ui_recovered/tests/zon_dag_test.py
 new file mode 100644
 index 0000000..a8cdaa2

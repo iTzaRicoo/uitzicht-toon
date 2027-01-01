@@ -14,6 +14,17 @@ En zo hangt het bij de maker thuis, op twee echte Toons:
 
 ![Foto van een echte Toon 2 en Toon 1](beelden/in-het-echt.jpg)
 
+## Nieuw in 10
+
+![Je Toon op je telefoon: meekijken en tikken](beelden/meekijken.jpg)
+
+- **Kijk mee met je telefoon:** het echte scherm van je Toon, en tik erop alsof je ervoor staat
+- **Waakzaam:** een seintje bij vorst in huis, na een stroomstoring, en als vannacht de klok verspringt
+- **Toon op Afstand** is donker als je telefoon donker is
+- **Steviger:** alle apps zijn samen 1.320 keer gewisseld, en geopend met kapotte en lege gegevens. Twee oorzaken van vastlopen zijn weg
+
+[Alles wat er veranderd is](CHANGELOG.md)
+
 ## Nieuw in 9
 
 ![Maandbudget, vorig jaar, isolatierapport, pakketjes en de agenda met kleuren](beelden/nieuw9.jpg)
